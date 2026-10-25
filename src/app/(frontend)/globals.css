@@ -1,0 +1,203 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-heading);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  --color-main-hover: var(--main-hover);
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-accent-text: var(--brand-accent-text);
+  --color-brand-accent-soft: var(--brand-accent-soft);
+
+  /* 텍스트 스케일 — tokens.json type.groups. text-display-1 ~ text-caption 유틸리티가 된다 */
+  --text-display-1: 3rem;
+  --text-display-1--line-height: 3.5rem;
+  --text-display-1--font-weight: 700;
+  --text-display-2: 2rem;
+  --text-display-2--line-height: 2.5rem;
+  --text-display-2--font-weight: 700;
+  --text-heading: 1.5rem;
+  --text-heading--line-height: 2.125rem;
+  --text-heading--font-weight: 400;
+  --text-body-lg: 1.125rem;
+  --text-body-lg--line-height: 2rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.75rem;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.375rem;
+  --text-label--font-weight: 500;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.3125rem;
+}
+
+:root {
+  --background: oklch(0.968 0.007 80.7);
+  --foreground: oklch(0.260 0.011 122.2);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.260 0.011 122.2);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.260 0.011 122.2);
+  --primary: oklch(0.508 0.076 119.9);
+  --primary-foreground: oklch(0.968 0.007 80.7);
+  --secondary: oklch(0.936 0.016 82.8);
+  --secondary-foreground: oklch(0.418 0.015 122.1);
+  --muted: oklch(0.936 0.016 82.8);
+  --muted-foreground: oklch(0.418 0.015 122.1);
+  --accent: oklch(0.936 0.016 82.8);
+  --accent-foreground: oklch(0.418 0.015 122.1);
+  /* 빨강을 쓰지 않는다 — shadcn 의 destructive(폼 오류 aria-invalid 등)를 brand-accent-text(#AA5C0B, 바탕 대비 4.51)로 대체.
+     강조색과 같은 색이므로 오류는 반드시 아이콘 + 글자 안내를 함께 둔다 */
+  --destructive: oklch(0.555 0.130 57.5);
+  --border: oklch(0.897 0.018 81.3);
+  /* line-control: 0.645 는 surface-tint 위에서 2.73 으로 미달이라 명도만 낮춤. bg 3.31 / surface 3.63 / tint 3.01 */
+  --input: oklch(0.621 0.018 82.8);
+  --ring: oklch(0.508 0.076 119.9);
+  --chart-1: oklch(0.868 0.007 39.5);
+  --chart-2: oklch(0.547 0.021 43.1);
+  --chart-3: oklch(0.438 0.017 39.3);
+  --chart-4: oklch(0.367 0.016 35.7);
+  --chart-5: oklch(0.268 0.011 36.5);
+  --radius: 0.125rem;
+  --sidebar: oklch(0.986 0.002 67.8);
+  --sidebar-foreground: oklch(0.147 0.004 49.3);
+  --sidebar-primary: oklch(0.627 0.194 149.214);
+  --sidebar-primary-foreground: oklch(0.982 0.018 155.826);
+  --sidebar-accent: oklch(0.96 0.002 17.2);
+  --sidebar-accent-foreground: oklch(0.214 0.009 43.1);
+  --sidebar-border: oklch(0.922 0.005 34.3);
+  --sidebar-ring: oklch(0.714 0.014 41.2);
+
+  /* 브랜드 전용 — shadcn 의 --accent 는 hover 표면이므로 이름을 분리한다 */
+  --main-hover: oklch(0.435 0.075 119.8);
+  --brand-accent: oklch(0.609 0.130 57.3);
+  --brand-accent-text: oklch(0.555 0.130 57.5);
+  --brand-accent-soft: oklch(0.753 0.110 67.8);
+}
+
+.dark {
+  --background: oklch(0.147 0.004 49.3);
+  --foreground: oklch(0.986 0.002 67.8);
+  --card: oklch(0.214 0.009 43.1);
+  --card-foreground: oklch(0.986 0.002 67.8);
+  --popover: oklch(0.214 0.009 43.1);
+  --popover-foreground: oklch(0.986 0.002 67.8);
+  --primary: oklch(0.448 0.119 151.328);
+  --primary-foreground: oklch(0.982 0.018 155.826);
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.268 0.011 36.5);
+  --muted-foreground: oklch(0.714 0.014 41.2);
+  --accent: oklch(0.268 0.011 36.5);
+  --accent-foreground: oklch(0.986 0.002 67.8);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.547 0.021 43.1);
+  --chart-1: oklch(0.868 0.007 39.5);
+  --chart-2: oklch(0.547 0.021 43.1);
+  --chart-3: oklch(0.438 0.017 39.3);
+  --chart-4: oklch(0.367 0.016 35.7);
+  --chart-5: oklch(0.268 0.011 36.5);
+  --sidebar: oklch(0.214 0.009 43.1);
+  --sidebar-foreground: oklch(0.986 0.002 67.8);
+  --sidebar-primary: oklch(0.723 0.219 149.579);
+  --sidebar-primary-foreground: oklch(0.982 0.018 155.826);
+  --sidebar-accent: oklch(0.268 0.011 36.5);
+  --sidebar-accent-foreground: oklch(0.986 0.002 67.8);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.547 0.021 43.1);
+}
+
+@layer base {
+  * {
+    /* outline-ring/50 은 바탕과 섞여 대비 2.04 — 불투명 ring(5.17)을 쓴다 */
+    @apply border-border outline-ring;
+  }
+  body {
+    /* 본문 16px / 행간 28px 은 하한이다. 줄이지 않는다 */
+    @apply bg-background text-foreground text-body;
+  }
+  html {
+    @apply font-sans;
+  }
+  /* 포커스는 투명도가 아니라 두께로 보이게 한다 (WCAG 2.4.11) */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* 저대비 면(1.10~1.24) 구조라 고대비 설정에서 경계를 끌어올린다 */
+@media (prefers-contrast: more) {
+  :root {
+    --border: var(--input);
+  }
+  :focus-visible {
+    outline-width: 3px;
+  }
+}
+
+/* Windows 고대비: 색이 시스템 색으로 바뀌므로 경계와 포커스를 시스템 색으로 고정한다 */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+  [data-slot="card"],
+  [data-slot="button"] {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* 움직임 줄이기 설정 존중 (WCAG 2.3.3) — tw-animate-css 애니메이션 포함 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

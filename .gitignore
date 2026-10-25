@@ -1,36 +1,101 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# ignore 규칙 참고: https://help.github.com/articles/ignoring-files/
 
-# dependencies
+# ─── 의존성 ───
 /node_modules
 /.pnp
 .pnp.js
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
 
-# testing
-/coverage
-
-# next.js
+# ─── 빌드 결과물 / 캐시 ───
 /.next/
 /out/
-
-# production
 /build
+/dist
+.turbo
+*.tsbuildinfo
+next-env.d.ts
 
-# misc
-.DS_Store
-*.pem
+# ─── 테스트 ───
+/coverage
 
-# debug
+# ─── 환경변수 (값이 든 파일은 전부 차단) ───
+# .env.example 은 "어떤 키가 필요한지" 알리는 문서이므로 예외로 커밋한다.
+# negation(!)은 반드시 광범위 패턴 뒤에 와야 효력이 있다.
+.env*
+!.env.example
+
+# ─── 로그 ───
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+.pnpm-debug.log*
 
-# local env files
-.env*.local
-.env
+# ─── OS / 에디터 ───
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
 
-# vercel
+# ─── 자격증명 / 키 ───
+*.pem
+*.key
+*.p12
+*.keystore
+secrets/
+
+# ─── AI 에이전트: 개인 설정만 제외 ───
+# AGENTS.md, CLAUDE.md, .claude/settings.json, .claude/commands/,
+# .claude/agents/ 는 팀 공용 규칙이므로 커밋한다.
+# 아래는 내 로컬에만 해당되는 것들.
+.claude/settings.local.json
+.claude/projects/
+.claude/agent-memory/
+CLAUDE.local.md
+.mcp.json
+.cursor/mcp.json
+.aider*
+
+# ─── Python / FastAPI 백엔드 ───
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# ─── RAG / 벡터 스토어 / 데이터셋 ───
+# 재생성 가능한 대용량 산출물. 파이프라인 코드만 커밋하고 결과물은 제외한다.
+chroma/
+chroma_db/
+.chroma/
+*.faiss
+*.index
+embeddings/
+vectorstore/
+*.sqlite
+*.sqlite3
+*.db
+# 수집 원문/코퍼스: 라이선스·개인정보 문제로 올리지 않는다.
+# 디렉토리를 통째로 무시하면 내부 예외(!)가 통하지 않으므로 /* 형태로 쓴다.
+data/*
+!data/.gitkeep
+!data/README.md
+corpus/
+uploads/
+
+# ─── Payload CMS ───
+# 업로드된 미디어는 런타임 산출물. payload-types.ts 는 생성물이지만
+# 타입 체크 편의상 커밋하는 팀도 있어 기본은 열어 둔다.
+/media
+
+# ─── 배포 ───
 .vercel
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
