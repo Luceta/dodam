@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json.schemastore.org/prettierrc",
+  "printWidth": 80,
+  "trailingComma": "all",
+  "overrides": [
+    {
+      "files": ["src/components/**", "src/lib/**"],
+      "options": { "semi": false }
+    },
+    {
+      "files": ["src/payload.config.ts", "src/collections/**"],
+      "options": { "singleQuote": true, "semi": false }
+    }
+  ]
+}

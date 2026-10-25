@@ -1,0 +1,22 @@
+# 자동 생성·외부 도구가 덮어쓰는 파일 — 포맷하면 재생성할 때마다 diff 가 생긴다
+src/app/(payload)/
+src/payload-types.ts
+src/components/ui/
+
+# 디자인 토큰 — oklch 값을 tokens.json 과 글자 그대로 맞춰 둔다(prettier 는 0.260 → 0.26 으로 줄인다)
+src/app/(frontend)/globals.css
+
+# 잠금 파일·빌드 산출물
+pnpm-lock.yaml
+package-lock.json
+.next/
+out/
+build/
+next-env.d.ts
+
+# 문서·디자인 사양은 손으로 정렬한 표가 많아 포맷 대상에서 뺀다
+*.md
+docs/
+
+# shrimp 작업 데이터
+shrimp_data/

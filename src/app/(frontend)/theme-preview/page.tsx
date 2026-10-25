@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "팔레트 비교 — 도담",
-  description: "제안서 B안 · 추천 팔레트 · 하이브리드 세 팔레트를 같은 화면으로 비교",
+  description:
+    "제안서 B안 · 추천 팔레트 · 하이브리드 세 팔레트를 같은 화면으로 비교",
 };
 
 // 팔레트 비교 전용 페이지다. 세 후보를 나란히 놓고 보는 것이 목적이라
@@ -193,8 +194,9 @@ export default function ThemePreview() {
             세 후보를 같은 화면으로
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-8 text-[#4B4E45]">
-            같은 UI 를 세 팔레트로 각각 렌더링했습니다. 색만 다르고 구조·글자·간격은
-            동일하므로, 차이로 보이는 것은 전부 색의 차이입니다.
+            같은 UI 를 세 팔레트로 각각 렌더링했습니다. 색만 다르고
+            구조·글자·간격은 동일하므로, 차이로 보이는 것은 전부 색의
+            차이입니다.
           </p>
         </header>
 
@@ -297,9 +299,9 @@ export default function ThemePreview() {
             </table>
           </div>
           <p className="mt-3 text-xs leading-6 text-[#4B4E45]">
-            B안은 메인과 강조가 같은 색입니다 — 강조 자리가 비어 있다는 디자인 피드백의
-            지적이 여기서 드러납니다. 하이브리드는 바탕을 B안으로 되돌려도 메인이
-            4.68 에서 5.17 로 올라갑니다.
+            B안은 메인과 강조가 같은 색입니다 — 강조 자리가 비어 있다는 디자인
+            피드백의 지적이 여기서 드러납니다. 하이브리드는 바탕을 B안으로
+            되돌려도 메인이 4.68 에서 5.17 로 올라갑니다.
           </p>
         </section>
 

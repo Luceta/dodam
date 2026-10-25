@@ -12,10 +12,19 @@ const variantFixes = {
   link: "underline underline-offset-4",
 } as const
 
-function Button({ className, variant = "default", ...props }: ComponentProps<typeof UiButton>) {
-  const fix = variant && variant in variantFixes ? variantFixes[variant as keyof typeof variantFixes] : undefined
+function Button({
+  className,
+  variant = "default",
+  ...props
+}: ComponentProps<typeof UiButton>) {
+  const fix =
+    variant && variant in variantFixes
+      ? variantFixes[variant as keyof typeof variantFixes]
+      : undefined
 
-  return <UiButton variant={variant} className={cn(fix, className)} {...props} />
+  return (
+    <UiButton variant={variant} className={cn(fix, className)} {...props} />
+  )
 }
 
 export { Button }
