@@ -94,20 +94,23 @@
   /* line-control: 0.645 는 surface-tint 위에서 2.73 으로 미달이라 명도만 낮춤. bg 3.31 / surface 3.63 / tint 3.01 */
   --input: oklch(0.621 0.018 82.8);
   --ring: oklch(0.508 0.076 119.9);
-  --chart-1: oklch(0.868 0.007 39.5);
-  --chart-2: oklch(0.547 0.021 43.1);
-  --chart-3: oklch(0.438 0.017 39.3);
-  --chart-4: oklch(0.367 0.016 35.7);
-  --chart-5: oklch(0.268 0.011 36.5);
+  /* 차트 — 새 색을 만들지 않고 팔레트에서 고른다. 1~4 는 바탕 대비 3:1 이상,
+     5(brand-accent-soft)는 2.05 라 단독으로 쓰지 말고 테두리나 직접 라벨을 함께 둔다 */
+  --chart-1: oklch(0.508 0.076 119.9);
+  --chart-2: oklch(0.609 0.130 57.3);
+  --chart-3: oklch(0.418 0.015 122.1);
+  --chart-4: oklch(0.621 0.018 82.8);
+  --chart-5: oklch(0.753 0.110 67.8);
   --radius: 0.125rem;
-  --sidebar: oklch(0.986 0.002 67.8);
-  --sidebar-foreground: oklch(0.147 0.004 49.3);
-  --sidebar-primary: oklch(0.627 0.194 149.214);
-  --sidebar-primary-foreground: oklch(0.982 0.018 155.826);
-  --sidebar-accent: oklch(0.96 0.002 17.2);
-  --sidebar-accent-foreground: oklch(0.214 0.009 43.1);
-  --sidebar-border: oklch(0.922 0.005 34.3);
-  --sidebar-ring: oklch(0.714 0.014 41.2);
+  /* 사이드바 — 프리셋 초록 대신 기존 토큰에 연결: surface · ink · main · surface-tint · line */
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.260 0.011 122.2);
+  --sidebar-primary: oklch(0.508 0.076 119.9);
+  --sidebar-primary-foreground: oklch(0.968 0.007 80.7);
+  --sidebar-accent: oklch(0.936 0.016 82.8);
+  --sidebar-accent-foreground: oklch(0.418 0.015 122.1);
+  --sidebar-border: oklch(0.897 0.018 81.3);
+  --sidebar-ring: oklch(0.508 0.076 119.9);
 
   /* 브랜드 전용 — shadcn 의 --accent 는 hover 표면이므로 이름을 분리한다 */
   --main-hover: oklch(0.435 0.075 119.8);
@@ -116,38 +119,40 @@
   --brand-accent-soft: oklch(0.753 0.110 67.8);
 }
 
+/* 다크 모드 — 디자인 시스템에 다크 팔레트가 없어 라이트와 같은 값을 둔다.
+   .dark 클래스가 붙어도 화면이 바뀌지 않게 하기 위함이며, 다크 팔레트를 정하면 이 블록만 바꾼다 */
 .dark {
-  --background: oklch(0.147 0.004 49.3);
-  --foreground: oklch(0.986 0.002 67.8);
-  --card: oklch(0.214 0.009 43.1);
-  --card-foreground: oklch(0.986 0.002 67.8);
-  --popover: oklch(0.214 0.009 43.1);
-  --popover-foreground: oklch(0.986 0.002 67.8);
-  --primary: oklch(0.448 0.119 151.328);
-  --primary-foreground: oklch(0.982 0.018 155.826);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.268 0.011 36.5);
-  --muted-foreground: oklch(0.714 0.014 41.2);
-  --accent: oklch(0.268 0.011 36.5);
-  --accent-foreground: oklch(0.986 0.002 67.8);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.547 0.021 43.1);
-  --chart-1: oklch(0.868 0.007 39.5);
-  --chart-2: oklch(0.547 0.021 43.1);
-  --chart-3: oklch(0.438 0.017 39.3);
-  --chart-4: oklch(0.367 0.016 35.7);
-  --chart-5: oklch(0.268 0.011 36.5);
-  --sidebar: oklch(0.214 0.009 43.1);
-  --sidebar-foreground: oklch(0.986 0.002 67.8);
-  --sidebar-primary: oklch(0.723 0.219 149.579);
-  --sidebar-primary-foreground: oklch(0.982 0.018 155.826);
-  --sidebar-accent: oklch(0.268 0.011 36.5);
-  --sidebar-accent-foreground: oklch(0.986 0.002 67.8);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.547 0.021 43.1);
+  --background: oklch(0.968 0.007 80.7);
+  --foreground: oklch(0.260 0.011 122.2);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.260 0.011 122.2);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.260 0.011 122.2);
+  --primary: oklch(0.508 0.076 119.9);
+  --primary-foreground: oklch(0.968 0.007 80.7);
+  --secondary: oklch(0.936 0.016 82.8);
+  --secondary-foreground: oklch(0.418 0.015 122.1);
+  --muted: oklch(0.936 0.016 82.8);
+  --muted-foreground: oklch(0.418 0.015 122.1);
+  --accent: oklch(0.936 0.016 82.8);
+  --accent-foreground: oklch(0.418 0.015 122.1);
+  --destructive: oklch(0.555 0.130 57.5);
+  --border: oklch(0.897 0.018 81.3);
+  --input: oklch(0.621 0.018 82.8);
+  --ring: oklch(0.508 0.076 119.9);
+  --chart-1: oklch(0.508 0.076 119.9);
+  --chart-2: oklch(0.609 0.130 57.3);
+  --chart-3: oklch(0.418 0.015 122.1);
+  --chart-4: oklch(0.621 0.018 82.8);
+  --chart-5: oklch(0.753 0.110 67.8);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.260 0.011 122.2);
+  --sidebar-primary: oklch(0.508 0.076 119.9);
+  --sidebar-primary-foreground: oklch(0.968 0.007 80.7);
+  --sidebar-accent: oklch(0.936 0.016 82.8);
+  --sidebar-accent-foreground: oklch(0.418 0.015 122.1);
+  --sidebar-border: oklch(0.897 0.018 81.3);
+  --sidebar-ring: oklch(0.508 0.076 119.9);
 }
 
 @layer base {

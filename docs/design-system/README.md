@@ -162,18 +162,18 @@ CDN에 의존하지 않는 이유는 제안서 문제 #6(외부 스크립트 25�
 | 디자인 시스템 | globals.css |
 |---|---|
 | `bg` | `--background` |
-| `surface` | `--card` · `--popover` |
-| `surface-tint` | `--secondary` · `--muted` · `--accent` |
-| `line` | `--border` |
-| `line-control` | `--input` |
-| `ink` | `--foreground` · `--card-foreground` · `--popover-foreground` |
-| `ink-muted` | `--muted-foreground` · `--secondary-foreground` · `--accent-foreground` |
-| `ink-inverse` | `--primary-foreground` |
-| `main` | `--primary` · `--ring` |
+| `surface` | `--card` · `--popover` · `--sidebar` |
+| `surface-tint` | `--secondary` · `--muted` · `--accent` · `--sidebar-accent` |
+| `line` | `--border` · `--sidebar-border` |
+| `line-control` | `--input` · `--chart-4` |
+| `ink` | `--foreground` · `--card-foreground` · `--popover-foreground` · `--sidebar-foreground` |
+| `ink-muted` | `--muted-foreground` · `--secondary-foreground` · `--accent-foreground` · `--sidebar-accent-foreground` · `--chart-3` |
+| `ink-inverse` | `--primary-foreground` · `--sidebar-primary-foreground` |
+| `main` | `--primary` · `--ring` · `--sidebar-primary` · `--sidebar-ring` · `--chart-1` |
 | `main-hover` | `--main-hover` |
-| `brand-accent` | `--brand-accent` |
-| `brand-accent-text` | `--brand-accent-text` |
-| `brand-accent-soft` | `--brand-accent-soft` |
+| `brand-accent` | `--brand-accent` · `--chart-2` |
+| `brand-accent-text` | `--brand-accent-text` · `--destructive` |
+| `brand-accent-soft` | `--brand-accent-soft` · `--chart-5` |
 
 Tailwind 시맨틱 클래스로 참조하세요:
 
@@ -207,17 +207,17 @@ bg-brand-accent  text-brand-accent-text  bg-brand-accent-soft  bg-main-hover
 **Lighthouse 접근성 점수를 AA 충족 근거로 쓰지 마세요.** axe/Lighthouse 는 hover·focus 상태를
 검사하지 않습니다. 버튼 hover, 포커스 링, 블록 위 폼과 강조 글자는 손으로 확인합니다.
 
-## 정렬되지 않은 토큰 (현재 미사용)
+## shadcn 나머지 토큰 (2026-10-26 정렬)
 
-프리셋 잔여값입니다. 코드 사용 **0건**이라 그대로 두지만, 해당 컴포넌트를 실제로
-쓰기 전에 팔레트에 맞춰야 합니다.
+shadcn 이 요구하는 사이드바·차트·오류·다크 토큰도 **새 색을 만들지 않고** 위 13개 색 토큰에 연결했습니다.
+테마의 모든 색 변수가 팔레트 안에 있고, `pnpm check:tokens` 가 이를 검사합니다.
 
-| 토큰 | 상태 |
+| 토큰 | 연결 |
 |---|---|
-| `--sidebar-*` 8개 | `--sidebar-primary`가 `oklch(0.627 0.194 149.214)`로 채도 높은 초록. **사이드바 컴포넌트를 쓰기 전에 정렬할 것.** 지우면 향후 `shadcn add sidebar`가 깨질 수 있어 남겨 둠 |
-| `--chart-*` 5개 | 차트를 도입할 때 정한다 |
-| `--destructive` | **정렬 완료(2026-10-24).** 빨강(#E7000B) 대신 `brand-accent-text` 값(#AA5C0B)을 쓴다. shadcn 이 폼 오류(`aria-invalid`)에 이 토큰을 쓰므로 비워 둘 수 없다. 오류는 색만으로 알리지 말고 아이콘 + 글자 안내를 함께 둔다 |
-| `.dark` 블록 31개 | 다크 모드 토글이 코드에 없어 **비활성**. 두 출처 어디에도 다크 값이 없어 지어낼 수 없다 |
+| `--sidebar-*` 8개 | 바탕 `surface`, 글자 `ink`, 선택 `main`(글자 `ink-inverse`), hover `surface-tint`(글자 `ink-muted`), 선 `line`, 포커스 `main`. 이전 프리셋의 채도 높은 초록은 지웠다 |
+| `--chart-*` 5개 | 1 `main`(5.17) · 2 `brand-accent`(3.60) · 3 `ink-muted`(7.73) · 4 `line-control`(3.31) · 5 `brand-accent-soft`(2.05). 괄호는 바탕 대비. **5번은 3:1 미달이라 테두리나 직접 라벨을 함께 둔다.** 계열이 셋 이하면 1~3만 쓴다 |
+| `--destructive` | 빨강(#E7000B) 대신 `brand-accent-text`(#AA5C0B). shadcn 이 폼 오류(`aria-invalid`)에 쓰므로 비워 둘 수 없다. 오류는 색만으로 알리지 말고 아이콘 + 글자 안내를 함께 둔다 |
+| `.dark` 블록 | 다크 팔레트가 없다. **라이트와 같은 값**을 둬서 `.dark` 클래스가 붙어도 화면이 바뀌지 않게 했다(이전에는 shadcn 프리셋의 초록·빨강이 남아 있었다). 다크 모드를 만들 때 이 블록만 바꾼다 |
 
 ## 의도된 예외
 

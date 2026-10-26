@@ -12,6 +12,7 @@
     "lint": "eslint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "check:tokens": "node scripts/check-tokens.mjs",
     "prepare": "husky"
   },
   "dependencies": {
