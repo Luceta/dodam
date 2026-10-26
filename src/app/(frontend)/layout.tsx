@@ -31,8 +31,8 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// 잠정 사이트명. 의원·연구소 중 무엇을 강조할지는 PRD 미정 항목이다.
-// 페이지별 제목·설명은 F012에서 정한다.
+// 잠정 사이트명. 의원·연구소 중 무엇을 강조할지는 아직 정하지 않았다.
+// 페이지별 제목·설명은 각 페이지를 만들 때 정한다.
 export const metadata: Metadata = {
   title: "도담정신건강의학과",
 };

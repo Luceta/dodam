@@ -19,7 +19,7 @@ You are an expert Next.js layout and page structure architect specializing in Ne
 
 ## 작업 전 확인
 
-1. **프로젝트 규칙**: `CLAUDE.md`, `AGENTS.md`, 개발 규칙 문서(예: `shrimp-rules.md`), `docs/PRD.md`, `docs/ROADMAP.md`, 디자인 시스템 문서가 있으면 읽는다
+1. **프로젝트 규칙**: `AGENTS.md`, `.claude/hooks/`, `docs/design-system/`, `docs/guides/`를 읽는다
 2. **Next.js 요약 가이드**: `docs/guides/nextjs-16.4.2.md`, `docs/guides/component-patterns.md`가 있으면 읽는다. 요약본과 `node_modules/next/dist/docs/` 원문이 다르면 원문을 믿는다
 3. **설치 환경**: `package.json`의 `next`·`react` 버전, 패키지 매니저(lock 파일 — `pnpm-lock.yaml`이면 `npm install` 금지), Node 버전(`.nvmrc`, `engines`), `tsconfig.json` 경로 별칭
 4. **`next.config.*`**: `cacheComponents`, `partialPrefetching`, `typedRoutes`, `experimental.*`, 래퍼(예: CMS의 `withXxx`), `turbopack` 설정. **설정을 임의로 바꾸지 않는다**
@@ -579,7 +579,7 @@ import Image from "next/image"
 
 - 1순위: `node_modules/next/dist/docs/` (설치 버전과 일치). 16 변경 사항은 `02-guides/upgrading/version-16.md`
 - 프로젝트 요약: `docs/guides/nextjs-16.4.2.md`(이 에이전트의 16.4.2 규칙 요약 출처, 절 끝마다 원문 경로가 있음), `docs/guides/component-patterns.md`(있을 때). 요약본의 "이 프로젝트" 결정은 그 프로젝트 문서가 우선한다
-- 요구사항: `docs/PRD.md`(있을 때)
+- 요구사항: 사용자 지시
 - 공식 사이트 문서는 최신 버전 기준이라 설치 버전과 다를 수 있다
 
 ## 응답 형식

@@ -3,9 +3,9 @@
 이 문서는 **Next.js 16.4.2 + React 19** 환경에서 이 프로젝트의 컴포넌트를 작성하는 패턴을 정리한다.
 
 - **프레임워크 규칙의 근거**: [`nextjs-16.4.2.md`](./nextjs-16.4.2.md). 각 절에 해당 절 번호를 `(규칙 N.N)`으로 적었다.
-- **프로젝트 규칙의 근거**: `shrimp-rules.md`. 색·글자·간격·버튼 규칙은 `docs/design-system/README.md`를 따른다.
-- **우선순위**: 이 문서와 `shrimp-rules.md`가 다르면 `shrimp-rules.md`가 우선이다.
-- 예시의 함수 이름(`getHospitalInfo` 등)과 파일 위치는 설명용이다. 실제 이름과 위치는 ROADMAP을 따른다.
+- **프로젝트 규칙의 근거**: 색·글자·간격·버튼 규칙은 `docs/design-system/README.md`, 수정 금지 경로는 `.claude/hooks/pre-edit-guard.sh`를 따른다.
+- **우선순위**: 이 문서와 위 문서가 다르면 위 문서가 우선이다.
+- 예시의 함수 이름(`getHospitalInfo` 등)과 파일 위치는 설명용이다. 실제 이름과 위치는 구현할 때 정한다.
 
 ---
 
@@ -106,7 +106,7 @@ import { cn } from "@/lib/utils"
 // 그래서 활성 표시는 클라이언트 훅으로 한다.
 function MainNav() {
   const pathname = usePathname()
-  // 메뉴 항목은 경로 상수 파일에서 가져온다(ROADMAP 결정 위치)
+  // 메뉴 항목은 경로 상수 파일에서 가져온다
   return <nav>{/* … */}</nav>
 }
 
@@ -194,14 +194,14 @@ export default Page
 ```tsx
 // (frontend)/layout.tsx 안
 <Suspense fallback={<FooterFallback />}>
-  {/* 꼬리말의 진료 시간은 병원 정보 데이터에서 읽는다(PRD F013) */}
+  {/* 꼬리말의 진료 시간은 병원 정보 데이터에서 읽는다 */}
   <SiteFooter />
 </Suspense>
 ```
 
 ### 3.4 현재 시각이 필요한 컴포넌트 (규칙 5.4)
 
-진료 상태처럼 **접속 시점** 기준 계산은 `new Date()` 전에 `connection()` 또는 `io()`를 호출하고 `<Suspense>`로 감싼다. 이 프로젝트에서 어느 쪽을 쓸지는 **ROADMAP Task 015에서 정한다.** 그 전까지 아래는 문서상 패턴 예시다.
+진료 상태처럼 **접속 시점** 기준 계산은 `new Date()` 전에 `connection()` 또는 `io()`를 호출하고 `<Suspense>`로 감싼다. 이 프로젝트에서 어느 쪽을 쓸지는 **아직 정하지 않았다.** 그 전까지 아래는 문서상 패턴 예시다.
 
 ```tsx
 import { connection } from "next/server"
@@ -215,7 +215,7 @@ async function ClinicStatusBadge() {
 ```
 
 - **`export const dynamic = "force-dynamic"`은 쓸 수 없다.** Cache Components에서 제거된 설정이다(규칙 5.2).
-- 상태 계산 자체는 순수 함수(`getClinicStatus(now, info)`)로 두고 컴포넌트는 결과만 그린다(`shrimp-rules.md` 5.2).
+- 상태 계산 자체는 순수 함수(`getClinicStatus(now, info)`)로 두고 컴포넌트는 결과만 그린다.
 
 ### 3.5 공유 데이터 캐시 (규칙 5.5, 5.6)
 
@@ -237,11 +237,11 @@ export async function getHospitalInfo() {
 - 인자·반환값은 직렬화 가능해야 한다.
 - 캐시 함수 안에서 `new Date()`로 현재 상태를 계산하면 **모두에게 같은 값이 재사용된다.** 현재 시각 계산은 캐시 바깥(3.4절)에서 한다.
 
-### 3.6 데이터 공급 계층 (`shrimp-rules.md` 5.3)
+### 3.6 데이터 공급 계층
 
 - 화면 컴포넌트는 Payload를 import하지 않는다. 데이터 공급 함수만 부른다.
 - Phase 2까지는 더미 구현, Task 015에서 내부만 Payload 조회로 바꾼다. 컴포넌트 코드는 그대로 둔다.
-- 전화번호·주소는 데이터를 못 읽어도 보여야 한다. 대체 값 순서는 `shrimp-rules.md`를 따른다.
+- 전화번호·주소는 데이터를 못 읽어도 보여야 한다. 대체 값 순서는 데이터 공급 계층을 만들 때 정한다.
 
 ### 3.7 한 요청 안의 중복 조회 (규칙 6, 9)
 
@@ -332,7 +332,7 @@ function ContactForm() {
 export { ContactForm }
 ```
 
-> 공개 화면에 폼이 필요한지는 PRD 기준으로 확인한다. 관리자 편집은 Payload 관리자 화면이 담당한다.
+> 공개 화면에 폼이 필요한지는 사용자에게 확인한다. 관리자 편집은 Payload 관리자 화면이 담당한다.
 
 ---
 
@@ -411,7 +411,7 @@ const MapView = dynamic(() => import("./map-view"), { ssr: false })
 ### 7.4 링크 (규칙 11)
 
 - 내부 이동은 `next/link`의 `<Link>`를 쓴다. `<a href>`로 내부 이동하지 않는다.
-- 이동이 느릴 때 즉시 표시가 필요하면 `useLinkStatus`를 쓴다. 메뉴 이동 시 **전체 화면을 덮는 로딩 표시는 금지**다(PRD F013).
+- 이동이 느릴 때 즉시 표시가 필요하면 `useLinkStatus`를 쓴다. 메뉴 이동 시 **전체 화면을 덮는 로딩 표시는 금지**다.
 - 하단 고정 바 때문에 이동 후 내용이 가려지면 CSS `scroll-padding-top`/`scroll-padding-bottom`으로 보정한다.
 
 ### 7.5 큰 목록
@@ -485,13 +485,13 @@ export { Notice }
 </Panel>
 ```
 
-### 8.5 상태 표시 — 색 + 글자 (`shrimp-rules.md` 4.1, 4.3)
+### 8.5 상태 표시 — 색 + 글자 (`docs/design-system/README.md`)
 
 진료·접수 상태는 **색 점과 글자 라벨을 함께** 표시한다. 색만으로 구분하지 않는다.
 
 ```tsx
 // 상태색 토큰(status-open 등)은 tokens.json 에만 있다.
-// globals.css 에 추가한 뒤 쓴다(shrimp-rules.md 4.1).
+// globals.css 에 추가한 뒤 쓴다(디자인 시스템 README).
 function StatusLabel({ status }: { status: ClinicStatus }) {
   return (
     <span className="inline-flex items-center gap-2 text-label">
@@ -511,7 +511,7 @@ function StatusLabel({ status }: { status: ClinicStatus }) {
 - 에러 경계는 **이벤트 핸들러·비동기 코드의 에러를 잡지 않는다.** 직접 잡아 상태로 표시한다.
 - 컴포넌트 단위 에러 경계가 필요하면 `catchError`(`next/error`)를 쓴다.
 - `not-found.tsx`는 props를 받지 않는다. 기본은 서버 컴포넌트다.
-- 루트 레이아웃이 `(frontend)`, `(payload)` 두 개다. 404에 공통 머리말·꼬리말을 붙이는 방식은 ROADMAP Task 001에서 정한다(`global-not-found.js`는 레이아웃을 거치지 않으므로 CSS·폰트를 직접 import해야 한다).
+- 루트 레이아웃이 `(frontend)`, `(payload)` 두 개다. 404에 공통 머리말·꼬리말을 붙이는 방식은 아직 정하지 않았다(`global-not-found.js`는 레이아웃을 거치지 않으므로 CSS·폰트를 직접 import해야 한다).
 
 ---
 
@@ -544,10 +544,10 @@ function StatusLabel({ status }: { status: ClinicStatus }) {
 | `useEffect`로 데이터 가져오기 | 서버 조회 후 props 또는 Promise + `use()` | 규칙 6 |
 | 레이아웃 전체에 `"use client"` | 상호작용 부분만 분리 | 규칙 4.2 |
 | 서버 → 클라이언트로 일반 함수 prop 전달 | 값만 전달, Server Action은 예외 | 규칙 4.2 |
-| 화면 컴포넌트에서 Payload import | 데이터 공급 함수 호출 | `shrimp-rules.md` 5.3 |
-| `@/components/ui/button` 직접 사용 | `@/components/site/button` | `shrimp-rules.md` 4.3 |
-| `bg-green-500`, `#RRGGBB`, `shadow-*`, `text-sm` | 시맨틱 토큰·허용 스케일 | `shrimp-rules.md` 4.1, 4.2 |
-| 상태를 색만으로 표시 | 색 점 + 글자 라벨 | `shrimp-rules.md` 4.3 |
+| 화면 컴포넌트에서 Payload import | 데이터 공급 함수 호출 | 3.6절 |
+| `@/components/ui/button` 직접 사용 | `@/components/site/button` | 디자인 시스템 README |
+| `bg-green-500`, `#RRGGBB`, `shadow-*`, `text-sm` | 시맨틱 토큰·허용 스케일 | 디자인 시스템 README |
+| 상태를 색만으로 표시 | 색 점 + 글자 라벨 | 디자인 시스템 README |
 | 열린 드롭다운·메뉴를 그대로 두기 | 숨겨질 때 `useLayoutEffect` 정리로 닫기 | 6.1절 |
 | 클라이언트 컴포넌트에 비밀 환경변수 | 서버에서만 사용, `server-only` | 규칙 4.5, 13 |
 | 측정 없이 `memo`·`useCallback` 남발 | 필요할 때만 | 7.1절 |

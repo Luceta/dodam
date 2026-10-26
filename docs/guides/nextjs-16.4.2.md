@@ -3,7 +3,7 @@
 이 문서는 프로젝트에 설치된 **Next.js 16.4.2**의 공식 문서(`node_modules/next/dist/docs/`)를 근거로, App Router 개발 시 지켜야 할 규칙을 한국어로 정리한 것이다.
 
 - **근거 범위**: 패키지에 함께 배포된 문서만 사용했다. 학습 데이터나 블로그 글은 근거로 쓰지 않았다.
-- **우선순위**: 이 문서와 `shrimp-rules.md`·`docs/ROADMAP.md`가 다르면 **프로젝트 문서가 우선**이다. 이 문서는 프레임워크 사실을, 프로젝트 문서는 이 프로젝트의 결정을 담는다.
+- **우선순위**: 이 문서와 프로젝트 문서(`docs/design-system/`, `.claude/hooks/`)가 다르면 **프로젝트 문서가 우선**이다. 이 문서는 프레임워크 사실을, 프로젝트 문서는 이 프로젝트의 결정을 담는다.
 - **갱신**: Next.js 버전을 올리면 파일명과 내용을 함께 다시 확인한다.
 - 각 절 끝의 `출처`는 `node_modules/next/dist/docs/01-app/` 아래 경로다.
 - 이전에 쓰던 "Next.js 15.5.3 개발 지침"을 대체한다. 그 지침에서 16.4.2와 맞지 않는 부분은 A절에 정리했다.
@@ -39,7 +39,7 @@
 | `next.config.ts` 래퍼 | `withPayload(nextConfig)` | — |
 | `experimental.agentFeedback` | `true` | — |
 
-> `cacheComponents`·`partialPrefetching`은 ROADMAP Task 015에서 방식을 정하기 전까지 바꾸지 않는다(`shrimp-rules.md` 5.1).
+> `cacheComponents`·`partialPrefetching`은 방식을 따로 정하기 전까지 바꾸지 않는다.
 
 ---
 
@@ -126,7 +126,7 @@
 - `(.)` 같은 단계, `(..)` 한 단계 위, `(..)(..)` 두 단계 위, `(...)` `app` 루트 기준. **파일 시스템이 아니라 라우트 세그먼트 기준**이며 `@slot` 폴더는 단계로 세지 않는다.
 - 모달은 병렬 라우트와 함께 구현한다. 닫을 때는 `router.back()`이나 `<Link>`를 쓰고, 슬롯이 `null`을 반환하는 경로와 일치하게 만들어야 모달이 사라진다.
 
-> 현재 ROADMAP에 병렬·가로채기 라우트를 쓰는 화면은 없다. 쓰기 전에 사용자에게 확인한다.
+> 병렬·가로채기 라우트는 쓰기 전에 사용자에게 확인한다.
 
 출처: `01-getting-started/02-project-structure.md`, `03-api-reference/03-file-conventions/layout.md`, `03-api-reference/03-file-conventions/parallel-routes.md`, `03-api-reference/03-file-conventions/intercepting-routes.md`
 
@@ -531,7 +531,7 @@ export async function POST(request: Request) {
 - `next.config.ts`의 최상위 `typedRoutes: true`로 켠다(안정화됨, `experimental.typedRoutes` 아님). TypeScript가 필요하다.
 - 켜면 `.next/types`에 경로 정의가 생성되어, `next/link`의 `href`와 `next/navigation`의 `push`·`replace`·`prefetch`에서 **없는 경로를 쓰면 타입 에러**가 난다.
 - 문자열 리터럴 `href`만 검사된다. 변수로 만든 `href`는 `as Route` 캐스팅이 필요할 수 있다.
-- **이 프로젝트는 아직 켜지 않았다.** 메뉴 경로를 상수 파일 한 곳에 두는 결정(ROADMAP)과 함께 쓸지는 사용자에게 확인한다.
+- **이 프로젝트는 아직 켜지 않았다.** 메뉴 경로를 상수 파일 한 곳에 두는 방식과 함께 쓸지는 사용자에게 확인한다.
 
 출처: `01-getting-started/04-linking-and-navigating.md`, `03-api-reference/05-config/01-next-config-js/typedRoutes.md`, `03-api-reference/05-config/02-typescript.md`
 
@@ -579,7 +579,7 @@ export async function POST(request: Request) {
 
 ## 14. `next.config.ts`
 
-- 현재 설정을 유지한다: `withPayload(nextConfig)` 래퍼, `experimental.agentFeedback`, `cacheComponents`, `partialPrefetching`, 최상위 `turbopack.rules`(Tailwind 로더). 바꾸기 전에 `shrimp-rules.md` 5.1을 확인한다.
+- 현재 설정을 유지한다: `withPayload(nextConfig)` 래퍼, `experimental.agentFeedback`, `cacheComponents`, `partialPrefetching`, 최상위 `turbopack.rules`(Tailwind 로더). 바꾸기 전에 사용자에게 확인한다.
 - Turbopack 설정은 **최상위 `turbopack`**에 둔다. `experimental.turbo`/`experimental.turbopack`은 쓰지 않는다.
 - `webpack` 설정을 추가하면 `next build`(Turbopack 기본)가 실패한다(1.2절).
 - `experimental.optimizePackageImports`는 실험적 옵션이다. `lucide-react`, `date-fns`, `lodash-es` 등은 **이미 기본으로 최적화**되므로 추가하지 않는다.
@@ -594,8 +594,8 @@ export async function POST(request: Request) {
 
 공식 문서 내용을 현재 코드·결정에 맞춰 짚은 것이다. 결정은 프로젝트 문서를 따른다.
 
-1. **`export const dynamic = 'force-dynamic'`은 쓸 수 없다.** `cacheComponents: true`에서 제거된 설정이다(5.2절). 접속 시점 계산은 `<Suspense>` + `connection()`/`io()`로 한다(5.4절). 어떤 방식을 쓸지는 ROADMAP Task 015에서 정한다.
-2. **루트 레이아웃이 두 개**(`(frontend)`, `(payload)`)다. 둘 사이를 이동하면 전체 페이지를 새로 불러온다. 공통 404에는 `global-not-found.js`(실험적)가 적용 대상 조건에 해당한다(8.3절). 404 껍데기는 ROADMAP Task 001, 화면 구현은 Task 008 범위다.
+1. **`export const dynamic = 'force-dynamic'`은 쓸 수 없다.** `cacheComponents: true`에서 제거된 설정이다(5.2절). 접속 시점 계산은 `<Suspense>` + `connection()`/`io()`로 한다(5.4절). 어떤 방식을 쓸지는 아직 정하지 않았다.
+2. **루트 레이아웃이 두 개**(`(frontend)`, `(payload)`)다. 둘 사이를 이동하면 전체 페이지를 새로 불러온다. 공통 404에는 `global-not-found.js`(실험적)가 적용 대상 조건에 해당한다(8.3절).
 3. **`themeColor`는 정적 `viewport` 객체로 둔다.** 요청 정보에 의존하지 않으므로 문서 권장과 맞는다(9장).
 4. **`pnpm lint`는 ESLint CLI**이며 `next build`는 린트를 하지 않는다(1.2절). 둘 다 따로 돌린다.
 5. **헤더(예: `X-Robots-Tag`)는 `next.config.ts`의 `headers()`**로 넣는다. 단순 리다이렉트도 `redirects`가 먼저다(10.2절).
@@ -605,7 +605,7 @@ export async function POST(request: Request) {
 
 ## 16. 작업 후 확인 명령
 
-패키지 매니저는 **pnpm**만 쓴다(`npm install` 금지, `shrimp-rules.md`).
+패키지 매니저는 **pnpm**만 쓴다(`npm install` 금지).
 
 | 명령 | 내용 |
 | --- | --- |
