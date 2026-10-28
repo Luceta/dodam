@@ -67,13 +67,17 @@ B안에는 강조색 자리가 아예 비어 있었습니다 — 초록 계열�
 
 ```
 line  #E3DCD0 → line-control      #8C867A   1.24 → 3.31   폼 테두리 (tint 위 3.01)
-main  #606C38 → main-hover        #4C5724   5.17 → 7.10   hover
+main  #606C38 → main-hover        #45501C   5.17 → 7.92   hover·press (main 대비 1.53)
 accent#BC6C25 → brand-accent-text #AA5C0B   3.60 → 4.51   강조 글자
 ```
 
 원본의 **색조(hue)와 채도(chroma)를 고정하고 명도(lightness)만** OKLCH에서 움직여
 목표 대비에 닿는 지점을 역산했습니다. 새 색조를 만든 게 아니라 같은 색의
 밝기 단계를 뽑은 것이라, 팔레트 밖으로 나가지 않습니다.
+
+
+**hover 규칙.** hover는 새 의미를 가진 상태가 아니라 "누를 수 있다"는 반응입니다. 그래서 `main`과 **같은 색조·채도에서 명도만 0.10** 바꿉니다(라이트는 어둡게, 다크는 밝게).
+이전 값 `#4C5724`는 명도 차이가 작아 `main`과 구분이 약했습니다(대비 1.37 → 1.53). 휴대폰에는 hover가 없으므로 누르는 순간(press)에도 같은 색을 쓰고, 커서·밑줄·포커스 링을 함께 둡니다.
 
 ---
 
@@ -124,6 +128,36 @@ shadcn 이 폼 오류에 쓰는 `--destructive` 도 빨강 대신 `brand-accent-
 
 면의 분리는 선(`line`)이 맡습니다. 석회암 바탕에 흰 카드를 띄우는 이 팔레트에서는
 그림자보다 선이 정확합니다.
+
+---
+
+## 다크 테마
+
+라이트 토큰의 **색조·채도는 그대로 두고 OKLCH 명도만** 움직여 목표 대비에 닿는 지점을 찾았습니다(라이트 파생색과 같은 방법). 값은 `tokens.json` 각 토큰의 `dark`, 대비는 [`accessibility.md`](./accessibility.md) F절에 있습니다.
+
+| 토큰 | 라이트 | 다크 | 다크에서의 역할 |
+|---|---|---|---|
+| `bg` | `#F7F4EF` | `#191713` | 석회암 색조를 유지한 짙은 회갈색 바탕 |
+| `surface` | `#FFFFFF` | `#23201C` | 카드. 바탕과 거의 같은 밝기라 반드시 `line`과 함께 |
+| `surface-tint` | `#EFE9DE` | `#2D2A23` | 블록 |
+| `line` | `#E3DCD0` | `#514C44` | 장식선. 다크에서는 카드와 구분되도록 상대적으로 진하게(카드 대비 1.91) |
+| `line-control` | `#8C867A` | `#787267` | 폼 테두리. 세 면 모두 3:1 이상 |
+| `ink` | `#23251F` | `#EEEBE5` | 본문 |
+| `ink-muted` | `#4B4E45` | `#AAA89E` | 보조 글자 |
+| `ink-inverse` | `#F7F4EF` | `#191713` | `main` 위 글자. **다크에서는 어두운 바탕색** |
+| `main` | `#606C38` | `#7F8E4D` | 주 액션·링크·포커스 링 |
+| `main-hover` | `#45501C` | `#9DAD6B` | hover·press. 다크에서는 더 밝아짐 |
+| `brand-accent` | `#BC6C25` | `#A96121` | 배지·아이콘 채움 |
+| `brand-accent-text` | `#AA5C0B` | `#C7813D` | 강조 글자. 다크 블록 위에서도 통과 |
+| `brand-accent-soft` | `#DDA15E` | `#6A431D` | 부드러운 강조 면. 글자 금지 |
+
+**다크에서 달라지는 규칙**
+- 다크 `main`은 블록(`surface-tint`) 위 대비가 4.01이라, **다크 블록 안의 링크·강조 글자는 `ink`**를 씁니다.
+- 버튼 글자(`ink-inverse`)는 다크에서 어두운 색이 됩니다. `text-primary-foreground`를 쓰면 자동으로 바뀝니다.
+- 사진·로고·지도·QR은 어두운 바탕에서 경계가 사라질 수 있으니 `line` 테두리를 둡니다.
+- 빨강 금지, 색 점 + 글자, 그림자 대신 선 — 라이트 규칙은 그대로입니다.
+
+**적용 방식**: 사용자 기기의 화면 설정을 자동으로 따릅니다(전환 버튼 없음). 홈페이지는 `globals.css`의 `@media (prefers-color-scheme: dark)`, Tailwind `dark:`도 같은 미디어 쿼리입니다. Payload 관리자도 기기 설정을 따릅니다(`admin.theme: 'all'`).
 
 ---
 
@@ -193,7 +227,7 @@ bg-brand-accent  text-brand-accent-text  bg-brand-accent-soft  bg-main-hover
 
 | 규칙 | 이유 | 어디에 |
 |---|---|---|
-| 버튼은 `@/components/site/button` 을 쓴다 | shadcn 기본 hover(`bg-primary/80`)는 글자 대비 3.47 로 미달. 래퍼가 `main-hover`(7.10)로 바꾼다 | `src/components/site/button.tsx` |
+| 버튼은 `@/components/site/button` 을 쓴다 | shadcn 기본 hover(`bg-primary/80`)는 글자 대비 3.47 로 미달. 래퍼가 `main-hover`(7.92)로 바꾼다 | `src/components/site/button.tsx` |
 | 본문 링크는 평상시에도 밑줄 | `main` 과 `ink` 의 대비가 2.73 이라 색만으로는 링크인지 알 수 없다 (1.4.1) | 래퍼의 `link` variant, 본문 `<a>` |
 | 블록(`surface-tint`) 위 강조 글자는 `ink`·`main` | `brand-accent-text` 가 블록 위에서 4.09 | — |
 | 포커스는 불투명 `ring` + 2px 두께 | `ring/50` 은 바탕과 섞여 2.04 | `globals.css` `@layer base` |
@@ -217,7 +251,7 @@ shadcn 이 요구하는 사이드바·차트·오류·다크 토큰도 **새 색
 | `--sidebar-*` 8개 | 바탕 `surface`, 글자 `ink`, 선택 `main`(글자 `ink-inverse`), hover `surface-tint`(글자 `ink-muted`), 선 `line`, 포커스 `main`. 이전 프리셋의 채도 높은 초록은 지웠다 |
 | `--chart-*` 5개 | 1 `main`(5.17) · 2 `brand-accent`(3.60) · 3 `ink-muted`(7.73) · 4 `line-control`(3.31) · 5 `brand-accent-soft`(2.05). 괄호는 바탕 대비. **5번은 3:1 미달이라 테두리나 직접 라벨을 함께 둔다.** 계열이 셋 이하면 1~3만 쓴다 |
 | `--destructive` | 빨강(#E7000B) 대신 `brand-accent-text`(#AA5C0B). shadcn 이 폼 오류(`aria-invalid`)에 쓰므로 비워 둘 수 없다. 오류는 색만으로 알리지 말고 아이콘 + 글자 안내를 함께 둔다 |
-| `.dark` 블록 | 다크 팔레트가 없다. **라이트와 같은 값**을 둬서 `.dark` 클래스가 붙어도 화면이 바뀌지 않게 했다(이전에는 shadcn 프리셋의 초록·빨강이 남아 있었다). 다크 모드를 만들 때 이 블록만 바꾼다 |
+| 다크 미디어 쿼리 블록 | `@media (prefers-color-scheme: dark)` 안의 `:root`가 다크 팔레트(아래 "다크 테마")의 값을 쓴다. 라이트와 같은 연결 규칙(사이드바·차트·오류)을 다크 값으로 그대로 적용한다 |
 
 ## 의도된 예외
 

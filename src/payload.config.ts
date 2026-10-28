@@ -15,6 +15,9 @@ export default buildConfig({
   admin: {
     // /admin 로그인에 사용할 auth 컬렉션 지정
     user: Users.slug,
+    // 'all' 이면 직원이 직접 고르기 전까지 기기의 화면 설정(라이트/다크)을 자동으로 따른다.
+    // 계정 화면에서 라이트·다크를 고르면 그 선택이 쿠키로 우선한다
+    theme: 'all',
     importMap: {
       baseDir: path.resolve(dirname),
     },

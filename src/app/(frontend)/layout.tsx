@@ -38,16 +38,21 @@ export const metadata: Metadata = {
 };
 
 // 모바일 브라우저 UI 색 = --background 토큰. meta 태그라 CSS 변수를 못 쓰므로
-// 디자인 시스템 사양(tokens.json)의 hex 를 읽는다. 다크 값은 출처가 없어 두지 않는다.
+// 디자인 시스템 사양(tokens.json)의 hex 를 읽는다. 다크는 기기 설정을 따르므로 media 로 두 값을 준다.
 const backgroundToken = tokens.color.tokens.find(
   (token) => token.css === "--background",
 );
-if (!backgroundToken) {
-  throw new Error("tokens.json 에 --background 토큰이 없습니다.");
+if (!backgroundToken?.dark) {
+  throw new Error(
+    "tokens.json 에 --background 토큰의 라이트·다크 값이 없습니다.",
+  );
 }
 
 export const viewport: Viewport = {
-  themeColor: backgroundToken.hex,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: backgroundToken.hex },
+    { media: "(prefers-color-scheme: dark)", color: backgroundToken.dark.hex },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

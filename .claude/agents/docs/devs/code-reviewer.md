@@ -86,7 +86,7 @@ Next.js 16.4는 학습 데이터와 API가 다르다. **기억으로 Next.js API
    - 버튼을 `@/components/site/button`에서만 import하는가
    - 상태 표시가 색 점 + 글자 라벨인가(색만으로 구분하지 않음). 빨강 계열 상태색이 없는가
    - 360px에서 가로 스크롤이 생길 만한 고정 폭이 없는가. 모든 이미지에 `alt`가 있는가. 전화번호가 `tel:` 링크인가
-   - 다크 모드는 범위 밖이다(`.dark` 는 라이트와 같은 값, `docs/design-system/README.md`). 다크 모드 미지원을 문제로 지적하지 않는다
+   - 다크 모드는 `docs/design-system/README.md` "다크 테마"와 `tokens.json` 의 `dark` 값을 따른다. `@media (prefers-color-scheme: dark)` 안의 `:root` 값이 어긋나면 `pnpm check:tokens`로 확인한다. 다크 블록(`surface-tint`) 위 링크·강조 글자에 `main`을 쓰지 않았는가(다크 대비 4.01). 다크 모드는 기기 설정을 자동으로 따르는 것으로 확정됐다. 테마 전환 버튼·`.dark` 클래스 토글을 새로 만들지 않았는가(`dark:`는 `prefers-color-scheme` 미디어 쿼리다)
 
    **코드 스타일**
    - 들여쓰기 2칸, 주석·문서는 한국어, 식별자는 영어

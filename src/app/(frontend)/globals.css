@@ -2,7 +2,8 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* 다크 모드는 사용자 기기의 화면 설정(prefers-color-scheme)을 그대로 따른다. 전환 버튼·저장값 없음 */
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
 @theme inline {
   --color-background: var(--background);
@@ -73,6 +74,8 @@
 }
 
 :root {
+  /* 폼 컨트롤·스크롤바도 테마를 따르게 한다 */
+  color-scheme: light;
   --background: oklch(0.968 0.007 80.7);
   --foreground: oklch(0.260 0.011 122.2);
   --card: oklch(1 0 0);
@@ -113,46 +116,55 @@
   --sidebar-ring: oklch(0.508 0.076 119.9);
 
   /* 브랜드 전용 — shadcn 의 --accent 는 hover 표면이므로 이름을 분리한다 */
-  --main-hover: oklch(0.435 0.075 119.8);
+  /* hover·press: main 과 같은 색조·채도, 명도만 0.10 낮춤 (main 대비 1.53) */
+  --main-hover: oklch(0.408 0.076 119.9);
   --brand-accent: oklch(0.609 0.130 57.3);
   --brand-accent-text: oklch(0.555 0.130 57.5);
   --brand-accent-soft: oklch(0.753 0.110 67.8);
 }
 
-/* 다크 모드 — 디자인 시스템에 다크 팔레트가 없어 라이트와 같은 값을 둔다.
-   .dark 클래스가 붙어도 화면이 바뀌지 않게 하기 위함이며, 다크 팔레트를 정하면 이 블록만 바꾼다 */
-.dark {
-  --background: oklch(0.968 0.007 80.7);
-  --foreground: oklch(0.260 0.011 122.2);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.260 0.011 122.2);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.260 0.011 122.2);
-  --primary: oklch(0.508 0.076 119.9);
-  --primary-foreground: oklch(0.968 0.007 80.7);
-  --secondary: oklch(0.936 0.016 82.8);
-  --secondary-foreground: oklch(0.418 0.015 122.1);
-  --muted: oklch(0.936 0.016 82.8);
-  --muted-foreground: oklch(0.418 0.015 122.1);
-  --accent: oklch(0.936 0.016 82.8);
-  --accent-foreground: oklch(0.418 0.015 122.1);
-  --destructive: oklch(0.555 0.130 57.5);
-  --border: oklch(0.897 0.018 81.3);
-  --input: oklch(0.621 0.018 82.8);
-  --ring: oklch(0.508 0.076 119.9);
-  --chart-1: oklch(0.508 0.076 119.9);
-  --chart-2: oklch(0.609 0.130 57.3);
-  --chart-3: oklch(0.418 0.015 122.1);
-  --chart-4: oklch(0.621 0.018 82.8);
-  --chart-5: oklch(0.753 0.110 67.8);
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.260 0.011 122.2);
-  --sidebar-primary: oklch(0.508 0.076 119.9);
-  --sidebar-primary-foreground: oklch(0.968 0.007 80.7);
-  --sidebar-accent: oklch(0.936 0.016 82.8);
-  --sidebar-accent-foreground: oklch(0.418 0.015 122.1);
-  --sidebar-border: oklch(0.897 0.018 81.3);
-  --sidebar-ring: oklch(0.508 0.076 119.9);
+/* 다크 모드 — 기기 설정이 다크일 때 자동 적용. 라이트 토큰의 색조·채도를 유지하고 명도만 조정한 값 (docs/design-system/tokens.json 의 dark).
+   다크에서는 main 이 밝아지므로 버튼 글자(--primary-foreground)가 어두운 바탕색이 되고, hover 는 더 밝아진다.
+   다크 main 은 블록(--secondary) 위 대비 4.01 이라 다크 블록 위 링크·강조 글자는 foreground 를 쓴다 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --background: oklch(0.205 0.008 80.7);
+    --foreground: oklch(0.940 0.008 85);
+    --card: oklch(0.245 0.009 80.7);
+    --card-foreground: oklch(0.940 0.008 85);
+    --popover: oklch(0.245 0.009 80.7);
+    --popover-foreground: oklch(0.940 0.008 85);
+    --primary: oklch(0.618 0.090 119.9);
+    --primary-foreground: oklch(0.205 0.008 80.7);
+    --secondary: oklch(0.285 0.012 82.8);
+    --secondary-foreground: oklch(0.730 0.015 100);
+    --muted: oklch(0.285 0.012 82.8);
+    --muted-foreground: oklch(0.730 0.015 100);
+    --accent: oklch(0.285 0.012 82.8);
+    --accent-foreground: oklch(0.730 0.015 100);
+    --destructive: oklch(0.662 0.120 62);
+    --border: oklch(0.419 0.014 81.3);
+    --input: oklch(0.554 0.018 82.8);
+    --ring: oklch(0.618 0.090 119.9);
+    --chart-1: oklch(0.618 0.090 119.9);
+    --chart-2: oklch(0.564 0.120 57.3);
+    --chart-3: oklch(0.730 0.015 100);
+    --chart-4: oklch(0.554 0.018 82.8);
+    --chart-5: oklch(0.420 0.075 62);
+    --sidebar: oklch(0.245 0.009 80.7);
+    --sidebar-foreground: oklch(0.940 0.008 85);
+    --sidebar-primary: oklch(0.618 0.090 119.9);
+    --sidebar-primary-foreground: oklch(0.205 0.008 80.7);
+    --sidebar-accent: oklch(0.285 0.012 82.8);
+    --sidebar-accent-foreground: oklch(0.730 0.015 100);
+    --sidebar-border: oklch(0.419 0.014 81.3);
+    --sidebar-ring: oklch(0.618 0.090 119.9);
+    --main-hover: oklch(0.718 0.090 119.9);
+    --brand-accent: oklch(0.564 0.120 57.3);
+    --brand-accent-text: oklch(0.662 0.120 62);
+    --brand-accent-soft: oklch(0.420 0.075 62);
+  }
 }
 
 @layer base {
