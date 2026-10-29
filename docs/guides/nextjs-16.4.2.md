@@ -38,6 +38,7 @@
 | 루트 레이아웃 | `(frontend)`, `(payload)` 두 개 | 2.4절, 8.3절 |
 | `next.config.ts` 래퍼 | `withPayload(nextConfig)` | — |
 | `experimental.agentFeedback` | `true` | — |
+| `experimental.instantInsights.validationLevel` | `'manual-warning'` | `docs/environment.md`(개발 모드 `/admin` 오류 배지) |
 
 > `cacheComponents`·`partialPrefetching`은 방식을 따로 정하기 전까지 바꾸지 않는다.
 
