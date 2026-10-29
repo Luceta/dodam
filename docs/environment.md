@@ -34,3 +34,4 @@
 ## 알려진 환경 제한
 
 - `pnpm payload generate:types`와 `generate:importmap`은 `TypeError: Illegal constructor`(`undici`)로 실패한다. 이 저장소의 원래 설정에서도 같고(환경변수 변경과 무관), Node 24.22.1 환경에서의 Payload CLI 문제로 보인다. 원인은 확인하지 못했다.
+- 개발 모드 `/admin`에서 Next 오류 배지가 뜬다(`Next.js encountered runtime data in generateMetadata()`). Payload 관리자의 `generateMetadata`가 요청 시점 값을 읽는 것을 Cache Components의 instant 검증(경고 수준, 개발 모드 전용)이 잡는 것이다. production 빌드와 서버에는 나오지 않는다. `(payload)`는 Payload가 관리해 페이지에 `instant = false`를 둘 수 없어서, `next.config.ts`의 `experimental.instantInsights.validationLevel`을 `'manual-warning'`으로 두었다. 이 설정은 `instant`를 명시한 세그먼트만 개발 모드에서 검증한다. 공개 화면도 명시하지 않으면 개발 모드의 instant 검증을 받지 않으므로, 필요한 화면에는 `export const instant = true`를 둔다.
