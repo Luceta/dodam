@@ -36,48 +36,51 @@ shadcn/ui에서 `--accent`는 **hover 표면**입니다. 메뉴에 마우스를 
 | 자리 | 토큰 | 값 | 출처 |
 |---|---|---|---|
 | 배경 | `bg` | `#F7F4EF` | 제안서 B안 |
-| 메인 | `main` | `#606C38` | 추천 팔레트 |
+| 메인 | `main` | `#5D7360` | 제안서 B안 |
 | 강조 | `brand-accent` | `#BC6C25` | 추천 팔레트 |
 
 나머지 토큰은 전부 이 셋을 쓰기 위한 보조입니다. **새 색을 더하지 마세요.**
 
-## 두 출처를 왜 나눴나
+## 선택한 팔레트
 
-**바탕과 분위기는 B안, 액션은 추천 팔레트** 입니다.
+**바탕·메인·메인 호버는 제안서 B안, 강조는 추천 팔레트**를 씁니다.
 
-B안 팔레트는 병원 히어로 사진 4장의 평균색(`#B6AB92`·`#9F9689`·`#ADA192`·`#CCC1B5`)에서
-도출한 따뜻한 석회암 톤입니다. **실제 공간에서 나온 색**이라 바탕·면·선·글자는 그대로 씁니다.
+B안의 바탕은 병원 히어로 사진 4장의 평균색(`#B6AB92`·`#9F9689`·`#ADA192`·`#CCC1B5`)에서
+도출한 따뜻한 석회암 톤입니다. 실제 공간에서 나온 바탕과 세이지 메인(`#5D7360`),
+메인 호버(`#43553F`)를 복원했습니다. 메인은 바탕 대비 4.68, 호버는 7.33이며 두 색은
+1.57 대비로 구분됩니다. 블록(`surface-tint`) 위 메인 글자는 4.25라 `ink`를 씁니다.
 
-문제는 액션 색이었습니다.
+B안의 메인과 강조는 같은 세이지색이어서, 세 번째 축인 강조색은 추천 팔레트의 러스트
+(`#BC6C25`)를 유지합니다. 러스트는 배지·아이콘·그래픽 채움에만 쓰고 버튼 바탕이나
+본문 글자에는 쓰지 않습니다.
 
-```
-B안 세이지   #5D7360   바탕 대비 4.68   채도 0.039 — 거의 회색
-추천 올리브  #606C38   바탕 대비 5.17   채도 0.076
-```
-
-세이지는 채도가 너무 낮아 버튼에 칠하면 **비활성 상태로 오해받을 위험**이 있었고,
-B안에는 강조색 자리가 아예 비어 있었습니다 — 초록 계열이 `주 색`과 `주 색 hover`
-둘뿐이라 세 번째 축이 없었습니다. 디자인 피드백의 "강조가 없음"은 주관적 인상이 아니라
-**팔레트 구조상 실제로 비어 있던 자리**였습니다.
-
-바탕을 B안으로 되돌려도 올리브는 5.17로 세이지(4.68)를 앞섭니다 —
-**분위기를 포기하지 않고 액션만 또렷하게** 만든 조합입니다.
-
-### 파생색 3개는 지어낸 색이 아닙니다
+### 파생색
 
 ```
-line  #E3DCD0 → line-control      #8C867A   1.24 → 3.31   폼 테두리 (tint 위 3.01)
-main  #606C38 → main-hover        #45501C   5.17 → 7.92   hover·press (main 대비 1.53)
-accent#BC6C25 → brand-accent-text #AA5C0B   3.60 → 4.51   강조 글자
+line   #E3DCD0 → line-control      #8C867A   1.24 → 3.31   폼 테두리 (tint 위 3.01)
+main   #5D7360 → dark main         #778D79   4.68 → 5.00   다크 배경용
+hover  #43553F → dark main-hover   #97AC93   7.33 → 7.36   다크 배경용
+accent #BC6C25 → brand-accent-text #AA5C0B   3.60 → 4.51   강조 글자
 ```
 
-원본의 **색조(hue)와 채도(chroma)를 고정하고 명도(lightness)만** OKLCH에서 움직여
-목표 대비에 닿는 지점을 역산했습니다. 새 색조를 만든 게 아니라 같은 색의
-밝기 단계를 뽑은 것이라, 팔레트 밖으로 나가지 않습니다.
+다크 값은 라이트 값의 색조와 채도를 유지하고 OKLCH 명도만 조정했습니다.
+휴대폰에는 hover가 없으므로 누르는 순간(press)에도 같은 호버색을 쓰고,
+커서·밑줄·포커스 링을 함께 둡니다.
 
+| 요소 | hover · press |
+|---|---|
+| `main` 바탕 버튼(기본·`secondary`), 보조 버튼(`outline`), 탭, 페이지 번호 | `bg-main-hover`(글자는 `primary-foreground`). 초진 접수 버튼과 같은 표현 |
+| 카드·링크 박스 | `border-main-hover`(테두리만) |
+| 텍스트 링크·메뉴 글자·질문 제목·화살표 아이콘 | `text-main-hover`(색만 바뀐다. hover 때 밑줄을 새로 붙이지 않는다) |
+| 메뉴 항목, 목록 행 | `bg-accent`/`bg-muted`(`surface-tint` 스톤, 새 색을 만들지 않는다) |
+| 카카오톡 문의 버튼 | 브랜드 예외라 `brightness-95` |
+| 오른쪽 고정 바 항목 | 평상시는 모두 같은 모양, hover·눌림·포커스한 항목만 `bg-main-hover` 동그라미(고정으로 칠한 항목 없음) |
 
-**hover 규칙.** hover는 새 의미를 가진 상태가 아니라 "누를 수 있다"는 반응입니다. 그래서 `main`과 **같은 색조·채도에서 명도만 0.10** 바꿉니다(라이트는 어둡게, 다크는 밝게).
-이전 값 `#4C5724`는 명도 차이가 작아 `main`과 구분이 약했습니다(대비 1.37 → 1.53). 휴대폰에는 hover가 없으므로 누르는 순간(press)에도 같은 색을 쓰고, 커서·밑줄·포커스 링을 함께 둡니다.
+오른쪽 고정 바는 스크롤하면 화면 세로 중앙 쪽으로 한 번 부드럽게 내려가고(약 60px, `translateY` 0.3초, `prefers-reduced-motion`에서는 전환 없음) 맨 위로 돌아오면 원래 자리로 올라옵니다. 스크롤 양에 비례해 따라다니지 않습니다.
+
+`main` 자체(`bg-primary`·`border-primary`·`text-primary`)를 hover 색으로 쓰지 않습니다. 평상시와 같은 색이라
+변화가 보이지 않거나, `main` 바탕 버튼에서는 hover 가 더 밝아 보입니다. `secondary` 바탕은 hover 표면(`accent`)과
+같은 `surface-tint` 라서 `hover:bg-accent` 로는 아무 변화도 없습니다.
 
 ---
 
@@ -99,7 +102,8 @@ accent#BC6C25 → brand-accent-text #AA5C0B   3.60 → 4.51   강조 글자
 ### `main`은 주 액션에만
 
 전화 걸기, 초진 접수, 본문 링크, 포커스 링. **바탕이나 큰 면을 `main`으로 칠하지 마세요.**
-사진 톤은 석회암이고, 초록은 그 위에 놓이는 액션의 색입니다.
+사진 톤은 석회암이고, 세이지는 그 위에 놓이는 액션의 색입니다. `surface-tint` 위에서는
+`main` 대비가 4.25라 링크 글자에 `ink`를 씁니다.
 
 ### `brand-accent`는 글자에 쓰지 않습니다
 
@@ -115,7 +119,7 @@ accent#BC6C25 → brand-accent-text #AA5C0B   3.60 → 4.51   강조 글자
 
 ### 빨강은 쓰지 않습니다
 
-휴진·마감 같은 상태는 `status-closed`(회녹색)로 표시합니다. 병원 화면의 빨간 점은
+휴진·마감 같은 상태는 `status-closed`(진한 러스트)로 표시합니다. 병원 화면의 빨간 점은
 환자에게 불안을 유발합니다. **오류색 토큰이 없는 것은 누락이 아니라 결정입니다.**
 shadcn 이 폼 오류에 쓰는 `--destructive` 도 빨강 대신 `brand-accent-text`(#AA5C0B) 값으로 바꿔 두었습니다.
 
@@ -145,14 +149,14 @@ shadcn 이 폼 오류에 쓰는 `--destructive` 도 빨강 대신 `brand-accent-
 | `ink` | `#23251F` | `#EEEBE5` | 본문 |
 | `ink-muted` | `#4B4E45` | `#AAA89E` | 보조 글자 |
 | `ink-inverse` | `#F7F4EF` | `#191713` | `main` 위 글자. **다크에서는 어두운 바탕색** |
-| `main` | `#606C38` | `#7F8E4D` | 주 액션·링크·포커스 링 |
-| `main-hover` | `#45501C` | `#9DAD6B` | hover·press. 다크에서는 더 밝아짐 |
+| `main` | `#5D7360` | `#778D79` | 주 액션·바탕 위 링크·포커스 링 |
+| `main-hover` | `#43553F` | `#97AC93` | hover·press. 다크에서는 더 밝아짐 |
 | `brand-accent` | `#BC6C25` | `#A96121` | 배지·아이콘 채움 |
 | `brand-accent-text` | `#AA5C0B` | `#C7813D` | 강조 글자. 다크 블록 위에서도 통과 |
 | `brand-accent-soft` | `#DDA15E` | `#6A431D` | 부드러운 강조 면. 글자 금지 |
 
 **다크에서 달라지는 규칙**
-- 다크 `main`은 블록(`surface-tint`) 위 대비가 4.01이라, **다크 블록 안의 링크·강조 글자는 `ink`**를 씁니다.
+- 다크 `main`은 블록(`surface-tint`) 위 대비가 4.00이라, **다크 블록 안의 링크·강조 글자는 `ink`**를 씁니다. 라이트 블록 위 메인 링크도 `ink`를 씁니다.
 - 버튼 글자(`ink-inverse`)는 다크에서 어두운 색이 됩니다. `text-primary-foreground`를 쓰면 자동으로 바뀝니다.
 - 사진·로고·지도·QR은 어두운 바탕에서 경계가 사라질 수 있으니 `line` 테두리를 둡니다.
 - 빨강 금지, 색 점 + 글자, 그림자 대신 선 — 라이트 규칙은 그대로입니다.
@@ -163,7 +167,7 @@ shadcn 이 폼 오류에 쓰는 `--destructive` 도 빨강 대신 `brand-accent-
 
 ## 글자
 
-제목은 **고운바탕**, 본문은 **Pretendard** 입니다.
+제목은 **고운바탕**, 본문은 **Noto Sans KR** 입니다.
 
 명조를 제목에 쓰는 이유는 신뢰감입니다. 정신건강의학과는 환자가 망설이다 찾아오는
 곳이라, 제목이 광고처럼 보이면 안 됩니다. 본문은 가독성이 우선이라 고딕을 씁니다.
@@ -175,14 +179,28 @@ shadcn 이 폼 오류에 쓰는 `--destructive` 도 빨강 대신 `brand-accent-
 `"Lora"` 같은 이름을 적어도 받아 온 웹폰트가 아니라 사용자 기기의 설치 폰트만 가리킵니다.
 크기를 맞춘 로컬 폴백은 next/font(`adjustFontFallback`)가 자동으로 만듭니다. (2026-10-24 Lora·Noto Sans 로더 제거)
 
-Pretendard는 `public/fonts/PretendardVariable.woff2`(2.0MB)에 로컬로 둡니다.
-CDN에 의존하지 않는 이유는 제안서 문제 #6(외부 스크립트 25개 + 폰트 정의 2,005개로
-페이지당 13MB)의 재발을 막기 위해서입니다.
+Noto Sans KR는 `next/font/google`(`src/lib/fonts.ts`)로 불러옵니다. 빌드 때 폰트 파일을 받아
+우리 서버에서 내려주므로 방문자 브라우저가 구글에 요청하지 않습니다. 외부 CDN에 의존하지 않는 이유는
+제안서 문제 #6(외부 스크립트 25개 + 폰트 정의 2,005개로 페이지당 13MB)의 재발을 막기 위해서입니다.
 
 ## 모서리와 간격
 
-기본 모서리는 **2px**(`--radius: 0.125rem`). 0이면 딱딱하고, 크면 소비재 앱처럼 보입니다.
+기본 모서리는 **6px**(`--radius: 0.375rem`). 0이면 딱딱하고, 크면 소비재 앱처럼 보입니다.
+와이어프레임은 2px 였지만 너무 각져 보여, 그보다 부드럽게 6px 로 조정했습니다(2026-10-29 사용자 결정). 알약형은 아래 표의 요소에만 따로 씁니다.
 간격은 **4 · 8 · 16 · 24 · 40 · 64** 여섯 단계이며 사이값을 쓰지 않습니다.
+
+shadcn base-nova 의 기본값은 `--radius: 0.625rem`(10px, 프리셋 작게 0.45rem · 크게 0.875rem)입니다.
+이 시스템은 그 값을 6px 로 낮춰 두었으므로 shadcn 컴포넌트의 `rounded-lg` 는 여기서 6px 입니다.
+
+| 요소 | 클래스 | 토큰 |
+|---|---|---|
+| 버튼(`site/button`, `site/link-button`), 탭(`staff-tabs`·내부시설 구역), 페이지 번호, 메뉴 항목, 카드·사진 | `rounded-lg` | `radius-lg` 6px |
+| 입력란(`site/input`) | `rounded-md` | `radius-md` 4.8px |
+| 배지·태그(상담 요일, 진료 일정 태그) | `rounded-sm` | `radius-sm` 3.6px |
+| 홈 하단 문의 버튼(PRD F014 "둥근 버튼"), 오른쪽 고정 바와 전화 원, 진료 상태 점 | `rounded-full` | `radius-pill` |
+
+같은 계열 요소에 서로 다른 단계를 섞지 않습니다(2026-10-29 링크 버튼·탭·페이지 번호를 `rounded-md` → `rounded-lg` 로 정렬).
+기준값을 바꿀 때는 `globals.css` 의 `--radius`, `tokens.json` 의 radius, 이 절의 값을 함께 고칩니다.
 
 ## 아이콘
 
@@ -227,12 +245,13 @@ bg-brand-accent  text-brand-accent-text  bg-brand-accent-soft  bg-main-hover
 
 | 규칙 | 이유 | 어디에 |
 |---|---|---|
-| 버튼은 `@/components/site/button` 을 쓴다 | shadcn 기본 hover(`bg-primary/80`)는 글자 대비 3.47 로 미달. 래퍼가 `main-hover`(7.92)로 바꾼다 | `src/components/site/button.tsx` |
-| 본문 링크는 평상시에도 밑줄 | `main` 과 `ink` 의 대비가 2.73 이라 색만으로는 링크인지 알 수 없다 (1.4.1) | 래퍼의 `link` variant, 본문 `<a>` |
-| 블록(`surface-tint`) 위 강조 글자는 `ink`·`main` | `brand-accent-text` 가 블록 위에서 4.09 | — |
+| 버튼은 `@/components/site/button` 을 쓴다 | shadcn 기본 hover(`bg-primary/80`)는 글자 대비 3.47 로 미달. 래퍼가 `main-hover`(라이트 7.33 · 다크 7.36)로 바꾼다 | `src/components/site/button.tsx` |
+| 본문 링크는 평상시에도 밑줄 | `main` 과 `ink` 의 대비는 3.01 이라 색만으로 구분하지 않는다 (1.4.1) | 래퍼의 `link` variant, 본문 `<a>` |
+| 블록(`surface-tint`) 위 강조 글자는 `ink` | `main` 4.25, `brand-accent-text` 4.09 모두 AA 미달 | — |
 | 포커스는 불투명 `ring` + 2px 두께 | `ring/50` 은 바탕과 섞여 2.04 | `globals.css` `@layer base` |
 | 글자 크기는 `text-display-1` ~ `text-caption` 유틸리티 | 스케일 밖 크기를 막는다. `body` 기본값은 `text-body`(16/28) | `globals.css` `@theme` |
 | 제목에는 `font-heading` | 붙이지 않으면 `html { font-sans }` 때문에 고운바탕이 보이지 않는다 | 제목 요소 |
+| 요일 진료 표의 휴진 칸은 `surface-tint` 면 + 굵은 글자(빨강 금지) | 상태색 3개의 대비가 낮아 색 대신 면과 굵기로 위계를 준다 | `site/weekly-schedule-cell` |
 | 진료 상태는 [점 + 글자 라벨] 한 묶음 | 세 상태색의 상호 대비가 1.44~2.15, 적록색각에서 1.23 | 상태 컴포넌트 |
 
 `prefers-contrast: more` · `forced-colors: active` · `prefers-reduced-motion: reduce` 대응은
@@ -249,7 +268,7 @@ shadcn 이 요구하는 사이드바·차트·오류·다크 토큰도 **새 색
 | 토큰 | 연결 |
 |---|---|
 | `--sidebar-*` 8개 | 바탕 `surface`, 글자 `ink`, 선택 `main`(글자 `ink-inverse`), hover `surface-tint`(글자 `ink-muted`), 선 `line`, 포커스 `main`. 이전 프리셋의 채도 높은 초록은 지웠다 |
-| `--chart-*` 5개 | 1 `main`(5.17) · 2 `brand-accent`(3.60) · 3 `ink-muted`(7.73) · 4 `line-control`(3.31) · 5 `brand-accent-soft`(2.05). 괄호는 바탕 대비. **5번은 3:1 미달이라 테두리나 직접 라벨을 함께 둔다.** 계열이 셋 이하면 1~3만 쓴다 |
+| `--chart-*` 5개 | 1 `main`(4.68) · 2 `brand-accent`(3.60) · 3 `ink-muted`(7.73) · 4 `line-control`(3.31) · 5 `brand-accent-soft`(2.05). 괄호는 바탕 대비. **5번은 3:1 미달이라 테두리나 직접 라벨을 함께 둔다.** 계열이 셋 이하면 1~3만 쓴다 |
 | `--destructive` | 빨강(#E7000B) 대신 `brand-accent-text`(#AA5C0B). shadcn 이 폼 오류(`aria-invalid`)에 쓰므로 비워 둘 수 없다. 오류는 색만으로 알리지 말고 아이콘 + 글자 안내를 함께 둔다 |
 | 다크 미디어 쿼리 블록 | `@media (prefers-color-scheme: dark)` 안의 `:root`가 다크 팔레트(아래 "다크 테마")의 값을 쓴다. 라이트와 같은 연결 규칙(사이드바·차트·오류)을 다크 값으로 그대로 적용한다 |
 

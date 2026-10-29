@@ -103,3 +103,4 @@ uploads/
 # ─── 도구 산출물 ───
 # Playwright MCP 가 남기는 스크린샷·콘솔 로그·페이지 스냅샷
 .playwright-mcp/
+.gstack/

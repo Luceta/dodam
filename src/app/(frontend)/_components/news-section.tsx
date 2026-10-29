@@ -1,0 +1,67 @@
+import Link from "next/link";
+
+import { toKstDate } from "@/lib/kst";
+import { newsItems } from "../_dummy";
+
+// 도담 소식(F016): 공지 + 블로그 새 글 3개. 달력·인스타그램 없음, 썸네일 없음(확인 필요 31번).
+// 배치는 PRD F016·와이어프레임 HomeJFix: 왼쪽 제목·설명, 오른쪽 3단 목록(분류·제목·날짜). 모바일은 한 열.
+// 날짜 표기는 공지사항 목록과 같은 "YYYY.MM.DD" 로 둔다(와이어프레임은 "YYYY-MM-DD").
+export function NewsSection() {
+  return (
+    <section aria-labelledby="news-title">
+      <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-10 md:px-6 md:py-16 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
+        <div className="flex flex-col gap-2">
+          <h2
+            id="news-title"
+            className="font-heading text-heading font-bold text-foreground md:text-display-2"
+          >
+            도담 소식
+          </h2>
+          <p className="text-body text-muted-foreground">
+            병원 공지와 블로그 새 글을 모아 보여 드립니다.
+          </p>
+        </div>
+        <ul className="grid md:grid-cols-3 md:gap-6">
+          {newsItems.map((item) => {
+            const content = (
+              <>
+                <span className="text-caption font-medium text-primary">
+                  {item.kind}
+                </span>
+                <span className="text-body font-medium text-foreground transition-colors group-hover:text-main-hover">
+                  {item.title}
+                </span>
+                <time
+                  dateTime={toKstDate(item.publishedAt)}
+                  className="text-caption text-muted-foreground"
+                >
+                  {toKstDate(item.publishedAt).replaceAll("-", ".")}
+                </time>
+              </>
+            );
+            const className =
+              "group flex h-full min-h-11 flex-col gap-1 border-t border-input py-4 focus-visible:ring-2 focus-visible:ring-ring";
+            return (
+              <li key={item.href}>
+                {item.external ? (
+                  <a
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={className}
+                  >
+                    {content}
+                  </a>
+                ) : (
+                  <Link href={item.href} className={className}>
+                    {content}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </section>
+  );
+}

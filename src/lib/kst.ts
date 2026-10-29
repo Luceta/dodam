@@ -83,3 +83,31 @@ export function toKstDate(instant: Date | IsoDateTime): KstDate {
   )
   return `${parts.year}-${parts.month}-${parts.day}` as KstDate
 }
+
+// ---------------------------------------------------------------------------
+// 표시용 문구. 저장하지 않고 화면에 그릴 때만 만든다.
+// ---------------------------------------------------------------------------
+
+const kstDateTimeFormat = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: KST_TIME_ZONE,
+  month: "long",
+  day: "numeric",
+  weekday: "short",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+})
+
+/** 한국 시각의 "11월 2일 (월) 오전 10:00" 형태 문구 */
+export function formatKstDateTime(instant: IsoDateTime): string {
+  return kstDateTimeFormat.format(new Date(instant))
+}
+
+/** 한국 날짜의 월·일 숫자. 휴진 날짜 문구처럼 "10월 3일"을 조립할 때 쓴다 */
+export function getKstMonthDay(instant: IsoDateTime): {
+  month: number
+  day: number
+} {
+  const [, month, day] = toKstDate(instant).split("-").map(Number)
+  return { month, day }
+}

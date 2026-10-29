@@ -1,28 +1,12 @@
-import Link from "next/link";
-import { PageSkeleton } from "@/components/site/page-skeleton";
+import {
+  NotFoundContent,
+  notFoundMetadata,
+} from "@/components/site/not-found-content";
 
-// 문구는 PRD 11-1 404 페이지. 공통 머리말·꼬리말은 공통 레이아웃 Task 에서 붙는다.
+// notFound() 를 부른 경로(예: /doctors/9)의 404 화면. 공통 머리말·꼬리말·고정 바는 (frontend) 레이아웃이 붙인다.
+// 제목은 global-not-found 와 같게 둔다(이전에는 레이아웃 기본 제목 "도담정신건강의학과"가 보였다).
+export const metadata = notFoundMetadata;
+
 export default function NotFound() {
-  return (
-    <PageSkeleton title="찾으시는 페이지가 없습니다">
-      <p className="mt-2 text-sm font-semibold text-muted-foreground">404</p>
-      <p className="mt-4 text-foreground">
-        주소가 바뀌었거나 삭제된 페이지입니다.
-      </p>
-      <p className="mt-6 flex flex-wrap items-center gap-4">
-        <Link
-          href="/"
-          className="font-medium text-primary underline underline-offset-4"
-        >
-          홈으로
-        </Link>
-        <a
-          href="tel:0318975333"
-          className="text-foreground underline underline-offset-4"
-        >
-          Tel. 031-897-5333
-        </a>
-      </p>
-    </PageSkeleton>
-  );
+  return <NotFoundContent />;
 }

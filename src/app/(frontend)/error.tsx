@@ -4,7 +4,10 @@
 // 문구는 오류 화면 Task 에서 확정한다.
 export default function Error({ retry }: { error: Error; retry: () => void }) {
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 md:px-6">
+    <main
+      id="main"
+      className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 md:px-6"
+    >
       <h1 className="font-heading text-3xl font-bold text-foreground">
         문제가 생겼습니다
       </h1>

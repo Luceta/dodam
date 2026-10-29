@@ -588,7 +588,7 @@ export async function POST(request: Request) {
 - `webpack` 설정을 추가하면 `next build`(Turbopack 기본)가 실패한다(1.2절).
 - `experimental.optimizePackageImports`는 실험적 옵션이다. `lucide-react`, `date-fns`, `lodash-es` 등은 **이미 기본으로 최적화**되므로 추가하지 않는다.
 - 헤더는 `headers()`, 단순 리다이렉트는 `redirects()`에 둔다(10.2절).
-- 실험적 옵션(`globalNotFound`, `authInterrupts` 등)을 켜는 것은 프로젝트 결정이다. 사용자 확인 없이 추가하지 않는다.
+- 실험적 옵션(`authInterrupts` 등)을 켜는 것은 프로젝트 결정이다. 사용자 확인 없이 추가하지 않는다. `globalNotFound`는 사용자 승인(2026-10-29)으로 켜 두었다(`src/app/global-not-found.tsx`).
 
 출처: `02-guides/upgrading/version-16.md`, `03-api-reference/05-config/01-next-config-js/optimizePackageImports.md`
 
@@ -599,7 +599,7 @@ export async function POST(request: Request) {
 공식 문서 내용을 현재 코드·결정에 맞춰 짚은 것이다. 결정은 프로젝트 문서를 따른다.
 
 1. **`export const dynamic = 'force-dynamic'`은 쓸 수 없다.** `cacheComponents: true`에서 제거된 설정이다(5.2절). 접속 시점 계산은 `<Suspense>` + `connection()`/`io()`로 한다(5.4절). 어떤 방식을 쓸지는 아직 정하지 않았다.
-2. **루트 레이아웃이 두 개**(`(frontend)`, `(payload)`)다. 둘 사이를 이동하면 전체 페이지를 새로 불러온다. 공통 404에는 `global-not-found.js`(실험적)가 적용 대상 조건에 해당한다(8.3절).
+2. **루트 레이아웃이 두 개**(`(frontend)`, `(payload)`)다. 둘 사이를 이동하면 전체 페이지를 새로 불러온다. 공통 404는 `global-not-found.js`(실험적)로 처리한다(8.3절, 폰트·공통 틀은 `src/lib/fonts.ts`·`site/site-shell.tsx`를 같이 쓴다).
 3. **`themeColor`는 정적 `viewport` 객체로 둔다.** 요청 정보에 의존하지 않으므로 문서 권장과 맞는다(9장).
 4. **`pnpm lint`는 ESLint CLI**이며 `next build`는 린트를 하지 않는다(1.2절). 둘 다 따로 돌린다.
 5. **헤더(예: `X-Robots-Tag`)는 `next.config.ts`의 `headers()`**로 넣는다. 단순 리다이렉트도 `redirects`가 먼저다(10.2절).

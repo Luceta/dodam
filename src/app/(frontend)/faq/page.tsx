@@ -1,8 +1,53 @@
 import type { Metadata } from "next";
-import { PageSkeleton } from "@/components/site/page-skeleton";
+
+import { Breadcrumb } from "@/components/site/breadcrumb";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/site/accordion";
+import { faqs } from "@/lib/dummy/faqs";
 
 export const metadata: Metadata = { title: "자주 묻는 질문" };
 
+// 자주 묻는 질문(F017). 메뉴·꼬리말 링크 없이 홈 카드에서만 들어온다.
+// 와이어프레임 FaqG*: 설명 → 질문 목록만 있다(와이어프레임에 아래 버튼 줄은 없다. 초진 접수·전화·카카오톡은 머리말과 고정 바가 맡는다).
+// 첫 질문을 펼친 상태로 그린다. aria-expanded 는 Base UI 아코디언이 맡는다.
 export default function Page() {
-  return <PageSkeleton title="자주 묻는 질문" />;
+  return (
+    <main
+      id="main"
+      className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-6 md:py-10"
+    >
+      <Breadcrumb items={[{ label: "자주 묻는 질문" }]} />
+      <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">
+        자주 묻는 질문
+      </h1>
+      <p className="mt-2 text-body text-muted-foreground md:text-body-lg">
+        답은 병원 공지 원문을 바탕으로 합니다. 더 궁금한 점은 전화나
+        카카오톡으로 물어봐 주세요.
+      </p>
+
+      {/* 목록 폭은 880px 안팎, 위쪽 선은 진하게(line-control), 항목 사이는 연한 선이다 */}
+      <Accordion
+        className="mt-6 max-w-4xl border-t border-input"
+        defaultValue={["1"]}
+      >
+        {faqs.map((faq) => (
+          <AccordionItem key={faq.id} value={String(faq.id)}>
+            <AccordionTrigger>
+              <span>
+                <span aria-hidden className="mr-2 text-primary">
+                  Q
+                </span>
+                {faq.question}
+              </span>
+            </AccordionTrigger>
+            <AccordionContent>{faq.answer}</AccordionContent>
+          </AccordionItem>
+        ))}
+      </Accordion>
+    </main>
+  );
 }
