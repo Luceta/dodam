@@ -1,0 +1,192 @@
+// PRD 12-1·12-3 초진 접수 DB 모델과 화면별 응답 타입.
+// 서버 전용 타입이다. 클라이언트 컴포넌트에서 저장 모델(`*Stored`)을 import 하지 않는다.
+// Payload 컬렉션은 Task 012·016 에서 만들고, 여기서는 필드 계약만 정한다.
+// 날짜시간은 DB 가 돌려주는 UTC ISO 문자열 그대로이고 화면에 보일 때만 KST 로 바꾼다(content/types.ts 의 IsoDateTime).
+
+import type { IsoDateTime } from "../content/types"
+
+// ---------------------------------------------------------------------------
+// 기본 타입
+// ---------------------------------------------------------------------------
+
+/**
+ * AES-256-GCM 으로 암호화한 값(IV·인증 태그 포함 문자열).
+ * 브랜드 타입이라 평문 string 을 그대로 대입할 수 없다. 암호화 함수의 반환값만 이 타입이 된다(PRD 13-1).
+ */
+export type EncryptedText = string & { readonly __brand: "EncryptedText" }
+
+/**
+ * 공개 주소용 추측 불가 식별자(128비트 무작위 base64url 22자). 내부 숫자 id 와 섞이지 않게 브랜드를 둔다.
+ * 형식 검증은 Task 004-3 의 isValidPublicId.
+ */
+export type PublicId = string & { readonly __brand: "PublicId" }
+
+/** 처리 상태. 답변대기 / 답변완료. 1차에는 항상 "waiting"(변경 기능은 2차) */
+export type IntakeStatus = "waiting" | "answered"
+
+/** 직원 역할. 원장 / 관리자 / 직원. 1차 기능에는 차이가 없고 2차 메뉴 제한용 */
+export type StaffRole = "director" | "manager" | "staff"
+
+// ---------------------------------------------------------------------------
+// 저장 모델 (DB 에 있는 모양). access 는 전부 false, 서버 코드만 읽고 쓴다.
+// ---------------------------------------------------------------------------
+
+/** intake-requests (초진 접수 글) — F013, F030. 삭제하지 않는다 */
+export type IntakeRequestStored = {
+  /** DB 가 부여한 내부 id. 공개 주소·폼·응답에 내보내지 않는다 */
+  id: number
+  publicId: PublicId
+  /** 목록에 보이므로 암호화하지 않는다(개인정보 입력 금지 안내) */
+  title: string
+  /** 비밀글. 기본 true, 해제 불가(잠정, 확인 필요 19번) */
+  isSecret: boolean
+  /** scrypt + 글마다 다른 salt. 원문 저장 금지 */
+  passwordHash: string
+  receivedAt: IsoDateTime
+  name: EncryptedText
+  residentIdFront7: EncryptedText
+  phone: EncryptedText
+  /** 정규화한 전화번호의 HMAC(암호화 키와 다른 키). 중복 확인용 */
+  phoneHash: string
+  /** 희망하는 의사의 진료실 번호. 없으면 "상관없음" */
+  preferredDoctor?: number
+  memo?: EncryptedText
+  consentAgreed: boolean
+  consentAt: IsoDateTime
+  consentVersion: number
+  status: IntakeStatus
+  /** 같은 전화번호의 글이 있으면 true(잠정) */
+  isDuplicateSuspect: boolean
+  /** 중복 제출 방지 멱등 키. 같은 키는 한 번만 저장 */
+  submissionKey: string
+  editedAt?: IsoDateTime
+  editCount: number
+}
+
+/** intake-request-revisions (수정 이력) — F013. 삭제하지 않는다 */
+export type IntakeRequestRevisionStored = {
+  id: number
+  /** 원본 글의 내부 id */
+  request: number
+  editedAt: IsoDateTime
+  /** 수정 전 제목·이름·주민등록번호 앞 7자리·전화번호·희망 의사·메모를 합쳐 암호화한 값 */
+  previousContent: EncryptedText
+}
+
+/** intake-rate-limits (글 비밀번호 시도 제한) — F013(잠정). IP 평문은 저장하지 않는다 */
+export type IntakeRateLimitStored = {
+  id: number
+  /** (publicId, 접속 IP 의 HMAC)을 합친 값. 중복 불가 */
+  key: string
+  failCount: number
+  windowStartedAt: IsoDateTime
+  /** 잠금 해제 시각. 없으면 잠기지 않음 */
+  lockedUntil?: IsoDateTime
+}
+
+/** intake-settings (접수 마감 스위치, Global) — F013, F027(부분). 1차에는 isOpen 하나만 둔다 */
+export type IntakeSettingsStored = {
+  /** 열림(true) / 마감(false). 마감은 새 글 작성만 막는다 */
+  isOpen: boolean
+}
+
+/** users 컬렉션에 더하는 필드(email 은 기존) — F020(부분) */
+export type StaffUserExtraFields = {
+  name: string
+  role: StaffRole
+  /** 퇴사자 차단. 1차부터 모든 접근에서 검사한다 */
+  isActive: boolean
+}
+
+/** audit-logs (열람 한 줄 기록) — F032(부분). 글 내용과 전화번호 해시는 넣지 않는다 */
+export type AuditLogStored = {
+  id: number
+  occurredAt: IsoDateTime
+  /** 계정의 users.id */
+  actor: number
+  /** 글의 intake-requests.id */
+  request: number
+}
+
+// ---------------------------------------------------------------------------
+// 응답 타입 — 화면별로 필요한 필드만 담는다.
+// 네 타입은 서로 구조를 공유하지 않는 별도 타입이다.
+// 어느 응답에도 passwordHash, submissionKey, phoneHash, 내부 숫자 id 를 넣지 않는다.
+// 어드민도 글을 publicId 로 가리키고, 서버가 내부 id 로 바꿔 audit-logs 에 기록한다.
+// ---------------------------------------------------------------------------
+
+/** 공개 접수 목록의 한 줄. 작성자 이름은 가려서 내려보낸다(예: "김**") */
+export type PublicIntakeListItem = {
+  publicId: PublicId
+  title: string
+  maskedAuthor: string
+  receivedAt: IsoDateTime
+  status: IntakeStatus
+  /** 비밀글 잠금 표시용(PRD 11-1) */
+  isSecret: boolean
+}
+
+/** 글 보기 1단계(비밀번호 확인 전). 제목·상태만 보이고 작성자는 가린다 */
+export type AuthorIntakeLockedView = {
+  publicId: PublicId
+  title: string
+  status: IntakeStatus
+}
+
+/** 글 보기 2단계(비밀번호 확인 후). 작성자 본인 글의 복호화한 내용. 캐시 금지 */
+export type AuthorIntakeView = {
+  publicId: PublicId
+  title: string
+  status: IntakeStatus
+  receivedAt: IsoDateTime
+  name: string
+  residentIdFront7: string
+  phone: string
+  preferredDoctor?: number
+  memo?: string
+  editedAt?: IsoDateTime
+}
+
+/** 1차 어드민 목록의 한 줄. 이름·전화번호는 마스킹 값(규칙은 확인 필요 10번) */
+export type AdminIntakeListItem = {
+  publicId: PublicId
+  receivedAt: IsoDateTime
+  title: string
+  /** 예: "홍*" */
+  maskedName: string
+  /** 예: "010-****-1234" */
+  maskedPhone: string
+  preferredDoctor?: number
+  isDuplicateSuspect: boolean
+  isEditedByAuthor: boolean
+}
+
+/** 1차 어드민 상세의 기본 화면(마스킹 상태). 원문은 AdminIntakeRawContent 로 따로 받는다 */
+export type AdminIntakeDetail = {
+  publicId: PublicId
+  title: string
+  maskedName: string
+  maskedResidentIdFront7: string
+  maskedPhone: string
+  preferredDoctor?: number
+  /** 메모는 마스킹 값을 만들지 않고 있는지만 알린다 */
+  hasMemo: boolean
+  receivedAt: IsoDateTime
+  consentAgreed: boolean
+  consentAt: IsoDateTime
+  consentVersion: number
+  isEditedByAuthor: boolean
+  editedAt?: IsoDateTime
+}
+
+/**
+ * "원문 보기"를 눌렀을 때만 서버가 복호화해 이 응답에 담는다(캐시 금지).
+ * 화면을 열 때 audit-logs 에 한 줄을 남긴다(PRD 13-3).
+ */
+export type AdminIntakeRawContent = {
+  publicId: PublicId
+  name: string
+  residentIdFront7: string
+  phone: string
+  memo?: string
+}
