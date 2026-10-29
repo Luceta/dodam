@@ -34,7 +34,7 @@
 | 항목 | 값 | 이 문서에서 관련 절 |
 | --- | --- | --- |
 | `cacheComponents` | `true` | 5장 |
-| `partialPrefetching` | `true` | 5.7절 |
+| `partialPrefetching` | `false` (2026-10-29 `true`에서 변경) | 5.7절 |
 | 루트 레이아웃 | `(frontend)`, `(payload)` 두 개 | 2.4절, 8.3절 |
 | `next.config.ts` 래퍼 | `withPayload(nextConfig)` | — |
 | `experimental.agentFeedback` | `true` | — |
@@ -337,7 +337,10 @@ export async function getHospitalInfo() {
 
 출처: `01-getting-started/09-revalidating.md`
 
-### 5.7 Partial Prefetching (`partialPrefetching: true`)
+### 5.7 Partial Prefetching (`partialPrefetching`, 현재 `false`)
+
+- **변경 이유 (2026-10-29, 사용자 결정)**: `true`이면 `generateStaticParams`에 없는 주소의 첫 방문에 App Shell을 먼저 보내 `/doctors/9` 같은 없는 id가 첫 요청에서 200으로 나갔다(재요청부터 404). `false`로 바꾸면 첫 요청부터 404이며 production에서 확인했다(`docs/route-table.md` 9장). 다시 `true`로 바꾸려면 동적 주소의 404 처리를 먼저 검토한다.
+- 아래 항목은 `true`일 때의 동작이다.
 
 - **`cacheComponents` 없이 켜면 `next dev`·`next build`가 설정 검증에서 오류를 낸다.** 두 옵션은 함께 다룬다.
 - 설정하지 않으면 `false`처럼 동작하며 `cacheComponents`가 켜져 있으면 경고를 낸다. 다음 메이저 버전에서 두 기능이 기본이 되고 옵션은 제거될 예정이다.
