@@ -80,16 +80,16 @@
   - [x] 1차 어드민 화면(로그인, 초진접수 조회, 상세)은 Payload 관리자 안의 커스텀 뷰 자리로 지정. 관리자 주소는 확인 필요 3번
   - 결과: production에서 없는 주소와 목록에 없는 의료진 id(`/doctors/9`)가 첫 요청부터 404로 응답한다. 경로 표·검증 기록은 [`docs/route-table.md`](./route-table.md)가 기준이다.
 
-- **Task 003: 환경변수와 데이터베이스 실행 기반 확인**
+- **Task 003: 환경변수와 데이터베이스 실행 기반 확인** ✅
   - **PRD**: 5장, 12-1, 13-1, 13-3
   - **선행**: Task 001
   - [x] `.env.example`에 `PAYLOAD_SECRET`, `DATABASE_URL` 템플릿을 두고 실제 값은 `.env`로 분리했다.
-  - [ ] 1차에 필요한 서버 비밀키 이름을 `.env.example`에 추가한다: 접수 필드 암호화 키(AES-256-GCM), `phoneHash`용 HMAC 키(암호화 키와 별도), 글 보기 토큰 서명 키, 접속 IP HMAC 키. 키 보관 위치·교체 절차는 확인 필요 10번.
-  - [ ] `PAYLOAD_SECRET`·`DATABASE_URL`·비밀키가 비었을 때 서버가 조용히 빈 값으로 실행되지 않게 하는 동작을 정한다(현재 설정은 빈 문자열로 대체).
-  - [ ] 환경변수 설정만으로 앱과 Payload가 실행되고 로컬 PostgreSQL에 연결되며 Payload 관리자(기본 로그인 화면)에 진입되는지 확인한다. Payload는 사용자가 0명이면 첫 사용자 생성 화면을 연다는 점을 배포 절차(Task 019)에 넘긴다(확인 필요 3번).
+  - [x] 접수 서버 비밀키 4종의 이름을 `.env.example`에 추가했다: `INTAKE_ENCRYPTION_KEY`(AES-256-GCM), `INTAKE_PHONE_HASH_KEY`(암호화 키와 다른 값), `INTAKE_VIEW_TOKEN_KEY`, `INTAKE_IP_HASH_KEY`. 이름은 제안안이며 확정 전이다. 키 보관 위치·교체 절차는 미정(확인 필요 10번).
+  - [x] `PAYLOAD_SECRET`·`DATABASE_URL`이 비면 `src/lib/env.ts`가 변수 이름만 담은 오류로 멈춘다. 비밀키 4종은 접수 기능(Task 012·014)이 `getIntakeKeys()`를 부를 때 검사한다. 빈 값에서 `pnpm build`는 실패한다. 상세는 `docs/environment.md`.
+  - [x] 환경변수 설정만으로 앱과 Payload가 실행되고 `dodam-pg` PostgreSQL에 연결되며 `/admin`이 로그인 화면으로 이동한다. 사용자 0명일 때의 첫 사용자 생성 화면은 Task 019에 있다(확인 필요 2·3번).
   - **테스트 체크리스트 (Playwright MCP)**
-    - [ ] 준비된 개발 환경에서 공개 홈과 Payload 관리자 로그인 화면 진입
-    - [ ] 클라이언트로 내려간 스크립트에 비밀키 값이 없는지 확인
+    - [x] 공개 홈과 Payload 관리자 로그인 화면 진입
+    - [x] 클라이언트로 내려간 스크립트(`.next/static`)에 비밀값이 없음
 
 - **Task 004: 타입 정의와 콘텐츠 조회 인터페이스 설계**
   - **PRD**: 12-1, 12-2, 12-3, 13-4, 13-5, 18장
