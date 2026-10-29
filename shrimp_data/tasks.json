@@ -1,0 +1,48 @@
+{
+  "tasks": [
+    {
+      "id": "8ddca28c-e4af-405b-9538-9449385ea485",
+      "name": "Task 001: Next.js·Payload 프로젝트 기반 구성",
+      "description": "Next.js 16.4.2 App Router, React 19, TypeScript, Tailwind CSS v4, Payload 3.92와 PostgreSQL 어댑터를 설정한다(package.json, src/payload.config.ts). src/app/(frontend)와 src/app/(payload) 라우트 그룹, Payload 관리자·REST·GraphQL 경로, 기본 users·media 컬렉션 골격을 만든다. 디자인 토큰(라이트·다크)과 Pretendard·고운바탕 폰트를 공개 사이트 레이아웃에 연결하고 viewport.themeColor를 tokens.json의 라이트·다크 두 값으로 지정한다. Payload 관리자 admin.theme 'all'과 /admin Client Hints 헤더(next.config.ts)를 설정한다. prettier·husky·lint-staged와 토큰 검사 스크립트(pnpm check:tokens)를 도입한다. 변경 요약: 프레임워크·Payload·DB 어댑터·디자인 시스템 기반이 저장소에 준비되어 있다. 실제 실행·DB 연결 확인은 Task 003에서 한다.",
+      "notes": "docs/ROADMAP.md 63-69행 기준으로 ✅ 완료 상태. 범위를 넓히지 않는다. 실행·DB 연결 검증은 Task 003 범위.",
+      "status": "completed",
+      "dependencies": [],
+      "createdAt": "2026-10-29T06:49:52.258Z",
+      "updatedAt": "2026-10-29T06:50:42.449Z",
+      "relatedFiles": [
+        {
+          "path": "docs/ROADMAP.md",
+          "type": "REFERENCE",
+          "description": "Task 001 완료 항목 기록",
+          "lineStart": 63,
+          "lineEnd": 69
+        },
+        {
+          "path": "package.json",
+          "type": "REFERENCE",
+          "description": "Next.js·Payload·husky·lint-staged 의존성과 check:tokens 스크립트"
+        },
+        {
+          "path": "src/payload.config.ts",
+          "type": "REFERENCE",
+          "description": "Payload 설정과 PostgreSQL 어댑터"
+        },
+        {
+          "path": "next.config.ts",
+          "type": "REFERENCE",
+          "description": "/admin Client Hints 헤더 설정"
+        },
+        {
+          "path": "scripts/check-tokens.mjs",
+          "type": "REFERENCE",
+          "description": "디자인 토큰 검사 스크립트"
+        }
+      ],
+      "implementationGuide": "이미 구현이 끝난 작업이므로 코드를 새로 만들지 않는다. 저장소에 아래 산출물이 존재하는지만 확인하고 완료 처리한다: package.json(next 16.4.2, payload ^3.92.0, husky, lint-staged, check:tokens), src/payload.config.ts, src/collections, src/app/(frontend), src/app/(payload), next.config.ts, .prettierrc.json, .husky, scripts/check-tokens.mjs.",
+      "verificationCriteria": "위 relatedFiles와 디렉터리가 저장소에 존재하고, ROADMAP.md의 Task 001 완료 항목 5개와 설명이 일치한다.",
+      "analysisResult": "docs/ROADMAP.md Phase 1의 Task 001(Next.js·Payload 프로젝트 기반 구성)을 완료 상태 근거와 함께 shrimp에 재등록한다. 후속 Task 002·003·004의 선행 작업이다.",
+      "summary": "ROADMAP Task 001의 완료 항목 5개를 저장소에서 확인했다. next 16.4.2, react 19.3.0, payload ^3.92.0, db-postgres 3.92.0, tailwindcss ^4가 package.json에 있다. payload.config.ts에는 postgresAdapter, Users·Media 컬렉션, admin.theme 'all'이 설정되어 있다. (frontend)와 (payload) 라우트 그룹에 admin, api, graphql 경로가 있고, layout.tsx에 Pretendard·Gowun Batang 폰트와 themeColor가 연결되어 있다. next.config.ts에 /admin Client Hints 헤더가 있고, prettier·husky·lint-staged 설정 파일과 check-tokens 스크립트가 있다. pnpm check:tokens는 변수 35개의 라이트·다크 일치를 확인했다. 앱 실행과 DB 연결은 Task 003 범위라 확인하지 않았다. 로컬 Node가 v20.19.5라 package.json engines 요구 버전(^22.23.4 || >=24.22.1)과 맞지 않는다는 경고가 나왔다.",
+      "completedAt": "2026-10-29T06:50:42.438Z"
+    }
+  ]
+}
