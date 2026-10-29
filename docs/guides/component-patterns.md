@@ -14,7 +14,7 @@
 | 항목 | 현재 상태 | 컴포넌트 작성에 미치는 영향 |
 | --- | --- | --- |
 | `cacheComponents` | 켜짐 | 비캐시 데이터·현재 시각은 `<Suspense>` 안에서만 읽는다(3장) |
-| `partialPrefetching` | 켜짐 | `<Link>`는 경로별 App Shell을 프리페치한다(규칙 5.7) |
+| `partialPrefetching` | 꺼짐 (2026-10-29 변경, 규칙 5.7) | `<Link>`의 경로별 App Shell 프리페치는 하지 않는다 |
 | React Compiler | 꺼짐 | 자동 메모이제이션 없음(7.1절) |
 | 버튼 | `@/components/site/button`만 사용 | `@/components/ui/button` 직접 import 금지 |
 | 공개 화면 데이터 | 데이터 공급 계층을 거침 | 화면 컴포넌트에서 Payload를 직접 import하지 않는다 |

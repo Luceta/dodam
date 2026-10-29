@@ -1,0 +1,132 @@
+# 1차 라우트 표
+
+Task 002-1 산출물. PRD 4장(메뉴 구조)·11장(1차 화면별 상세)을 기준으로 정리한다.
+
+> **상태: 사용자 승인 반영(2026-10-29).** PRD에는 실제 URL 경로가 없어 이 Task에서 정했다. 승인 후 `/doctors` 목록 경로가 추가되었다(REST 관례: 컬렉션 `/doctors`, 항목 `/doctors/[id]`).
+
+## 1. 공개 화면 (`src/app/(frontend)`)
+
+| # | 경로(제안) | 화면 | PRD | 기능 ID | 메뉴 위치 | 상태 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `/` | 홈 | 11-1 홈 | F002, F003, F004, F009(카드), F016 | 로고·기관명 | 승인 |
+| 1-1 | `/doctors` | 의료진 목록(3명) | 11-1 의료진 상세(PRD는 "별도 목록 페이지 없음"이라 했으나 사용자 지시로 추가) | F005 | 메뉴 밖(머리말 "의료진"은 `/doctors/1`로 연결) | 사용자 지시 |
+| 2 | `/doctors/1` | 의료진 상세 — 1진료실 임미정 | 11-1 의료진 상세 | F005, F006 | 머리말 "의료진"(첫 화면) | 승인 |
+| 3 | `/doctors/2` | 의료진 상세 — 2진료실 박미희 | 11-1 의료진 상세 | F005, F006 | 의료진 탭, 홈 카드 | 승인 |
+| 4 | `/doctors/3` | 의료진 상세 — 3진료실 윤예인 | 11-1 의료진 상세 | F005, F006 | 의료진 탭, 홈 카드 | 승인 |
+| 5 | `/counselors` | 상담진 | 11-1 상담진 | F007 | 머리말 "상담진", 의료진 상세 탭 | 승인 |
+| 6 | `/guide` | 진료 안내 | 11-1 진료 안내 | F008 | 머리말 "진료 안내" | 승인 |
+| 7 | `/programs` | 치료 프로그램 | 11-1 치료 프로그램 | F009 | 머리말 "치료 프로그램" | 승인 |
+| 8 | `/facilities` | 내부시설 | 11-1 내부시설 | F010 | 머리말 "내부시설" | 승인 |
+| 9 | `/location` | 오시는 길 | 11-1 오시는 길 | F011, F002 | 머리말, 오른쪽 고정 바, 모바일 하단 바 | 승인 |
+| 10 | `/notices` | 공지사항 목록 | 11-1 공지사항 | F012 | 머리말 "공지사항" | 승인 |
+| 11 | `/notices/[id]` | 공지 상세 | 11-1 공지 상세 | F012 | 메뉴 밖 | 승인 |
+| 12 | `/faq` | 자주 묻는 질문 | 11-1 자주 묻는 질문 | F017 | 메뉴 밖(홈 카드에서만) | 승인 |
+| 13 | `/intake` | 초진 접수 목록 | 11-1 초진 접수 | F013 | 머리말 주 버튼, 모바일 하단 바 | 승인 |
+| 14 | `/intake/new` | 초진 접수 글쓰기(새 글) | 11-1 초진 접수 글쓰기 | F013 | 메뉴 밖(목록의 글쓰기) | 승인 |
+| 15 | `/intake/[id]` | 초진 접수 글 보기 (`[id]` = `publicId`) | 11-1 초진 접수 글 보기 | F013 | 메뉴 밖(목록의 글 선택) | 승인 |
+| 16 | 위에 없는 모든 주소 | 404 | 11-1 404 | F015 | 없음 | 승인 |
+
+- 11행 `/notices/[id]`의 `id`가 무엇인지(순번·slug·DB id)는 PRD에 없다 → **미정**. Task 004에서 정한다.
+- 초진 접수 글 수정 화면(PRD "수정 모드")의 주소는 PRD에 없다. 후보는 `/intake/[id]/edit`이며 **이 Task의 범위 밖**이다(글쓰기 Task에서 정한다).
+- 마감 안내창은 화면이 아니라 목록 위 모달이므로 경로가 없다(PRD 11-1 초진 접수).
+
+## 2. 어드민 화면 (1차)
+
+PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload 관리자 안의 커스텀 뷰 자리로만 두며, `src/app/(payload)` 폴더는 수정하지 않는다.
+
+| # | 화면 | PRD | 기능 ID | 주소 | 상태 |
+| --- | --- | --- | --- | --- | --- |
+| A1 | 관리자 로그인 | 11-2 | F020(부분) | Payload 기본 로그인 화면(주소 미정, 확인 필요 3번) | 미정 |
+| A2 | 초진접수 조회(목록 + 마감 스위치) | 11-2 | F030(부분), F027(부분) | 커스텀 뷰 자리, 주소 미정 | 미정 |
+| A3 | 초진접수 상세 | 11-2 | F030(부분), F032(한 줄 기록) | 커스텀 뷰 자리, 주소 미정 | 미정 |
+
+공개 화면에는 어드민으로 가는 링크를 두지 않는다(PRD 4장).
+
+## 3. 현재 저장소에 이미 있는 경로
+
+| 경로 | 위치 | 비고 |
+| --- | --- | --- |
+| `/` | `src/app/(frontend)/page.tsx` | Next.js 시작 템플릿. Task 002-2에서 빈 홈 골격으로 교체 |
+| `/theme-preview` | `src/app/(frontend)/theme-preview/page.tsx` | 세 팔레트를 나란히 비교하려고 만든 임시 페이지. **배포 전에 남길지 삭제할지 미정**이며 사용자가 이 상태로 두는 것을 승인했다. 건드리지 않는다 |
+| `/admin/*` | `src/app/(payload)/admin/[[...segments]]` | Payload 관리자 |
+| `/api/*`, `/api/graphql`, `/api/graphql-playground` | `src/app/(payload)/api/...` | Payload REST·GraphQL |
+
+## 4. 경로 점검
+
+- **중복 없음**: 위 15개 공개 경로는 서로 다르다. `/intake/new`(정적)와 `/intake/[id]`(동적)는 Next가 정적 세그먼트를 먼저 매칭하므로 충돌하지 않는다. 대신 `publicId`가 `new`가 되지 않아야 한다(Task 004에서 `publicId` 형식으로 보장).
+- **예약 경로**: `/admin`, `/api`는 `(payload)`가 쓰므로 공개 화면에서 쓰지 않는다. `(frontend)` catch-all은 이 둘보다 우선순위가 낮아 가리지 않는다. 이 동작은 Task 002-7에서 production 서버로 확인한다.
+- **`/doctors` 목록**: PRD는 "별도 목록 페이지 없음"이고 머리말 "의료진"은 1진료실 첫 화면으로 간다. 사용자가 REST 관례에 따라 `/doctors`는 전체 목록이 맞다고 지시해 목록 페이지를 만들었다. 머리말 메뉴 링크는 PRD대로 `/doctors/1`이다. PRD 문구와 달라진 점이므로 PRD 갱신은 사용자 결정에 맡긴다.
+- **의료진 탭의 상담진**: 탭 "상담진"은 `/counselors`로 간다(PRD 11-1). 즉 의료진 상세 탭 4개 중 3개만 `/doctors/[id]`이다.
+
+## 5. Next.js 16.4.2 문서 확인 결과
+
+설치된 `node_modules/next/dist/docs/01-app`과 `docs/guides/nextjs-16.4.2.md`를 읽고 확인했다. 이 프로젝트는 `cacheComponents: true`, `partialPrefetching: true`다(`next.config.ts`).
+
+| 항목 | 확인한 내용 | 적용 |
+| --- | --- | --- |
+| `not-found` | `notFound()` 호출 시 가장 가까운 `not-found`가 렌더링된다. 스트리밍 시작 전이면 404, 시작 후면 200이며 둘 다 `noindex` meta가 들어간다. props를 받지 않는다. | `(frontend)/not-found.tsx` + catch-all `notFound()`. 실제 HTTP 상태는 production에서 확인(Task 002-7, 확인 필요 32번) |
+| `global-not-found` | 실험적(`experimental.globalNotFound`). 루트 레이아웃이 여러 개일 때 쓰는 용도이며 레이아웃을 거치지 않아 CSS·폰트·테마를 직접 넣어야 한다. | 쓰지 않는다(PRD 13-5). 루트 레이아웃이 `(frontend)`·`(payload)` 둘이라는 점은 사실이나 PRD가 catch-all 방식으로 확정했다 |
+| `loading` | 같은 세그먼트의 `page`를 자동으로 `<Suspense>`로 감싼다. 렌더링 계층은 layout → template → error → loading → not-found → page. | 위치 방침은 Task 002-8에서 정한다 |
+| `error` | 반드시 Client Component(`'use client'`). 같은 세그먼트의 `layout`·`template`은 잡지 못하고 하위 `loading`·`not-found`·`page`를 감싼다. 루트 레이아웃 오류는 `global-error`가 필요하다. 이벤트 핸들러·비동기 코드의 오류는 잡지 못한다. | `(frontend)/error.tsx`는 Task 002-8. `global-error`는 이 Task 범위 밖(필요 여부 미정) |
+| 동적 세그먼트 | `[slug]`는 동적, `[...slug]`는 catch-all. `page`나 `route`가 있어야 경로가 공개된다. `_folder`는 라우팅에서 빠진다. | 경로 전용 코드는 `_components/`에 둔다(Task 002-3) |
+| `generateStaticParams` + Cache Components | **최소 1개 이상의 params를 반환해야 한다. 빈 배열은 빌드 오류.** 값을 모르면 자리 표시 값을 반환하고 페이지에서 `notFound()`로 처리하는 방법이 있으나 빌드 시점 검증이 약해진다. | `/doctors/[id]`은 `[{id:'1'},{id:'2'},{id:'3'}]`로 충분(Task 002-4). `/notices/[id]`·`/intake/[id]`는 반환할 값이 아직 없다 |
+| 라우트 세그먼트 설정 | `dynamic`, `revalidate`, `fetchCache`, `dynamicParams`는 Cache Components에서 제거되어 쓸 수 없다. | 목록에 없는 `id`는 `dynamicParams` 대신 페이지에서 `notFound()` |
+| 동적 `params` | `params`는 Promise다. 요청 시점 값에 접근하는 컴포넌트는 `<Suspense>` 밖에서 쓰면 blocking-route로 빌드가 막힌다. | `[id]` 두 곳은 `params.then(...)`을 `<Suspense>`로 감싼다(Task 002-5) |
+
+### 아직 모르는 것 (임의로 정하지 않음)
+
+- `/notices/[id]`·`/intake/[id]`처럼 `generateStaticParams`에 줄 값이 없는 동적 경로가 Cache Components 빌드에서 어떻게 동작하는지는 문서만으로 단정하지 않는다. Task 002-5 구현 후 `pnpm build`로 확인하고, 실패하면 동적 세그먼트 문서의 "With Cache Components" 절을 따라 방식을 다시 정한다.
+- catch-all의 production HTTP 상태(404 여부)는 Task 002-7에서 확인한다. dev 결과로 판단하지 않는다.
+
+## 6. 사용자 확인 결과
+
+1. 공개 경로명: Task 002 실행 지시로 승인.
+2. `/doctors`: 사용자 지시로 목록 페이지를 만든다(위 4장 참고).
+3. `/theme-preview`: 건드리지 않고 "배포 전 처리 미정"으로 두는 것을 승인.
+
+## 7. 로딩·오류 화면 위치 방침
+
+- `src/app/(frontend)/error.tsx`: 공개 화면 전체의 예상하지 못한 오류 경계(Client Component, `retry` 버튼). `(frontend)/layout.tsx`의 오류는 잡지 못한다. 문구는 오류 화면 Task에서 확정한다.
+- `global-error.tsx`: 만들지 않는다. 루트 레이아웃 오류를 따로 처리할 필요가 있는지는 미정이다. (frontend)·(payload) 두 루트 레이아웃이 각자 `<html>`을 가져 둘 다 덮으려면 구조 검토가 필요하다.
+- `loading.tsx`: 지금은 만들지 않는다. 모든 골격 페이지가 동기 정적이며, 데이터 조회가 생기는 화면(공지·초진 접수)에서 해당 세그먼트에 둔다. 전역 `(frontend)/loading.tsx`는 정적 셸 위에 깜빡임을 만들 수 있어 데이터 Task에서 판단한다.
+- 동적 `[id]`는 `<Suspense fallback>`으로 감싸 로딩 자리를 이미 확보했다.
+
+## 8. 어드민 커스텀 뷰 자리
+
+관리자 주소는 확인 필요 3번이라 미정이다. `src/app/(payload)`는 Payload가 생성·관리하므로 수정하지 않는다(`custom.scss` 제외).
+
+| 화면 | 자리 | 구현 시점 |
+| --- | --- | --- |
+| 관리자 로그인 | Payload 기본 로그인 화면을 그대로 사용 | Task 003(진입 확인) |
+| 초진접수 조회(목록 + 마감 스위치) | `payload.config.ts`의 `admin.components.views` 커스텀 뷰 | Task 016 |
+| 초진접수 상세 | 같은 방식의 커스텀 뷰 | Task 016 |
+
+공개 `(frontend)` 라우트 아래에는 어드민 경로를 만들지 않는다.
+
+## 9. production 검증 (pnpm build → pnpm start -p 3111, 2026-10-29)
+
+현재 설정(`partialPrefetching: false`)에서 측정했다. 서버를 새로 띄운 뒤 처음 받은 응답과 다시 요청한 응답이 같다.
+
+| 주소 | HTTP 상태 | 비고 |
+| --- | --- | --- |
+| `/no-such-page` | 404 | `noindex` meta 있음 |
+| `/doctors` | 200 | 목록 |
+| `/doctors/1`, `/2`, `/3` | 200 | 빌드 때 프리렌더 |
+| `/doctors/9`, `/doctors/abc` | **404** | 첫 요청부터 404 |
+| `/notices/1`, `/intake/abc` | 200 | id 검증은 후속 Task |
+| `/intake/new` | 200 | |
+| `/admin` | 200 | Payload. catch-all에 가려지지 않음 |
+| `/api/users` | 403 | Payload. 비로그인 접근 거부 |
+| `/theme-preview` | 200 | 미정 상태로 유지 |
+
+**설정 변경 기록 (확인 필요 32번 관련)**
+
+- `partialPrefetching: true`에서는 `/doctors/[id]`의 `generateStaticParams`에 없는 id(`/doctors/9`)가 서버 재시작 뒤 첫 요청에서 200이고 재요청부터 404였다. 본문은 404 화면이고 `noindex`가 들어 있었다.
+- **원인**: `true`에서는 목록에 없는 주소의 첫 방문에 App Shell을 즉시 보낸다(`02-guides/incremental-static-regeneration-cache-components.md`). 응답 상태가 200으로 나간 뒤 `notFound()`가 실행된다. 페이지에서 `params`를 Suspense 밖에서 await하거나 `layout.tsx`에서 먼저 검사해도 같았다.
+- **조치**: 사용자 결정으로 `next.config.ts`의 `partialPrefetching`을 `false`로 바꿨다. 이후 `/doctors/9`는 첫 요청부터 404다. 가이드·ROADMAP·component-patterns의 해당 문구도 함께 고쳤다.
+- 정적 폴더 `doctors/1`, `2`, `3`로 나누는 방법은 REST 규격(`/doctors/[id]`)에 맞지 않아 쓰지 않았다.
+- `/notices/[id]`·`/intake/[id]`는 id 검증이 없어 어떤 값이든 200이다. 후속 Task에서 검증과 `notFound()`를 넣을 때 위 설정이 적용된다.
+
+**남은 제한**
+
+- catch-all(`/no-such-page`)의 HTML 본문에는 404 문구가 없고 클라이언트가 RSC를 받아 그린다(JS 없는 환경에서는 빈 화면). 상태 코드는 404, `noindex`는 있다. 개선 여부는 공통 레이아웃 Task에서 정한다.
