@@ -43,7 +43,7 @@ const PALETTES: Palette[] = [
     inkMuted: "#4B4E45",
     main: "#5D7360",
     mainHover: "#43553F",
-    onMain: "#FFFFFF",
+    onMain: "#F7F4EF",
     accent: "#5D7360",
     accentText: "#4B4E45",
     mainContrast: 4.68,
@@ -72,8 +72,8 @@ const PALETTES: Palette[] = [
   },
   {
     id: "hybrid",
-    label: "하이브리드",
-    origin: "B안 바탕·중립색 + 추천 팔레트 메인·강조",
+    label: "현재 조합",
+    origin: "제안서 B안의 바탕·메인·호버 + 추천 팔레트의 강조",
     bg: "#F7F4EF",
     card: "#FFFFFF",
     block: "#EFE9DE",
@@ -81,14 +81,14 @@ const PALETTES: Palette[] = [
     lineControl: "#938D82",
     ink: "#23251F",
     inkMuted: "#4B4E45",
-    main: "#606C38",
-    mainHover: "#4C5724",
-    onMain: "#FFFFFF",
+    main: "#5D7360",
+    mainHover: "#43553F",
+    onMain: "#F7F4EF",
     accent: "#BC6C25",
     accentText: "#AA5C0B",
-    mainContrast: 5.17,
+    mainContrast: 4.68,
     accentContrast: 3.6,
-    verdict: "차분한 바탕에 또렷한 액션. 세 색이 모두 제 역할을 한다.",
+    verdict: "B안의 세이지 액션에 러스트 강조색을 더한 조합.",
   },
 ];
 
@@ -209,8 +209,8 @@ export default function ThemePreview() {
                   <div className="flex flex-wrap items-baseline gap-2">
                     <h2 className="font-heading text-xl">{p.label}</h2>
                     {p.id === "hybrid" && (
-                      <span className="rounded-sm bg-[#606C38] px-2 py-0.5 text-[11px] font-medium text-white">
-                        권고
+                      <span className="rounded-sm bg-[#5D7360] px-2 py-0.5 text-[11px] font-medium text-white">
+                        현재 적용
                       </span>
                     )}
                   </div>
@@ -240,6 +240,7 @@ export default function ThemePreview() {
                   <Swatch hex={p.block} name="블록" />
                   <Swatch hex={p.line} name="경계선" />
                   <Swatch hex={p.main} name="메인" />
+                  <Swatch hex={p.mainHover} name="메인 호버" />
                   <Swatch hex={p.accent} name="강조" />
                   <Swatch hex={p.ink} name="본문" />
                   <Swatch hex={p.inkMuted} name="보조 글자" />
@@ -299,16 +300,17 @@ export default function ThemePreview() {
             </table>
           </div>
           <p className="mt-3 text-xs leading-6 text-[#4B4E45]">
-            B안은 메인과 강조가 같은 색입니다 — 강조 자리가 비어 있다는 디자인
-            피드백의 지적이 여기서 드러납니다. 하이브리드는 바탕을 B안으로
-            되돌려도 메인이 4.68 에서 5.17 로 올라갑니다.
+            현재 조합은 B안의 바탕·메인·메인 호버에 추천 팔레트의 러스트
+            강조색을 더했습니다. 메인(#5D7360)은 바탕 대비 4.68 이지만 스톤
+            블록에서는 4.25라, 블록 위 링크 글자에는 ink를 씁니다.
           </p>
         </section>
 
         <footer className="border-t border-[#E3DCD0] pt-7">
           <p className="text-xs leading-6 text-[#4B4E45]">
-            이 페이지는 비교용입니다. 현재 globals.css 에 적용된 값은 B안이며,
-            선택이 확정되면 그 팔레트로 교체합니다.
+            이 페이지는 비교용입니다. 현재 globals.css 에는 선택한 조합이
+            적용되어 있습니다: B안의 바탕·메인·메인 호버와 추천 팔레트의 러스트
+            강조색.
           </p>
         </footer>
       </div>

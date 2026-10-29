@@ -5,10 +5,16 @@ import { cn } from "@/lib/utils"
 
 // 사이트에서 쓰는 버튼. components/ui/button.tsx 는 shadcn add 가 덮어쓰므로
 // 디자인 시스템 보정은 여기서 한다.
-// - default hover: bg-primary/80(글자 대비 3.47, AA 미달) → main-hover(7.92)
-// - link: 평상시에도 밑줄. 링크 색 main 과 본문 ink 의 대비가 2.73 이라 색만으로는 구분되지 않는다(WCAG 1.4.1)
+// - default hover·press: bg-primary/80(글자 대비 3.47, AA 미달) → main-hover(라이트 7.33 · 다크 7.36). 휴대폰은 press 에 같은 색(PRD 6-3)
+// - 포커스: shadcn 은 outline-none + ring-ring/50(반투명, 대비 부족) → 불투명 ring-ring
+// - 글자 크기: shadcn 원본의 병합기가 text-label 을 글자 색으로 오인해 text-primary-foreground 를 지운다(버튼 글자가 짙은 색이 되어 대비 3.01).
+//   important(text-label!)로 두면 서로 충돌하지 않는다(src/lib/utils.ts 주석)
+// - 누르는 대상은 44px 이상(PRD 6-1): shadcn 기본 h-8 을 min-h-11 로 끌어올린다
+// - link: 평상시에도 밑줄. 링크 색 main 과 본문 ink 의 대비가 3.01 이라 색만으로는 구분되지 않는다(WCAG 1.4.1)
 const variantFixes = {
-  default: "hover:bg-main-hover",
+  default: "hover:bg-main-hover active:bg-main-hover",
+  outline:
+    "hover:border-main-hover hover:bg-main-hover hover:text-primary-foreground active:border-main-hover active:bg-main-hover active:text-primary-foreground",
   link: "underline underline-offset-4",
 } as const
 
@@ -23,7 +29,15 @@ function Button({
       : undefined
 
   return (
-    <UiButton variant={variant} className={cn(fix, className)} {...props} />
+    <UiButton
+      variant={variant}
+      className={cn(
+        "min-h-11 px-4 text-label! focus-visible:ring-2 focus-visible:ring-ring",
+        fix,
+        className,
+      )}
+      {...props}
+    />
   )
 }
 

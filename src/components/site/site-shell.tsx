@@ -1,0 +1,27 @@
+import type { ReactNode } from "react"
+
+import { BottomBar, SideBar } from "@/components/site/floating-bars"
+import { SiteFooter } from "@/components/site/site-footer"
+import { SiteHeader } from "@/components/site/site-header"
+
+// 공개 화면의 공통 틀: 본문 건너뛰기 링크 + 머리말 + 본문 + 꼬리말 + 고정 바.
+// (frontend) 레이아웃과 global-not-found 가 같이 쓴다. main 은 각 페이지가 둔다(id="main").
+function SiteShell({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-3 focus:text-primary-foreground"
+      >
+        본문으로 건너뛰기
+      </a>
+      <SiteHeader />
+      {children}
+      <SiteFooter />
+      <SideBar />
+      <BottomBar />
+    </>
+  )
+}
+
+export { SiteShell }

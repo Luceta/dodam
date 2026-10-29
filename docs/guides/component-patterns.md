@@ -474,6 +474,11 @@ export { Notice }
 
 `components/ui/*`를 고치지 말고 `components/site/`에 래퍼를 만든다. 보정 이유(대비 수치 등)를 주석으로 남긴다. 예: `components/site/button.tsx`.
 
+- **클래스 병합 주의**: `@/lib/utils`의 `cn`은 디자인 시스템 글자 크기(`text-body`·`text-label` 등)를 `font-size` 묶음으로 알고 있어 `text-sm`과 겹치면 뒤의 것만 남긴다. 그런데 `components/ui/*`는 `"cn"` 패키지를 직접 import해서 이 설정을 쓰지 않는다. 래퍼가 넘긴 `text-body`와 원본의 `text-sm`·`md:text-sm`이 둘 다 남아 CSS 순서로 결과가 정해진다. 원본 안의 글자 크기를 덮어써야 하면 important(`text-body!`)로 고정하거나(`site/input.tsx`), 프리미티브를 직접 쓴다(`site/dialog.tsx`의 제목·설명). 사례: `site/button.tsx`는 `text-label`을 그냥 넘기면 원본 병합기가 글자 색으로 오인해 `text-primary-foreground`를 지워 버튼 글자가 짙은 색(대비 3.01)이 됐다. `text-label!`로 고쳤다.
+- **색 대비 규칙(새 팔레트)**: `main`(`#5D7360`) 글자는 바탕·카드 위에서만 쓴다(라이트 4.68·5.14). 스톤 블록(`bg-secondary`·`bg-muted`·`bg-accent`) 위에서는 라이트 4.25·다크 4.00이라 미달이므로 `text-foreground`를 쓴다. `brand-accent-text`도 스톤 블록 위 4.09로 미달이다. 새 화면을 만들면 라이트·다크 모두 글자 대비를 측정해 4.5(큰 글자 3) 미만이 없는지 확인한다.
+- **포커스**: shadcn 원본은 `outline-none` + 반투명 `ring-ring/50`이라 대비가 부족하다. 래퍼에서 불투명 `focus-visible:ring-2 focus-visible:ring-ring`으로 바꾼다. `ring-0`으로 끄면 포커스 표시가 사라진다.
+- 현재 래퍼: `button`, `input`(Input·Textarea, 44px·16px), `checkbox`(누르는 영역 44px), `accordion`(+/− 트리거, 44px), `dialog`(오버레이 없음, PRD 6-5). 표는 shadcn Table 대신 `list-table`(순수 `<table>`).
+
 ### 8.4 컴포지션
 
 여러 부분으로 나뉘는 UI는 `children`과 작은 하위 컴포넌트로 조합한다. 상속은 쓰지 않는다.
@@ -490,16 +495,12 @@ export { Notice }
 진료·접수 상태는 **색 점과 글자 라벨을 함께** 표시한다. 색만으로 구분하지 않는다.
 
 ```tsx
-// 상태색 토큰(status-open 등)은 tokens.json 에만 있다.
-// globals.css 에 추가한 뒤 쓴다(디자인 시스템 README).
-function StatusLabel({ status }: { status: ClinicStatus }) {
-  return (
-    <span className="inline-flex items-center gap-2 text-label">
-      <span aria-hidden className={cn("size-2 rounded-full", statusDotClass[status.kind])} />
-      {status.label}
-    </span>
-  )
-}
+import { StatusIndicator } from "@/components/site/status-indicator"
+
+// tone 은 상태 토큰 별칭 3개(tokens.json status-open·break·closed)를 기존 클래스로 그린다.
+//   open → bg-primary(main) · break → bg-brand-accent · closed → bg-muted-foreground(ink-muted)
+// 진료 상태 4종·접수 상태와 tone 의 매핑은 확인 필요 20번이라 호출하는 쪽에 잠정으로 둔다.
+<StatusIndicator tone="closed">지금은 접수 마감</StatusIndicator>
 ```
 
 ---

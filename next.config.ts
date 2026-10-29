@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
     agentFeedback: true,
+    // 어느 경로와도 맞지 않는 주소의 404 를 정적 HTML 로 내보낸다(src/app/global-not-found.tsx).
+    // 루트 레이아웃이 (frontend)·(payload) 둘이라 쓰는 실험 기능이다. PRD 13-5, 확인 필요 32번.
+    globalNotFound: true,
     // instant 검증(개발 모드 전용 경고)을 명시한 세그먼트에만 적용한다.
     // 기본값은 모든 페이지를 검증하는데, Payload 관리자(/admin)의 generateMetadata 가
     // 요청 시점 값을 읽어 개발 모드에서 오류 배지가 뜬다. (payload) 는 Payload 가 관리해

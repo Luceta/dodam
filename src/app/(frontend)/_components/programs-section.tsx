@@ -1,0 +1,55 @@
+import Link from "next/link";
+
+import { Photo } from "@/components/site/photo";
+import { programs } from "../_dummy";
+import { HomeSection } from "./home-section";
+
+const textLink =
+  "inline-flex min-h-11 items-center text-body text-foreground underline underline-offset-4 hover:text-main-hover";
+
+// 치료 프로그램 카드 4장(같은 크기) + 자세히 + 진료 안내 링크. 배치는 와이어프레임 HomeJFix:
+// "치료 프로그램 자세히"는 제목 줄 오른쪽 글자 링크, 카드 전체가 치료 프로그램 페이지 링크, 모바일도 2열.
+export function ProgramsSection() {
+  return (
+    <HomeSection
+      id="programs"
+      title="치료 프로그램"
+      aside={
+        <Link href="/programs" className={textLink}>
+          치료 프로그램 자세히
+        </Link>
+      }
+    >
+      <ul className="mt-6 grid grid-cols-2 gap-2 md:gap-4 lg:grid-cols-4">
+        {programs.map((program) => (
+          <li key={program.number}>
+            <Link
+              href="/programs"
+              className="flex h-full flex-col gap-2 rounded-lg border border-border bg-card p-2 transition-colors hover:border-main-hover active:border-main-hover focus-visible:ring-2 focus-visible:ring-ring md:p-4"
+            >
+              <Photo
+                image={program.image}
+                sizes="(min-width: 1024px) 240px, 50vw"
+                className="aspect-[4/3] w-full"
+              />
+              <h3 className="text-body font-bold break-keep text-foreground md:text-body-lg">
+                {program.name}
+              </h3>
+              <p className="line-clamp-4 text-label text-muted-foreground">
+                {program.description}
+              </p>
+              {program.target ? (
+                <p className="mt-auto text-label font-medium text-primary">
+                  {program.target}
+                </p>
+              ) : null}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link href="/guide" className={`mt-4 ${textLink}`}>
+        정신건강의학과는 어떤 때 방문할까요? — 진료 안내 보기
+      </Link>
+    </HomeSection>
+  );
+}
