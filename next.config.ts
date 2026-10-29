@@ -5,6 +5,13 @@ const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
     agentFeedback: true,
+    // instant 검증(개발 모드 전용 경고)을 명시한 세그먼트에만 적용한다.
+    // 기본값은 모든 페이지를 검증하는데, Payload 관리자(/admin)의 generateMetadata 가
+    // 요청 시점 값을 읽어 개발 모드에서 오류 배지가 뜬다. (payload) 는 Payload 가 관리해
+    // 페이지에 instant = false 를 둘 수 없다. production 빌드와 동작에는 영향이 없다.
+    instantInsights: {
+      validationLevel: "manual-warning",
+    },
   },
   cacheComponents: true,
   partialPrefetching: false,
