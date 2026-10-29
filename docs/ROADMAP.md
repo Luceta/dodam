@@ -91,16 +91,17 @@
     - [x] 공개 홈과 Payload 관리자 로그인 화면 진입
     - [x] 클라이언트로 내려간 스크립트(`.next/static`)에 비밀값이 없음
 
-- **Task 004: 타입 정의와 콘텐츠 조회 인터페이스 설계**
+- **Task 004: 타입 정의와 콘텐츠 조회 인터페이스 설계** ✅
   - **PRD**: 12-1, 12-2, 12-3, 13-4, 13-5, 18장
   - **선행**: Task 001
-  - [ ] PRD 12-2 코드 데이터의 TypeScript 타입을 정의한다: `staff-members`, `books`, `notices`, `banners`, `popups`, `closures`, `clinic-hours`, `clinic-info`, `facility-gallery`, `intake-copy`, `faqs`. 2차에 같은 이름·필드로 Payload에 옮길 수 있게 한다(사진은 정적 경로 + alt).
-  - [ ] PRD 12-1·12-3 DB 모델(`intake-requests`, `intake-request-revisions`, `intake-rate-limits`, `intake-settings`, `users` 추가 필드, `audit-logs`)의 필드 설계를 문서·타입으로 정리한다. Payload 컬렉션 구현은 Task 012·015에서 한다.
-  - [ ] 공개 화면용 응답 타입을 분리한다: 공개 접수 목록 항목(제목·가린 작성자·작성일·상태·`publicId`만), 작성자 글 보기, 어드민 목록(마스킹 값), 어드민 상세(원문 보기).
-  - [ ] 콘텐츠 읽기를 처음부터 함수 하나로 감싸고 캐시 태그를 붙이는 인터페이스를 정한다. 페이지·컴포넌트가 데이터 저장 방식에 직접 결합되지 않게 하여, 2차에 Payload 조회와 F028로 바꿀 때 화면 코드를 고치지 않게 한다(13-5).
-  - [ ] `/notices/[id]`의 `id` 형식(순번·slug·DB id 등)을 정한다(PRD에 없음). `publicId`는 `/intake/new`와 겹치지 않도록 `new`가 될 수 없는 형식으로 한다.
-  - [ ] 진료 상태(진료 중/점심시간/진료 시간 아님/휴진)와 KST 날짜·시각 표시 형식을 타입으로 정한다. 상태 색 매핑은 확인 필요 20번.
-  - [ ] 코드 데이터의 형태는 잠정으로 TypeScript 데이터 모듈로 하고 DB 시드 여부는 확인 필요 40번으로 남긴다.
+  - [x] PRD 12-2 코드 데이터 11종의 타입을 PRD 필드명 그대로 정의했다(`src/lib/content/types.ts`). 사진은 정적 경로 + alt(`StaticImage`)다.
+  - [x] PRD 12-1·12-3 DB 모델 6종의 저장 모델 타입(`src/lib/intake/types.ts`)과 필드 표(`docs/data-model.md`)가 있다. 암호화 필드는 `EncryptedText` 브랜드 타입이다. Payload 컬렉션 구현은 Task 012·015.
+  - [x] 응답 타입을 분리했다: 공개 접수 목록 항목, 글 보기 1·2단계, 어드민 목록(마스킹 값), 어드민 상세, 원문 보기. 어느 응답에도 `passwordHash`, `submissionKey`, `phoneHash`, 내부 id가 없다. 비밀글 잠금 표시(PRD 11-1) 때문에 공개 목록 항목에 `isSecret`을 둔다.
+  - [x] 콘텐츠 조회 인터페이스(`ContentProvider`)와 캐시 태그 상수가 있다. 구현체는 Task 009.
+  - [x] 주소 id는 REST 규격을 따른다: `/notices/[id]`는 DB id와 같은 양의 정수, `/intake/[id]`는 22자 base64url `publicId`(`new`와 겹치지 않음). 없는 id와 형식이 잘못된 id는 모두 404다(`src/lib/ids.ts`).
+  - [x] 진료 상태 4종과 날짜·시각 형식을 타입으로 정했다(`src/lib/clinic-status/types.ts`, `src/lib/kst.ts`). 저장은 DB와 같은 UTC 표기이고 표시·비교할 때만 KST로 바꾼다. 상태 색 매핑은 확인 필요 20번, 공휴일 처리는 23번.
+  - [x] 코드 데이터의 형태는 잠정으로 TypeScript 데이터 모듈이다. DB 시드 여부는 확인 필요 40번.
+  - **타입 검증**: `pnpm exec tsc --noEmit`이 `src/lib/__type-tests__/types.check.ts`로 평문 대입과 응답 타입의 민감 필드를 검사한다.
 
 ### Phase 2: UI/UX 완성 (더미 데이터 활용)
 

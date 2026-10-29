@@ -1,0 +1,18 @@
+// 콘텐츠 조회 함수의 cacheTag 이름. PRD 12-2 데이터 이름과 같다.
+// 2차에 Payload 저장 훅이 같은 태그를 만료시켜 화면 코드를 고치지 않고 갱신한다(PRD 13-5, F028).
+
+export const contentTags = {
+  staffMembers: "content:staff-members",
+  books: "content:books",
+  notices: "content:notices",
+  banners: "content:banners",
+  popups: "content:popups",
+  closures: "content:closures",
+  clinicHours: "content:clinic-hours",
+  clinicInfo: "content:clinic-info",
+  facilityGallery: "content:facility-gallery",
+  intakeCopy: "content:intake-copy",
+  faqs: "content:faqs",
+} as const
+
+export type ContentTag = (typeof contentTags)[keyof typeof contentTags]
