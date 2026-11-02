@@ -50,6 +50,7 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 | `/` | `src/app/(frontend)/page.tsx` | Next.js 시작 템플릿. Task 002-2에서 빈 홈 골격으로 교체 |
 | `/theme-preview` | `src/app/(frontend)/theme-preview/page.tsx` | 세 팔레트를 나란히 비교하려고 만든 임시 페이지. **배포 전에 남길지 삭제할지 미정**이며 사용자가 이 상태로 두는 것을 승인했다. 건드리지 않는다 |
 | `/dev/screen-states` | `src/app/(frontend)/dev/screen-states/page.tsx` | Task 005 상태 검토 페이지(목록·상세·작성·마감 안내·빈 상태·오류 상태, 가짜 데이터). **개발 서버에서만 열린다.** production 빌드에서는 `notFound()`로 404이고 메타데이터도 비운다(`pnpm start`에서 404, 본문·제목 미노출 확인). 1차 어드민 화면은 넣지 않는다(screen-flow 7-2 B안) |
+| `/dev/side-bar-compare` | `src/app/(frontend)/dev/side-bar-compare/page.tsx` | 오른쪽 고정 바 모양 비교(짧은 라벨 한 줄 선택안, 이전 안, 아이콘만, 참고 사이트 단색). **개발 서버에서만 열린다.** production 빌드에서는 `notFound()`로 404이고 메타데이터도 비운다. 배포 전 처리 항목이 늘지 않는다. |
 | `/admin/*` | `src/app/(payload)/admin/[[...segments]]` | Payload 관리자 |
 | `/api/*`, `/api/graphql`, `/api/graphql-playground` | `src/app/(payload)/api/...` | Payload REST·GraphQL |
 
@@ -142,8 +143,9 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 | `/admin/nope` | 200 | — | — | Payload가 처리(이전과 같음) |
 | `/api/nope` | 404 | — | — | Payload REST(이전과 같음) |
 | `/dev/screen-states` | 404 | 없음 | 없음 | 아래 남은 제한 |
+| `/dev/side-bar-compare` | 404 | 없음 | 없음 | 아래 남은 제한 |
 
 **남은 제한**
 
-- `notFound()`를 부르는 **등록된 경로**(`/doctors/9`, `/doctors/abc`, production의 `/dev/screen-states`)는 응답이 Next의 오류 쉘(`<html id="__next_error__">`)이라 HTML 본문이 비어 있고 클라이언트가 RSC로 그린다. 상태 404, `noindex`는 있다. 원인은 Next 내부의 오류 렌더 경로(`app-render.js` `getErrorRSCPayload`)로 확인했고, 이번 변경 전에도 같았다. 우리 링크는 1~3뿐이라 JS를 끄고 잘못된 id를 직접 입력한 경우에만 해당한다.
+- `notFound()`를 부르는 **등록된 경로**(`/doctors/9`, `/doctors/abc`, production의 `/dev/screen-states`·`/dev/side-bar-compare`)는 응답이 Next의 오류 쉘(`<html id="__next_error__">`)이라 HTML 본문이 비어 있고 클라이언트가 RSC로 그린다. 상태 404, `noindex`는 있다. 원인은 Next 내부의 오류 렌더 경로(`app-render.js` `getErrorRSCPayload`)로 확인했고, 이번 변경 전에도 같았다. 우리 링크는 1~3뿐이라 JS를 끄고 잘못된 id를 직접 입력한 경우에만 해당한다.
 - 해결 후보: Proxy에서 id 형식·범위를 검사해 404 응답을 직접 반환(경로·id 규칙 이중 관리). Task 011(공지 id 검증)·014(`publicId` 검증)에서 id 검증을 넣을 때 같이 정한다.
