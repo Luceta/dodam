@@ -69,12 +69,13 @@ accent #BC6C25 → brand-accent-text #AA5C0B   3.60 → 4.51   강조 글자
 
 | 요소 | hover · press |
 |---|---|
-| `main` 바탕 버튼(기본·`secondary`), 보조 버튼(`outline`), 탭, 페이지 번호 | `bg-main-hover`(글자는 `primary-foreground`). 초진 접수 버튼과 같은 표현 |
+| `main` 바탕 버튼(기본·`secondary`), 탭, 페이지 번호 | `bg-main-hover`(글자는 `primary-foreground`). 초진 접수 버튼과 같은 표현 |
+| 보조 버튼(`outline`) | 바탕은 흰색(`surface`) 그대로, `border-brand-accent-text` + `text-brand-accent-text`(러스트, 대비 4.51). 초진 접수(main 채움) 옆에서 hover 가 같은 초록으로 겹치지 않게 하고, 스톤 바탕은 페이지 바탕과 겹쳐 쓰지 않는다(2026-11-03 사용자 결정). 러스트를 버튼 바탕에는 쓰지 않는다 |
 | 카드·링크 박스 | `border-main-hover`(테두리만) |
 | 텍스트 링크·메뉴 글자·질문 제목·화살표 아이콘 | `text-main-hover`(색만 바뀐다. hover 때 밑줄을 새로 붙이지 않는다) |
 | 메뉴 항목, 목록 행 | `bg-accent`/`bg-muted`(`surface-tint` 스톤, 새 색을 만들지 않는다) |
 | 카카오톡 문의 버튼 | 브랜드 예외라 `brightness-95` |
-| 오른쪽 고정 바 항목 | 평상시는 모두 같은 모양, hover·눌림·포커스한 항목만 `bg-main-hover` 동그라미(고정으로 칠한 항목 없음) |
+| 오른쪽 고정 바 항목 | 6개 항목(전화 포함)이 모두 같다. `<a>` 자체가 정원이고 평소에는 칠하지 않는다. hover·눌림 때 `bg-primary`(main)로 0.2초에 걸쳐 칠해지고 글자·선 아이콘(위치·전화)은 `primary-foreground`가 된다. 브랜드 아이콘은 제 색을 지킨다. 1280px 이상은 원 56px 안에 아이콘 + 라벨이 들어가고(캡슐 폭은 64~72px) 아이콘과 라벨 사이를 띄운다. 긴 라벨 두 줄 안은 아이콘 14px·글자 8.5px·간격 2px(원 안에서 글자가 잘리지 않는 최대라 4px 단위 규칙의 예외), 짧은 라벨 한 줄 안("의원"·"연구소", 기본값)은 아이콘 18px·글자 10px·간격 8px(`space-2`, 4px는 육안으로 붙어 보여 늘렸다), 미만은 원 44~52px에 아이콘만 둔다(라벨은 화면에서만 숨기고 `aria-label`로 남긴다). 키보드 포커스는 링. 세 가지 모양(아이콘 + 라벨 / 아이콘만 / 참고 사이트 단색)은 `/dev/side-bar-compare`(개발 서버)에서 비교 중이며 확정 전이다 |
 
 오른쪽 고정 바는 스크롤하면 화면 세로 중앙 쪽으로 한 번 부드럽게 내려가고(약 60px, `translateY` 0.3초, `prefers-reduced-motion`에서는 전환 없음) 맨 위로 돌아오면 원래 자리로 올라옵니다. 스크롤 양에 비례해 따라다니지 않습니다.
 
@@ -197,7 +198,7 @@ shadcn base-nova 의 기본값은 `--radius: 0.625rem`(10px, 프리셋 작게 0.
 | 버튼(`site/button`, `site/link-button`), 탭(`staff-tabs`·내부시설 구역), 페이지 번호, 메뉴 항목, 카드·사진 | `rounded-lg` | `radius-lg` 6px |
 | 입력란(`site/input`) | `rounded-md` | `radius-md` 4.8px |
 | 배지·태그(상담 요일, 진료 일정 태그) | `rounded-sm` | `radius-sm` 3.6px |
-| 홈 하단 문의 버튼(PRD F014 "둥근 버튼"), 오른쪽 고정 바와 전화 원, 진료 상태 점 | `rounded-full` | `radius-pill` |
+| 홈 하단 문의 버튼(PRD F014 "둥근 버튼"), 오른쪽 고정 바와 hover 원, 진료 상태 점 | `rounded-full` | `radius-pill` |
 
 같은 계열 요소에 서로 다른 단계를 섞지 않습니다(2026-10-29 링크 버튼·탭·페이지 번호를 `rounded-md` → `rounded-lg` 로 정렬).
 기준값을 바꿀 때는 `globals.css` 의 `--radius`, `tokens.json` 의 radius, 이 절의 값을 함께 고칩니다.
@@ -206,6 +207,8 @@ shadcn base-nova 의 기본값은 `--radius: 0.625rem`(10px, 프리셋 작게 0.
 
 선(stroke) 아이콘만. 굵기 1.5px, 크기 20px 또는 24px. 색은 `ink` 또는 `ink-muted`,
 강조가 필요하면 `brand-accent`. **이모지는 쓰지 않습니다.**
+
+예외: 외부 서비스로 가는 링크(카카오톡·네이버 블로그·인스타그램)는 알아보기 쉽게 Simple Icons 브랜드 로고(`react-icons/si`)를 **브랜드 색 타일**(앱 아이콘 모양, 모서리 28%) 안에 둡니다(`ContactIcon`). 카카오톡은 노란 원(`bg-kakao`, #FEE500) 안에 와이어프레임의 둥근 말풍선(`KakaoBubbleIcon`)을, 네이버 블로그는 초록 타일(`bg-naver`, #03C75A) 안에 흰 N을, 인스타그램은 skill-icons 컬러 앱 아이콘(`InstagramColorIcon`, 그라데이션 색은 `--color-instagram-*`)을 씁니다. 이 색들은 이 항목들 밖에는 쓰지 않습니다. 같은 id 의 그라데이션이 한 화면에 여러 개이면 첫 번째가 숨겨진 영역(닫힌 모바일 메뉴)에 있을 때 보이는 아이콘까지 비므로 인스타그램 아이콘은 `useId`로 id 를 따로 만듭니다. 흰 바탕 위 노랑 로고는 대비가 약 1.3:1이라 로고만 칠하지 않고 타일로 둡니다. 로고에 굵기(`strokeWidth`)는 넘기지 않습니다.
 
 ---
 

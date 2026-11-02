@@ -20,7 +20,7 @@ export const clinicInfo: ClinicInfo = {
   ],
   blogRssUrl: "",
   mapLinks: [],
-  footerText: "© 도담정신건강의학과",
+  footerText: "© 2026 LucasK. All rights reserved.",
 }
 
 // 모바일 메뉴의 평일 진료시간 한 줄(PRD 7-6)
