@@ -13,8 +13,9 @@ import { cn } from "@/lib/utils"
 // - link: 평상시에도 밑줄. 링크 색 main 과 본문 ink 의 대비가 3.01 이라 색만으로는 구분되지 않는다(WCAG 1.4.1)
 const variantFixes = {
   default: "hover:bg-main-hover active:bg-main-hover",
+  // outline: 주 버튼과 겹치지 않게 흰 바탕 + 러스트 테두리·글자(link-button 과 같다)
   outline:
-    "hover:border-main-hover hover:bg-main-hover hover:text-primary-foreground active:border-main-hover active:bg-main-hover active:text-primary-foreground",
+    "hover:border-brand-accent-text hover:bg-card hover:text-brand-accent-text active:border-brand-accent-text active:bg-card active:text-brand-accent-text",
   link: "underline underline-offset-4",
 } as const
 

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
-import { LinkButton } from "@/components/site/link-button";
 import { Photo } from "@/components/site/photo";
 import { programs } from "@/lib/dummy/programs";
 import { cn } from "@/lib/utils";
@@ -11,6 +10,7 @@ export const metadata: Metadata = { title: "치료 프로그램" };
 
 // 치료 프로그램(F009). 데스크톱은 사진·글이 좌우로 번갈아 나오고 모바일은 한 열이다. 사진 비율은 4:3 으로 통일한다.
 // 부제는 원문에 없어 자리 표시이고, 01 은 "이런 분께"가 명시되지 않아 줄을 두지 않는다.
+// 하단 "초진 접수 안내" 버튼은 두지 않는다(2026-11-03 사용자 지시, 진료 안내와 같다). 내부시설 글 링크는 남긴다.
 export default function Page() {
   return (
     <main
@@ -58,7 +58,6 @@ export default function Page() {
         >
           검사·치료 장비가 있는 공간은 내부시설에서 보기
         </Link>
-        <LinkButton href="/intake">초진 접수 안내</LinkButton>
       </div>
     </main>
   );

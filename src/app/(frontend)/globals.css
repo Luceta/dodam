@@ -56,6 +56,17 @@
   --color-kakao: #fee500;
   --color-kakao-foreground: #000000;
 
+  /* 외부 서비스 브랜드 타일(오른쪽 고정 바·하단 바·모바일 메뉴의 앱 아이콘 모양, 사용자 결정 2026-11-02). 색은 Simple Icons 공식 값이다 */
+  --color-naver: #03c75a;
+  --color-naver-foreground: #ffffff;
+  /* 인스타그램 컬러 앱 아이콘(shadcn.io skill-icons-instagram) 그라데이션 색. SVG stop 에 text-* 클래스로 칠한다 */
+  --color-instagram-yellow: #ffdd55;
+  --color-instagram-orange: #ff543e;
+  --color-instagram-magenta: #c837ab;
+  --color-instagram-blue: #3771c8;
+  --color-instagram-violet: #6600ff;
+  --color-instagram-glyph: #ffffff;
+
   /* 텍스트 스케일 — tokens.json type.groups. text-display-1 ~ text-caption 유틸리티가 된다 */
   --text-display-1: 3rem;
   --text-display-1--line-height: 3.5rem;

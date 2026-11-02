@@ -8,7 +8,6 @@ import { clinicInfo } from "@/lib/dummy/clinic-info"
 // 대표자·사업자등록번호는 확인 필요 16번이라 값이 없으면 와이어프레임의 자리 표시를 그린다.
 function SiteFooter() {
   const [name, subName] = clinicInfo.clinicNames
-  const tel = `tel:${clinicInfo.phone.replaceAll("-", "")}`
 
   return (
     <footer className="border-t border-input bg-background">
@@ -16,7 +15,7 @@ function SiteFooter() {
         <div className="flex items-center gap-3">
           <SiteLogo />
           <p className="flex flex-col leading-tight">
-            <span className="font-heading text-body-lg font-bold text-foreground">
+            <span className="font-heading text-body-lg leading-snug font-bold text-foreground">
               {name}
             </span>
             <span className="text-caption text-muted-foreground">
@@ -35,13 +34,7 @@ function SiteFooter() {
             </Link>
           </p>
           <p>
-            Tel.{" "}
-            <a
-              href={tel}
-              className="inline-flex min-h-11 items-center underline underline-offset-4"
-            >
-              {clinicInfo.phone}
-            </a>
+            Tel. {clinicInfo.phone}
             {clinicInfo.representative && clinicInfo.businessRegistrationNumber
               ? ` · 대표자 ${clinicInfo.representative} · 사업자등록번호 ${clinicInfo.businessRegistrationNumber}`
               : null}

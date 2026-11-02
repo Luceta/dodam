@@ -44,7 +44,7 @@ export default function Page() {
 
       {rows.length === 0 ? (
         <div className="mt-8">
-          <EmptyState>[0건 안내 문구 — 확인 필요]</EmptyState>
+          <EmptyState>아직 올라온 공지가 없습니다.</EmptyState>
         </div>
       ) : (
         <>

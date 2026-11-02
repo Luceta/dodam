@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react"
 import Link from "next/link"
 
+import { ContactIcon } from "@/components/site/contact-icon"
 import { quickLinks } from "@/components/site/contact-links"
 import { LinkButton } from "@/components/site/link-button"
 import { intakeHref, navItems } from "@/components/site/nav-items"
@@ -45,18 +46,21 @@ function MobileMenuLinks() {
         </h2>
         {/* 링크 박스라 hover 는 테두리만 main-hover(README hover 적용표) */}
         <ul className="mt-2 grid grid-cols-3 gap-2">
-          {quickLinks.map(({ key, label, href, external, icon: Icon }) => (
-            <li key={key}>
-              <a
-                href={href}
-                className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-card px-1 text-center text-caption text-foreground transition-colors hover:border-main-hover active:border-main-hover"
-                {...(external && { target: "_blank", rel: "noreferrer" })}
-              >
-                <Icon aria-hidden className="size-5" strokeWidth={1.5} />
-                {label}
-              </a>
-            </li>
-          ))}
+          {quickLinks.map((link) => {
+            const { key, label, href, external } = link
+            return (
+              <li key={key}>
+                <a
+                  href={href}
+                  className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-card px-1 text-center text-caption text-foreground transition-colors hover:border-main-hover active:border-main-hover"
+                  {...(external && { target: "_blank", rel: "noreferrer" })}
+                >
+                  <ContactIcon link={link} className="size-5" />
+                  {label}
+                </a>
+              </li>
+            )
+          })}
         </ul>
       </section>
 

@@ -18,7 +18,7 @@ function SiteHeader() {
         <Link href="/" className="flex min-h-11 items-center gap-3">
           <SiteLogo />
           <span className="flex flex-col leading-tight">
-            <span className="font-heading text-body-lg font-bold text-foreground">
+            <span className="font-heading text-body-lg leading-snug font-bold text-foreground">
               {name}
             </span>
             <span className="text-caption text-muted-foreground">
@@ -37,7 +37,11 @@ function SiteHeader() {
               {item.label}
             </Link>
           ))}
-          <LinkButton href={intakeHref} className="ml-2">
+          {/* 머리말에서는 보이는 높이만 36px 로 줄이고, 누르는 영역 44px 은 after 로 채운다 */}
+          <LinkButton
+            href={intakeHref}
+            className="relative ml-2 h-9 min-h-0 px-3 after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2"
+          >
             초진 접수
           </LinkButton>
         </nav>
