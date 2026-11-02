@@ -127,7 +127,7 @@
   - ✅ 404 화면에 공통 머리말·꼬리말·하단 바를 붙이고, 미일치 주소의 HTML 본문이 비어 JS 없는 환경에서 빈 화면이 되던 제한을 `global-not-found`로 개선했다(route-table 9장). `notFound()`를 부르는 등록 경로(`/doctors/9`)의 같은 제한은 Task 011·014의 id 검증 때 정한다.
   - ✅ 360·390·768·1280px, 라이트·다크에서 깨지지 않고 `pnpm check:tokens`·`pnpm lint`를 통과한다.
   - 결과: 공통 틀(`site/site-shell.tsx`)·공통 컴포넌트(`src/components/site/`, shadcn 래퍼 포함)와 404(`global-not-found`)를 만들었다. 사용법·보정 규칙은 [`docs/guides/component-patterns.md`](./guides/component-patterns.md) 8.3·8.5, 404 측정은 [`docs/route-table.md`](./route-table.md) 9장이 기준이다.
-- **Task 007: 공개 페이지 UI 완성 (더미 데이터)**
+- **Task 007: 공개 페이지 UI 완성 (더미 데이터)** ✅ - 완료
   - **PRD**: F002~F012, F015~F017, 11-1
   - **선행**: Task 006
   - **디자인**: [`docs/design-system/`](./design-system/README.md), 와이어프레임 `HomeJDesktop`·`HomeJMobile`·`SchedulePopupE`*(홈), `DoctorG*`, `CounselorG*`, `CareG*`, `ProgramsG*`, `FacilityG*`, `LocationG*`, `NoticesG*`·`NoticeDetailG*`, `FaqG*`, `NotFoundG*`
@@ -137,8 +137,7 @@
   - ✅ 오시는 길(지도 자리·지도 앱 버튼·주소 복사·교통·주차·진료시간표·이번 달 일정 한 줄·원장별 진료 요일 표)을 만든다. 지도 표시 방식은 확인 필요 35번.
   - ✅ 공지 목록(고정 먼저·최신순·절대 날짜·페이지 번호·0건 안내·모바일 카드형)과 상세(이전/다음 글·목록으로), 자주 묻는 질문(7개 펼침, `aria-expanded`), 404(본문 세 줄, 고유 문서 제목, 본문 버튼 없음)를 만든다.
   - ✅ 실제 데이터 없이 방문자 여정의 모든 공개 화면을 이동하며 확인하고, 기준 폭(360·390·768·1280px)·라이트·다크에서 깨지지 않게 한다.
-  - 결과: 공지·FAQ·404 실측과 15개 화면 × 4개 폭 × 라이트·다크 측정(가로 스크롤 0, 44px 미만 0, 막힌 내부 링크 0, 담당 Task 없는 죽은 버튼 0)은 [`docs/screen-flow.md`](./screen-flow.md) 12장이 기준이다(로컬 production `pnpm build`·`pnpm start` 측정, 개발 서버 측정과 결과가 같다). 404는 본문 세 줄·버튼 없음·고유 문서 제목이다. 오른쪽 고정 바는 compact 모양이고 카톡 라벨은 "병원"·"연구소"다.
-  - 남은 완료 조건: (1) 배포 CSS에 `globals.css` 변경이 들어가지 않은 문제([`docs/environment.md`](./environment.md) 알려진 환경 제한) — 빌드 캐시 없이 다시 배포한 뒤 배포 CSS의 `--color-kakao`·`.bg-kakao`·`--radius:.375rem`과 "카카오톡 문의" 버튼 배경 `rgb(254, 229, 0)`(라이트·다크)을 확인한다. (2) 같은 12장 측정을 배포 주소에서 다시 한다.
+  - 결과: 공지·FAQ·404 실측과 15개 화면 × 4개 폭 × 라이트·다크 측정(가로 스크롤 0, 44px 미만 0, 막힌 내부 링크 0, 담당 Task 없는 죽은 버튼 0)은 [`docs/screen-flow.md`](./screen-flow.md) 12장이 기준이다(로컬 운영 빌드와 배포 주소에서 측정, 개발 서버 측정과 결과가 같다). 404는 본문 세 줄·버튼 없음·고유 문서 제목이다. 오른쪽 고정 바는 compact 모양이고 카톡 라벨은 "병원"·"연구소"다.
 - **Task 008: 초진 접수·1차 어드민 화면 UI 완성 (더미 데이터)** - 우선순위
   - **PRD**: F013, F020·F027·F030·F032(1차 부분), 11-1 초진 접수, 11-2
   - **선행**: Task 006
