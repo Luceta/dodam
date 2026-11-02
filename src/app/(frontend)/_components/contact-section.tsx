@@ -1,4 +1,5 @@
-import { MessageCircle, Phone } from "lucide-react";
+import { Phone } from "lucide-react";
+import { KakaoBubbleIcon } from "@/components/site/brand-icons";
 
 import { AnchorButton } from "@/components/site/link-button";
 import { clinicInfo, hoursSummaryLine } from "@/lib/dummy/clinic-info";
@@ -43,7 +44,7 @@ export function ContactSection() {
               variant="kakao"
               className="min-h-14 rounded-full px-6 text-body font-bold"
             >
-              <MessageCircle className="size-5" strokeWidth={1.5} aria-hidden />
+              <KakaoBubbleIcon className="size-5" aria-hidden />
               카카오톡 문의
             </AnchorButton>
           ) : null}

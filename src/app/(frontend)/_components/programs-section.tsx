@@ -47,8 +47,9 @@ export function ProgramsSection() {
           </li>
         ))}
       </ul>
+      {/* 질문 자체가 진료 안내 링크다. 대시·"진료 안내 보기"·화살표는 두지 않는다(2026-11-03 사용자 결정) */}
       <Link href="/guide" className={`mt-4 ${textLink}`}>
-        정신건강의학과는 어떤 때 방문할까요? — 진료 안내 보기
+        정신건강의학과는 어떤 때 방문할까요?
       </Link>
     </HomeSection>
   );

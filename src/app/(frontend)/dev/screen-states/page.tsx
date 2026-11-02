@@ -225,7 +225,7 @@ export default function Page() {
       </StateSection>
 
       <StateSection id="state-empty" title="빈 상태">
-        <EmptyState>[0건 안내 문구 — 확인 필요]</EmptyState>
+        <EmptyState>아직 올라온 공지가 없습니다.</EmptyState>
       </StateSection>
 
       <StateSection id="state-detail" title="상세 — 내 글 보기">

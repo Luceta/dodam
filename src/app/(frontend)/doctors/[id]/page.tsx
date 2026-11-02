@@ -1,6 +1,8 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
+import { notFoundMetadata } from "@/components/site/not-found-content";
 import { StaffTabs } from "@/components/site/staff-tabs";
 import { doctorMembers } from "@/lib/dummy/staff";
 import { doctors } from "../_data";
@@ -11,6 +13,16 @@ import { DoctorDetail } from "../_components/doctor-detail";
 // 목록에 없는 id 는 notFound() 로 처리한다.
 export function generateStaticParams() {
   return doctors.map(({ id }) => ({ id }));
+}
+
+// 문서 제목은 원장 이름이다. 없는 id 는 404 와 같은 제목을 준다(WCAG 2.4.2).
+// (frontend)/not-found.tsx 의 metadata 는 notFound() 로 들어온 404 에 적용되지 않아 여기서 직접 정한다.
+export async function generateMetadata({
+  params,
+}: PageProps<"/doctors/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const doctor = doctorMembers.find((item) => String(item.roomNumber) === id);
+  return doctor ? { title: `${doctor.name} 원장` } : notFoundMetadata;
 }
 
 export default async function Page({ params }: PageProps<"/doctors/[id]">) {

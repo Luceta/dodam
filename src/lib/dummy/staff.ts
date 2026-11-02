@@ -176,12 +176,12 @@ export const staffMembers: readonly StaffMember[] = [
     kind: "counselor",
     name: "임영화",
     title: "상담심리사",
-    schedule: "수, 토요일 상담",
+    schedule: "수, 금, 토요일 상담",
     photo: {
       src: "/images/counselor/임영화.jpg",
       alt: "임영화 상담심리사 사진",
     },
-    summary: "수, 토요일 상담",
+    summary: "수, 금, 토요일 상담",
     careers: [
       ...careers("affiliation", [
         "상담심리사 2급",
@@ -225,9 +225,9 @@ export const counselingMatrix = [
   },
   {
     memberId: 6,
-    dayLabel: "수·토요일",
+    dayLabel: "수·금·토요일",
     services: ["심리상담"],
-    days: { 수: "상담", 토: "상담" },
+    days: { 수: "상담", 금: "상담", 토: "상담" },
   },
 ] as const satisfies readonly {
   memberId: number

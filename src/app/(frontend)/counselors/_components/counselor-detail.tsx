@@ -1,4 +1,4 @@
-import { MessageCircle } from "lucide-react";
+import { KakaoBubbleIcon } from "@/components/site/brand-icons";
 import Link from "next/link";
 
 import { AnchorButton } from "@/components/site/link-button";
@@ -231,7 +231,7 @@ export function CounselorProfile({ member }: { member: StaffMember }) {
             variant="kakao"
             className="mt-1"
           >
-            <MessageCircle className="size-4" aria-hidden />
+            <KakaoBubbleIcon className="size-4" aria-hidden />
             연구소 카카오톡 문의
           </AnchorButton>
         ) : null}

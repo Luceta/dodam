@@ -17,9 +17,6 @@ export function NewsSection() {
           >
             도담 소식
           </h2>
-          <p className="text-body text-muted-foreground">
-            병원 공지와 블로그 새 글을 모아 보여 드립니다.
-          </p>
         </div>
         <ul className="grid md:grid-cols-3 md:gap-6">
           {newsItems.map((item) => {

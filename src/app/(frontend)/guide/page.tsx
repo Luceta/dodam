@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { Breadcrumb } from "@/components/site/breadcrumb";
 import { careAreas } from "@/lib/dummy/care-areas";
 
 export const metadata: Metadata = { title: "진료 안내" };
+
+// 진료 안내(F008). 제목 → 영역 바로가기 → 영역별 증상 목록(PRD 11-1 진료 안내).
+// 아래 "치료 프로그램 보기"·"초진 접수 안내" 버튼은 두지 않는다(2026-11-03 사용자 지시. 머리말 메뉴·초진 접수 버튼과 겹친다).
+// 영역 바로가기(둥근 칩)는 PRD F008 대로 둔다(2026-11-03 사용자 지시로 복원). hover 는 진한 테두리 대신 오른쪽 고정 바처럼 대표색(main)으로 칠한다. 묶음 구분은 수집본 추정이라 확인 필요 33번이다.
+// 카드 제목은 heading 토큰 굵기(400) 그대로, 카드 높이는 내용만큼(items-start)이라 짧은 영역에 빈칸이 생기지 않는다.
 
 export default function Page() {
   return (
@@ -11,17 +17,18 @@ export default function Page() {
       id="main"
       className="mx-auto w-full max-w-[1760px] flex-1 px-4 py-5 md:px-6 xl:pl-11 xl:pr-28"
     >
-      <h1 className="font-heading text-display-2 font-bold text-foreground md:text-display-1">
+      <Breadcrumb items={[{ label: "진료 안내" }]} />
+      <h1 className="mt-2 font-heading text-display-2 font-bold text-foreground">
         정신건강의학과는 어떤 때 방문할까요?
       </h1>
 
       <nav aria-label="진료 영역 바로가기" className="mt-6">
-        <ul className="flex flex-wrap gap-3">
+        <ul className="flex flex-wrap gap-2">
           {careAreas.map((area) => (
             <li key={area.id}>
               <Link
                 href={`#${area.id}`}
-                className="inline-flex min-h-13 items-center rounded-full border border-border bg-card px-5 text-body-lg text-foreground transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-body text-foreground transition-colors duration-200 hover:border-primary hover:bg-primary hover:text-primary-foreground active:border-primary active:bg-primary active:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {area.title}
               </Link>
@@ -30,21 +37,21 @@ export default function Page() {
         </ul>
       </nav>
 
-      <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-3 xl:gap-6">
+      <div className="mt-6 grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
         {careAreas.map((area) => (
           <section
             key={area.id}
             id={area.id}
             aria-labelledby={`${area.id}-heading`}
-            className="scroll-mt-24 rounded-lg border border-border bg-card p-5 text-card-foreground md:p-7"
+            className="scroll-mt-24 rounded-lg border border-border bg-card p-4 text-card-foreground md:p-6"
           >
             <h2
               id={`${area.id}-heading`}
-              className="font-heading text-heading font-bold text-foreground"
+              className="font-heading text-heading text-foreground"
             >
               {area.title}
             </h2>
-            <ul className="mt-3 list-disc space-y-1 pl-6 text-body-lg text-foreground">
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-body text-foreground">
               {area.symptoms.map((symptom) => (
                 <li key={symptom}>{symptom}</li>
               ))}

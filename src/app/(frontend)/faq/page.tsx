@@ -25,8 +25,7 @@ export default function Page() {
         자주 묻는 질문
       </h1>
       <p className="mt-2 text-body text-muted-foreground md:text-body-lg">
-        답은 병원 공지 원문을 바탕으로 합니다. 더 궁금한 점은 전화나
-        카카오톡으로 물어봐 주세요.
+        더 궁금한 점은 전화나 카카오톡으로 물어봐 주세요.
       </p>
 
       {/* 목록 폭은 880px 안팎, 위쪽 선은 진하게(line-control), 항목 사이는 연한 선이다 */}

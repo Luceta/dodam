@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 
@@ -10,6 +11,15 @@ import { toKstDate } from "@/lib/kst";
 
 // 공지 상세(F012). 화면은 더미 공지로 그린다. id·게시 상태·게시일 검사와 첫 요청부터의 404 는 Task 011 이 정한다.
 // 이전 글은 목록에서 바로 위(더 최신), 다음 글은 바로 아래(더 오래된) 공지다. 기준은 Task 011 에서 확정한다.
+// 문서 제목은 공지 제목이다(F015 페이지마다 고유한 제목). 없는 id 는 본문과 같이 첫 공지를 따른다(검증은 Task 011).
+export async function generateMetadata({
+  params,
+}: PageProps<"/notices/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const notice = notices.find((item) => String(item.id) === id) ?? notices[0];
+  return { title: notice.title };
+}
+
 export default function Page({ params }: PageProps<"/notices/[id]">) {
   return (
     <Suspense fallback={<PageSkeleton title="공지 상세" />}>
