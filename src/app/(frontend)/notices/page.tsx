@@ -17,16 +17,20 @@ const columns = [
   { key: "date", header: "작성일", className: "w-32" },
 ] as const;
 
-// 공지 목록(F012). 고정 공지가 먼저, 나머지는 최신순이다. 날짜는 절대 날짜(YYYY.MM.DD)로 쓴다.
+// 공지 목록(F012). 구분 "일반"만 보인다. "초진접수" 공지는 초진 접수 게시판 위에 있다(PRD 11-1).
+// 고정 공지가 먼저, 나머지는 최신순이다. 날짜는 절대 날짜(YYYY.MM.DD)로 쓴다.
 // 페이지 번호·0건 안내는 정적 상태 하나(1쪽, 목록 있음)만 그리고, 쪽 이동과 0건 판단은 Task 011 이다.
 export default function Page() {
-  const sorted = [...notices].sort((a, b) => {
+  const generalNotices = notices.filter(
+    (notice) => notice.category === "general",
+  );
+  const sorted = [...generalNotices].sort((a, b) => {
     if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
     return b.publishedAt.localeCompare(a.publishedAt);
   });
   const rows = sorted.slice(0, PAGE_SIZE);
   const totalPages = Math.ceil(sorted.length / PAGE_SIZE);
-  const numberOf = (id: number) => notices.length - id + 1;
+  const numberOf = (id: number) => generalNotices.length - id + 1;
 
   return (
     <main

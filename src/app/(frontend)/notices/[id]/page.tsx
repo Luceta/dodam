@@ -32,10 +32,15 @@ async function NoticeDetail({
   params,
 }: Pick<PageProps<"/notices/[id]">, "params">) {
   const { id } = await params;
-  const sorted = [...notices].sort((a, b) => {
-    if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
-    return b.publishedAt.localeCompare(a.publishedAt);
-  });
+  // 이전·다음 글은 같은 구분 안에서만 잇는다. 초진접수 공지(게시판 위 고정)가 일반 공지 사이에 끼지 않게 한다.
+  const category =
+    notices.find((item) => String(item.id) === id)?.category ?? "general";
+  const sorted = [...notices]
+    .filter((item) => item.category === category)
+    .sort((a, b) => {
+      if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+      return b.publishedAt.localeCompare(a.publishedAt);
+    });
   // 없는 id 를 404 로 보내는 검증은 Task 011 이 한다. 그전까지 화면 확인용으로 첫 공지를 그린다.
   const index = Math.max(
     sorted.findIndex((item) => String(item.id) === id),
@@ -46,18 +51,18 @@ async function NoticeDetail({
   const prev = sorted[index - 1];
   const next = sorted[index + 1];
   const date = toKstDate(notice.publishedAt);
+  // 초진접수 공지는 초진 접수 게시판에서 들어오므로 위치 표시·목록 버튼도 그쪽으로 돌려보낸다
+  const list =
+    category === "intake"
+      ? { label: "초진 접수", href: "/intake" }
+      : { label: "공지사항", href: "/notices" };
 
   return (
     <main
       id="main"
       className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 md:px-6 md:py-10"
     >
-      <Breadcrumb
-        items={[
-          { label: "공지사항", href: "/notices" },
-          { label: notice.title },
-        ]}
-      />
+      <Breadcrumb items={[list, { label: notice.title }]} />
       <article className="mt-4">
         <h1 className="font-heading text-display-2 font-bold text-foreground">
           {notice.title}
@@ -114,7 +119,7 @@ async function NoticeDetail({
       </nav>
 
       <div className="mt-8">
-        <LinkButton href="/notices" variant="outline">
+        <LinkButton href={list.href} variant="outline">
           목록으로
         </LinkButton>
       </div>

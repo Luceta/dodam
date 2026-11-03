@@ -2,11 +2,13 @@ import { Clock } from "lucide-react";
 
 import { Photo } from "@/components/site/photo";
 import { LinkButton } from "@/components/site/link-button";
+import { intakeCopy } from "@/lib/dummy/intake-copy";
 import { formatKstDateTime } from "@/lib/kst";
-import { banners, intakeCopy } from "../_dummy";
+import { banners } from "../_dummy";
 
 // 첫 화면. 모바일은 사진이 먼저, 데스크톱은 문장 왼쪽 + 사진 오른쪽(와이어프레임 HomeJFix 비율 0.85 : 1.35).
 // 문구는 PRD 11-1 홈 2번. 제목 위 지역 한 줄은 두지 않는다(사용자 결정 2026-11-02). 설명 한 줄은 와이어프레임 HomeJFix 문구이고 병원 확인이 필요하다(확인 필요 27번). 사진 위치 이름은 사용자 요청으로 뺐다.
+// 다음 초진 접수 일시는 초진 접수 화면과 같은 공유 더미(intake-copy)에서 읽는다.
 // 캐러셀은 첫 장 한 장만 그린다. 자동 넘김·점 이동·포커스 정지는 Task 013 에서 붙인다(일시정지 버튼은 두지 않는다).
 export function Hero() {
   const visible = banners.filter((banner) => banner.isVisible);
