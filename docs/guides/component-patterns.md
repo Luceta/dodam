@@ -50,6 +50,7 @@ export { SectionTitle }
 | `src/components/ui/` | shadcn이 생성·덮어쓰는 원본. **직접 고치지 않는다** |
 | `src/components/site/` | 디자인 시스템 보정 래퍼와 사이트 공통 컴포넌트 |
 | `src/app/(frontend)/**/_components/` | 한 경로에서만 쓰는 컴포넌트(선택). `_` 폴더는 라우팅에서 빠진다(규칙 2.3) |
+| `src/components/admin/` | 1차 어드민 화면 컴포넌트(초진접수 조회·상세). 경로 없이 두고 Task 016에서 Payload 커스텀 뷰에 넣는다. (payload)에는 `globals.css`가 없어 클래스 적용 방법은 확인 필요 41번 |
 
 - `app` 안에 둔 일반 파일은 `page`/`route`가 아니면 공개되지 않는다(규칙 2.3).
 
@@ -529,6 +530,7 @@ import { StatusIndicator } from "@/components/site/status-indicator"
 - 의미에 맞는 HTML 요소를 쓴다(`<nav>`, `<header>`, `<main>`, `<button>`). 클릭 가능한 `<div>`를 만들지 않는다.
 - 장식용 아이콘은 `aria-hidden`. 아이콘만 있는 버튼에는 `aria-label`.
 - 상태 변화 안내는 `role="status"`.
+- 라벨·`aria-labelledby`·`aria-describedby`로 잇는 id는 컴포넌트 안에서 `useId()`로 만든다(서버 컴포넌트에서도 쓸 수 있다). 같은 컴포넌트를 한 화면에 여러 벌 그리는 검토 페이지(`/dev/screen-states`)에서 id가 겹치지 않는다. 예: `intake/_components/intake-form.tsx`·`intake-board.tsx`
 - 폭 360px에서 가로 스크롤이 없어야 한다. 360×640 첫 화면에 진료 상태와 접수 상태가 보여야 한다.
 - 링크는 색만으로 구분하지 않는다(밑줄 유지, `components/site/button.tsx`의 `link` 보정 참고).
 
