@@ -42,7 +42,9 @@ function IntakeNewForm({
       formError={
         state.status === "failed"
           ? "[접수 저장 실패 안내(잠시 뒤 다시 시도) — 확인 필요]"
-          : undefined
+          : state.status === "limited"
+            ? "[제출 제한 안내(잠시 뒤 다시 시도 또는 전화 문의) — 확인 필요 30번]"
+            : undefined
       }
     />
   );

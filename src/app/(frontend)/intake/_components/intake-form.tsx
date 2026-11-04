@@ -144,8 +144,28 @@ function IntakeForm({
         {publicId ? (
           <input type="hidden" name="publicId" value={publicId} />
         ) : null}
+        {/* 수정 모드: 열 때의 수정 횟수. 그 사이 다른 곳에서 저장됐으면 서버가 덮어쓰지 않는다 */}
+        {isEdit && values ? (
+          <input type="hidden" name="editCount" value={values.editCount} />
+        ) : null}
         {submissionKey ? (
-          <input type="hidden" name="submissionKey" value={submissionKey} />
+          <>
+            <input type="hidden" name="submissionKey" value={submissionKey} />
+            {/* 남용 방지 함정 칸(new/actions.ts): 사람에게는 보이지 않고 읽히지도, 포커스되지도 않는다.
+                자동 제출 프로그램이 채우면 저장하지 않는다 */}
+            <div aria-hidden="true" className="sr-only">
+              <label>
+                website
+                <input
+                  type="text"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  defaultValue=""
+                />
+              </label>
+            </div>
+          </>
         ) : null}
         {formError ? (
           <div role="alert">
