@@ -7,7 +7,6 @@ import { ListCell, ListRow, ListTable } from "@/components/site/list-table";
 import { Pagination } from "@/components/site/pagination";
 import { StatusIndicator } from "@/components/site/status-indicator";
 import type { IntakeCopy, Notice } from "@/lib/content/types";
-import { clinicInfo } from "@/lib/dummy/clinic-info";
 import type { PublicIntakeListItem } from "@/lib/intake/types";
 import { toKstDate } from "@/lib/kst";
 import { cn } from "@/lib/utils";
@@ -46,6 +45,7 @@ function NoticeBadge({ className }: { className?: string }) {
 // 0건 안내 문구는 원문이 없어 자리 표시다(확인 필요 30번). 쪽 이동·0건 판단은 Task 014.
 function IntakeBoard({
   isOpen,
+  noticeAuthor,
   copy,
   pinnedNotices,
   items,
@@ -53,6 +53,8 @@ function IntakeBoard({
   totalPages,
 }: {
   isOpen: boolean;
+  // 고정 공지 작성자 칸(기관명). 부르는 쪽이 병원 기본정보에서 넘긴다
+  noticeAuthor: string;
   copy: Pick<IntakeCopy, "nextOpenAt" | "closedNotice">;
   pinnedNotices: readonly Notice[];
   items: readonly PublicIntakeListItem[];
@@ -98,7 +100,7 @@ function IntakeBoard({
                   </Link>
                 </ListCell>
                 <ListCell className="inline-block text-label md:table-cell md:text-body">
-                  {clinicInfo.clinicNames[0]}
+                  {noticeAuthor}
                 </ListCell>
                 <ListCell className="inline-block text-label md:table-cell md:text-body">
                   <DateText value={notice.publishedAt} />

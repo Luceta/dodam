@@ -21,14 +21,18 @@ import { intakeStatusLabel, intakeStatusTone } from "./status";
 
 // 1단계: 비밀번호 확인 전. 제목·상태만 보이고 작성자·본문은 없다(AuthorIntakeLockedView 에 필드가 없다).
 // 실패 횟수·분실 안내·오류 문구는 원문이 없어 자리 표시다(확인 필요 12번).
-// 확인 버튼은 type="button" 이다. 제출(Server Action)은 Task 014 에서 붙인다.
+// 제출은 action 으로 받은 Server Action 이 한다. action 이 없으면(검토 화면) 확인 버튼은 type="button" 이다.
 function IntakeLockedView({
   view,
   error,
+  action,
+  pending = false,
 }: {
   view: AuthorIntakeLockedView;
-  /** 정적 검토용 비밀번호 오류 문구 */
+  /** 비밀번호 오류 문구 */
   error?: string;
+  action?: (form: FormData) => void;
+  pending?: boolean;
 }) {
   const id = `${useId()}-password`;
 
@@ -48,7 +52,8 @@ function IntakeLockedView({
         글을 쓸 때 정한 비밀번호를 입력하세요. [n]번 틀리면 잠시 입력이 막힙니다
         [실패 횟수 — 확인 필요 12번].
       </p>
-      <form aria-label="글 비밀번호 확인" className="mt-4">
+      <form aria-label="글 비밀번호 확인" className="mt-4" action={action}>
+        <input type="hidden" name="publicId" value={view.publicId} />
         <FormField id={id} label="글 비밀번호" required error={error}>
           {/* 글마다 따로 정한 비밀번호라 저장된 사이트 비밀번호를 채우지 않게 끈다 */}
           <Input
@@ -68,7 +73,9 @@ function IntakeLockedView({
           <LinkButton href="/intake" variant="outline">
             목록
           </LinkButton>
-          <Button type="button">확인</Button>
+          <Button type={action ? "submit" : "button"} disabled={pending}>
+            확인
+          </Button>
         </div>
       </form>
     </SiteCard>

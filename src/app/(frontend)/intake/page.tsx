@@ -1,49 +1,92 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
+import { Suspense } from "react";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
-import { intakeCopy } from "@/lib/dummy/intake-copy";
+import { visibleNotices } from "@/lib/content/notices";
+import {
+  getClinicInfo,
+  getIntakeCopy,
+  getNotices,
+} from "@/lib/content/queries";
+import { listPublicIntakes } from "@/lib/intake/requests";
+import { getIntakeIsOpen } from "@/lib/intake/settings";
 import { IntakeBoard } from "./_components/intake-board";
 import { IntakeStatusBox, IntakeSteps } from "./_components/intake-guide";
-import {
-  intakeItems,
-  intakeSettings,
-  PAGE_SIZE,
-  pinnedIntakeNotices,
-} from "./_dummy";
 
 export const metadata: Metadata = { title: "초진 접수" };
 
-// 초진 접수 목록(PRD 11-1, F013). 더미 값으로 1쪽 하나만 그린다.
-// 마감 스위치·접수 글 조회·쪽 이동은 Task 014 에서 연결한다(screen-flow 3-2).
-export default function Page() {
-  const rows = intakeItems.slice(0, PAGE_SIZE);
-  const totalPages = Math.max(1, Math.ceil(intakeItems.length / PAGE_SIZE));
+const PAGE_SIZE = 10;
 
+// 초진 접수 목록(PRD 11-1, F013). 마감 스위치·접수 글·게시일이 지난 고정 공지를 요청마다 읽는다(PRD 13-2).
+// 목록에는 제목·가린 작성자·작성일·상태만 담는다(PRD 13-1). 쪽은 ?page= 로 고른다.
+export default function Page({ searchParams }: PageProps<"/intake">) {
   return (
     <main
       id="main"
       className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-6 md:py-10"
     >
+      <Suspense fallback={<IntakeHeading />}>
+        <IntakeList searchParams={searchParams} />
+      </Suspense>
+    </main>
+  );
+}
+
+function IntakeHeading() {
+  return (
+    <div>
+      <Breadcrumb items={[{ label: "초진 접수" }]} />
+      <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">
+        초진 접수
+      </h1>
+      <p className="mt-3 text-body text-muted-foreground">
+        초진은 이 게시판에 신청 글을 남기면 순서대로 연락드려 예약합니다.
+        편안하고 만족스러운 방문이 되시도록 최선을 다하겠습니다.
+      </p>
+    </div>
+  );
+}
+
+// ?page= 는 1 이상의 정수만 받는다. 마지막 쪽보다 크면 마지막 쪽을 보인다
+function pageOf(value: string | string[] | undefined) {
+  const page = Number(Array.isArray(value) ? value[0] : value);
+  return Number.isInteger(page) && page >= 1 ? page : 1;
+}
+
+async function IntakeList({
+  searchParams,
+}: Pick<PageProps<"/intake">, "searchParams">) {
+  await connection();
+  const now = new Date();
+  const requested = pageOf((await searchParams).page);
+  const [intakeCopy, notices, clinicInfo, isOpen] = await Promise.all([
+    getIntakeCopy(),
+    getNotices(),
+    getClinicInfo(),
+    getIntakeIsOpen(),
+  ]);
+  let list = await listPublicIntakes(requested, PAGE_SIZE);
+  if (requested > list.totalPages) {
+    list = await listPublicIntakes(list.totalPages, PAGE_SIZE);
+  }
+  const current = Math.min(requested, list.totalPages);
+  // 게시판 위 고정 공지(구분 "초진접수", 게시일이 지난 것)
+  const pinned = visibleNotices(notices, now, "intake").filter(
+    (notice) => notice.isPinned,
+  );
+
+  return (
+    <>
       <div
         className={
-          intakeSettings.isOpen
+          isOpen
             ? undefined
             : "grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end lg:gap-10"
         }
       >
-        <div>
-          <Breadcrumb items={[{ label: "초진 접수" }]} />
-          <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">
-            초진 접수
-          </h1>
-          <p className="mt-3 text-body text-muted-foreground">
-            초진은 이 게시판에 신청 글을 남기면 순서대로 연락드려 예약합니다.
-            편안하고 만족스러운 방문이 되시도록 최선을 다하겠습니다.
-          </p>
-        </div>
-        {!intakeSettings.isOpen && (
-          <IntakeStatusBox nextOpenAt={intakeCopy.nextOpenAt} />
-        )}
+        <IntakeHeading />
+        {!isOpen && <IntakeStatusBox nextOpenAt={intakeCopy.nextOpenAt} />}
       </div>
 
       <div className="mt-8">
@@ -52,14 +95,15 @@ export default function Page() {
 
       <div className="mt-10">
         <IntakeBoard
-          isOpen={intakeSettings.isOpen}
+          isOpen={isOpen}
+          noticeAuthor={clinicInfo.clinicNames[0]}
           copy={intakeCopy}
-          pinnedNotices={pinnedIntakeNotices}
-          items={rows}
-          currentPage={1}
-          totalPages={totalPages}
+          pinnedNotices={pinned}
+          items={list.items}
+          currentPage={current}
+          totalPages={list.totalPages}
         />
       </div>
-    </main>
+    </>
   );
 }

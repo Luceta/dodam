@@ -1,28 +1,22 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { PageSkeleton } from "@/components/site/page-skeleton";
+import { IntakeUnlockForm } from "@/app/(frontend)/intake/_components/intake-author-forms";
 import { IntakePageHeader } from "@/app/(frontend)/intake/_components/intake-page-header";
-import { IntakeLockedView } from "@/app/(frontend)/intake/_components/intake-view";
-import { lockedView } from "@/app/(frontend)/intake/_dummy";
+import { IntakeAuthorView } from "@/app/(frontend)/intake/_components/intake-view";
+import { getDoctors } from "@/lib/content/queries";
+import { isValidPublicId } from "@/lib/ids";
+import { hasViewToken } from "@/lib/intake/access";
+import { getAuthorView, getLockedView } from "@/lib/intake/requests";
 
 export const metadata: Metadata = { title: "초진 접수 글 보기" };
 
-// 초진 접수 글 보기(PRD 11-1). 기본은 1단계(글 비밀번호 입력)다. 2단계는 /dev/screen-states 에서 본다.
-// generateStaticParams 에 줄 값이 아직 없다. publicId 검증과 notFound(), 1→2단계 전환은 Task 012·014 에서 한다.
+// 초진 접수 글 보기(PRD 11-1). 주소에는 publicId 만 쓴다. 형식이 틀린 주소는 Proxy 가 첫 요청부터 404 로 보낸다.
+// 열람 토큰(비밀번호 확인 뒤 30분, 그 글 하나)이 있으면 2단계(본문), 없으면 1단계(비밀번호 입력)다.
+// 글 내용은 요청마다 읽고 캐시하지 않는다.
 export default function Page({ params }: PageProps<"/intake/[id]">) {
-  return (
-    <Suspense fallback={<PageSkeleton title="내 글 보기" />}>
-      <IntakeView params={params} />
-    </Suspense>
-  );
-}
-
-async function IntakeView({
-  params,
-}: Pick<PageProps<"/intake/[id]">, "params">) {
-  await params;
-
   return (
     <main
       id="main"
@@ -30,9 +24,30 @@ async function IntakeView({
     >
       <IntakePageHeader crumb="글 보기" title="내 글 보기" />
       <div className="mt-6">
-        {/* 화면 확인용으로 주소의 id 와 관계없이 더미 글을 그린다 */}
-        <IntakeLockedView view={lockedView} />
+        <Suspense fallback={null}>
+          <IntakeView params={params} />
+        </Suspense>
       </div>
     </main>
   );
+}
+
+async function IntakeView({
+  params,
+}: Pick<PageProps<"/intake/[id]">, "params">) {
+  await connection();
+  const { id } = await params;
+  if (!isValidPublicId(id)) notFound();
+
+  if (await hasViewToken(id)) {
+    const [view, doctors] = await Promise.all([
+      getAuthorView(id),
+      getDoctors(),
+    ]);
+    if (!view) notFound();
+    return <IntakeAuthorView view={view} doctors={doctors} />;
+  }
+  const locked = await getLockedView(id);
+  if (!locked) notFound();
+  return <IntakeUnlockForm view={locked} />;
 }

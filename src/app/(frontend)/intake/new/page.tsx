@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
+import { Suspense } from "react";
 
-import { doctorMembers } from "@/lib/dummy/staff";
-import { intakeCopy } from "@/lib/dummy/intake-copy";
+import { getDoctors, getIntakeCopy } from "@/lib/content/queries";
+import { createPublicId } from "@/lib/intake/protect";
+import { getIntakeIsOpen } from "@/lib/intake/settings";
 import { IntakeForm } from "../_components/intake-form";
+import { IntakeNewForm } from "../_components/intake-new-form";
 import { IntakePageHeader } from "../_components/intake-page-header";
-import { intakeSettings } from "../_dummy";
 
 export const metadata: Metadata = { title: "초진 접수 글쓰기" };
 
-// 초진 접수 글쓰기 — 새 글(PRD 11-1). 마감 중에 주소를 직접 열면 항목 없이 마감 안내만 보인다.
-// 마감 스위치를 서버에서 읽는 것과 제출 시 마감 재확인은 Task 014.
+// 초진 접수 글쓰기 — 새 글(PRD 11-1, 13-2). 마감 스위치를 요청마다 읽는다.
+// 마감 중에 주소를 직접 열면 항목 없이 마감 안내만 보이고, 직접 제출해도 Server Action 이 다시 막는다.
 export default function Page() {
   return (
     <main
@@ -22,12 +25,30 @@ export default function Page() {
         lead="남겨 주신 순서대로 연락드려 예약을 잡습니다."
       />
       <div className="mt-6">
-        <IntakeForm
-          mode={intakeSettings.isOpen ? "new" : "closed"}
-          copy={intakeCopy}
-          doctors={doctorMembers}
-        />
+        <Suspense fallback={null}>
+          <NewIntake />
+        </Suspense>
       </div>
     </main>
+  );
+}
+
+async function NewIntake() {
+  await connection();
+  const [intakeCopy, doctors, isOpen] = await Promise.all([
+    getIntakeCopy(),
+    getDoctors(),
+    getIntakeIsOpen(),
+  ]);
+  if (!isOpen) {
+    return <IntakeForm mode="closed" copy={intakeCopy} doctors={doctors} />;
+  }
+  // 멱등 키는 화면을 그릴 때마다 새로 만든다(publicId 와 같은 128비트 무작위 형식)
+  return (
+    <IntakeNewForm
+      copy={intakeCopy}
+      doctors={doctors}
+      submissionKey={createPublicId()}
+    />
   );
 }

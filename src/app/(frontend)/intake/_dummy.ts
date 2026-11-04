@@ -1,6 +1,6 @@
 // Phase 2 더미: 초진 접수 목록·글 보기용 가짜 값. 실제 개인정보가 아니다.
 // Task 014 에서 마감 스위치(intake-settings)와 접수 글 조회로 바뀐다. 타입은 src/lib/intake/types.ts 그대로다.
-import { notices } from "@/lib/dummy/notices";
+import { notices } from "@/lib/content/data/notices";
 import { isValidPublicId } from "@/lib/ids";
 import type {
   AuthorIntakeLockedView,

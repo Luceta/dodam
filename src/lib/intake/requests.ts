@@ -1,0 +1,251 @@
+import "server-only"
+
+import { getIntakePayload } from "./access"
+import {
+  createPublicId,
+  decryptField,
+  encryptField,
+  hashPassword,
+  hashPhone,
+} from "./protect"
+import type {
+  AuthorIntakeLockedView,
+  AuthorIntakeView,
+  EncryptedText,
+  PublicId,
+  PublicIntakeListItem,
+} from "./types"
+import type { IntakeInput } from "./validate"
+import { isoDateTime } from "../kst"
+
+// 초진 접수 글 저장·공개 목록 조회(PRD 12-1, 13-1, 13-2). 검사를 마친 서버 코드만 부른다.
+// 접수 컬렉션은 access 가 전부 false 라 Local API 를 overrideAccess: true 로 부른다.
+// 응답에는 DB id·비밀번호 해시·전화번호 해시·멱등 키를 담지 않는다. 결과는 캐시하지 않는다.
+
+/** "홍길동" → "홍**". 이름 첫 글자만 남긴다(마스킹 규칙은 확인 필요 10번) */
+export function maskName(name: string): string {
+  const [first = ""] = Array.from(name.trim())
+  return `${first}${"*".repeat(Math.max(Array.from(name.trim()).length - 1, 1))}`
+}
+
+/**
+ * 새 글을 저장한다. 같은 멱등 키가 이미 있으면 새로 만들지 않는다(중복 제출 방지).
+ * 같은 전화번호의 글이 있으면 거부하지 않고 중복 의심으로 표시한다(잠정, PRD 13-2).
+ */
+export async function createIntakeRequest(
+  input: IntakeInput & { password: string },
+  now: Date,
+): Promise<{ created: boolean }> {
+  const payload = await getIntakePayload()
+  const existing = await payload.find({
+    collection: "intake-requests",
+    where: { submissionKey: { equals: input.submissionKey } },
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+    select: { id: true },
+  })
+  if (existing.docs.length > 0) return { created: false }
+
+  const phoneHash = hashPhone(input.phone)
+  const samePhone = await payload.count({
+    collection: "intake-requests",
+    where: { phoneHash: { equals: phoneHash } },
+    overrideAccess: true,
+  })
+
+  try {
+    await payload.create({
+      collection: "intake-requests",
+      overrideAccess: true,
+      depth: 0,
+      data: {
+        publicId: createPublicId(),
+        title: input.title,
+        isSecret: true,
+        passwordHash: await hashPassword(input.password),
+        receivedAt: now.toISOString(),
+        name: encryptField(input.name),
+        residentIdFront7: encryptField(input.residentIdFront7),
+        phone: encryptField(input.phone),
+        phoneHash,
+        preferredDoctor: input.preferredDoctor ?? null,
+        memo: input.memo ? encryptField(input.memo) : null,
+        consentAgreed: true,
+        consentAt: now.toISOString(),
+        consentVersion: input.consentVersion,
+        status: "waiting",
+        isDuplicateSuspect: samePhone.totalDocs > 0,
+        submissionKey: input.submissionKey,
+        editCount: 0,
+      },
+    })
+  } catch (error) {
+    // 같은 키로 거의 동시에 두 번 들어온 경우 유니크 인덱스가 막는다. 그때는 이미 저장된 것으로 본다
+    const again = await payload.count({
+      collection: "intake-requests",
+      where: { submissionKey: { equals: input.submissionKey } },
+      overrideAccess: true,
+    })
+    if (again.totalDocs > 0) return { created: false }
+    throw new Error("접수 글을 저장하지 못했습니다.", { cause: error })
+  }
+  return { created: true }
+}
+
+/** 공개 목록 한 쪽. 최신 글이 위다 */
+export async function listPublicIntakes(
+  page: number,
+  pageSize: number,
+): Promise<{ items: PublicIntakeListItem[]; totalPages: number }> {
+  const payload = await getIntakePayload()
+  const result = await payload.find({
+    collection: "intake-requests",
+    sort: "-receivedAt",
+    page,
+    limit: pageSize,
+    depth: 0,
+    overrideAccess: true,
+    select: {
+      publicId: true,
+      title: true,
+      name: true,
+      receivedAt: true,
+      status: true,
+      isSecret: true,
+    },
+  })
+  return {
+    totalPages: Math.max(1, result.totalPages),
+    items: result.docs.map((doc) => ({
+      publicId: String(doc.publicId) as PublicId,
+      title: String(doc.title),
+      // 이름은 복호화해 첫 글자만 남기고 원문은 응답에 담지 않는다
+      maskedAuthor: maskName(decryptField(String(doc.name) as EncryptedText)),
+      receivedAt: isoDateTime(new Date(String(doc.receivedAt)).toISOString()),
+      status: doc.status === "answered" ? "answered" : "waiting",
+      isSecret: doc.isSecret !== false,
+    })),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 작성자 본인 글(PRD 11-1 글 보기·수정). 부르는 쪽이 비밀번호 확인 또는 열람 토큰을 먼저 검사한다.
+// ---------------------------------------------------------------------------
+
+async function findDoc(publicId: string) {
+  const payload = await getIntakePayload()
+  const { docs } = await payload.find({
+    collection: "intake-requests",
+    where: { publicId: { equals: publicId } },
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+  })
+  return { payload, doc: docs[0] }
+}
+
+/** 1단계(비밀번호 확인 전): 제목·상태만. 글이 없으면 undefined */
+export async function getLockedView(
+  publicId: PublicId,
+): Promise<AuthorIntakeLockedView | undefined> {
+  const { doc } = await findDoc(publicId)
+  if (!doc) return undefined
+  return {
+    publicId,
+    title: String(doc.title),
+    status: doc.status === "answered" ? "answered" : "waiting",
+  }
+}
+
+/** 2단계(열람 토큰 확인 뒤): 복호화한 본인 글. 화면 표시용으로만 쓴다 */
+export async function getAuthorView(
+  publicId: PublicId,
+): Promise<AuthorIntakeView | undefined> {
+  const { doc } = await findDoc(publicId)
+  if (!doc) return undefined
+  const decrypt = (value: unknown) =>
+    value ? decryptField(String(value) as EncryptedText) : undefined
+  return {
+    publicId,
+    title: String(doc.title),
+    status: doc.status === "answered" ? "answered" : "waiting",
+    receivedAt: isoDateTime(new Date(String(doc.receivedAt)).toISOString()),
+    name: decrypt(doc.name) ?? "",
+    residentIdFront7: decrypt(doc.residentIdFront7) ?? "",
+    phone: decrypt(doc.phone) ?? "",
+    preferredDoctor:
+      typeof doc.preferredDoctor === "number" ? doc.preferredDoctor : undefined,
+    memo: decrypt(doc.memo),
+    editedAt: doc.editedAt
+      ? isoDateTime(new Date(String(doc.editedAt)).toISOString())
+      : undefined,
+  }
+}
+
+/**
+ * 작성자 수정(PRD 13-2). 마감 여부와 관계없다. 수정 전 내용은 합쳐 암호화해 수정 이력에 남긴다.
+ * 전화번호가 바뀌면 phoneHash 와 중복 의심을 다시 계산한다(다른 글 기준).
+ */
+export async function updateIntakeRequest(
+  publicId: PublicId,
+  input: IntakeInput,
+  now: Date,
+): Promise<boolean> {
+  const { payload, doc } = await findDoc(publicId)
+  if (!doc) return false
+  const before = await getAuthorView(publicId)
+  if (!before) return false
+
+  await payload.create({
+    collection: "intake-request-revisions",
+    overrideAccess: true,
+    depth: 0,
+    data: {
+      request: doc.id,
+      editedAt: now.toISOString(),
+      previousContent: encryptField(
+        JSON.stringify({
+          title: before.title,
+          name: before.name,
+          residentIdFront7: before.residentIdFront7,
+          phone: before.phone,
+          preferredDoctor: before.preferredDoctor ?? null,
+          memo: before.memo ?? null,
+        }),
+      ),
+    },
+  })
+
+  const phoneHash = hashPhone(input.phone)
+  const samePhone = await payload.count({
+    collection: "intake-requests",
+    where: {
+      and: [
+        { phoneHash: { equals: phoneHash } },
+        { publicId: { not_equals: publicId } },
+      ],
+    },
+    overrideAccess: true,
+  })
+
+  await payload.update({
+    collection: "intake-requests",
+    id: doc.id,
+    overrideAccess: true,
+    depth: 0,
+    data: {
+      title: input.title,
+      name: encryptField(input.name),
+      residentIdFront7: encryptField(input.residentIdFront7),
+      phone: encryptField(input.phone),
+      phoneHash,
+      isDuplicateSuspect: samePhone.totalDocs > 0,
+      preferredDoctor: input.preferredDoctor ?? null,
+      memo: input.memo ? encryptField(input.memo) : null,
+      editedAt: now.toISOString(),
+      editCount: Number(doc.editCount ?? 0) + 1,
+    },
+  })
+  return true
+}

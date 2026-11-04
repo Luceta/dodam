@@ -1,0 +1,115 @@
+// 초진 접수 입력 검증(PRD 11-1, 13-2). 값은 모두 가짜다.
+import { describe, expect, it } from "vitest"
+
+import {
+  isValidPhone,
+  normalizeResidentIdFront7,
+  validateIntakeForm,
+} from "./validate"
+
+const KEY = "Ab3dEf5hIj7lMn9pQr1tUv"
+
+const form = (values: Record<string, string>) => {
+  const data = new FormData()
+  for (const [k, v] of Object.entries(values)) data.set(k, v)
+  return data
+}
+
+const valid = {
+  title: "초진 신청합니다",
+  password: "1234",
+  name: "홍길동",
+  residentIdFront7: "9001011",
+  phone: "010-0000-0000",
+  preferredDoctor: "2",
+  memo: "종합심리검사 희망",
+  consent: "on",
+  submissionKey: KEY,
+}
+
+describe("형식 함수", () => {
+  it("주민등록번호 앞 7자리는 YYMMDD-N 으로 맞춘다", () => {
+    expect(normalizeResidentIdFront7("900101-1")).toBe("900101-1")
+    expect(normalizeResidentIdFront7("9001011")).toBe("900101-1")
+    expect(normalizeResidentIdFront7("900101-9")).toBeUndefined()
+    expect(normalizeResidentIdFront7("90010")).toBeUndefined()
+  })
+  it("전화번호는 0으로 시작하는 9~11자리", () => {
+    expect(isValidPhone("010-0000-0000")).toBe(true)
+    expect(isValidPhone("031-897-5333")).toBe(true)
+    expect(isValidPhone("0101234")).toBe(false)
+    expect(isValidPhone("010 0000 0000")).toBe(false)
+  })
+})
+
+describe("validateIntakeForm", () => {
+  const opts = {
+    mode: "new" as const,
+    doctorRooms: [1, 2, 3],
+    consentVersion: 1,
+  }
+
+  it("올바른 값은 정리된 입력이 된다", () => {
+    const result = validateIntakeForm(form(valid), opts)
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.input.residentIdFront7).toBe("900101-1")
+      expect(result.input.preferredDoctor).toBe(2)
+    }
+  })
+
+  it("필수 누락·형식 오류는 칸마다 오류를 주고 비밀번호는 다시 채우지 않는다", () => {
+    const result = validateIntakeForm(
+      form({
+        ...valid,
+        title: "",
+        password: "12",
+        residentIdFront7: "abc",
+        phone: "1",
+        consent: "",
+      }),
+      opts,
+    )
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(Object.keys(result.errors).sort()).toEqual(
+        ["consent", "password", "phone", "residentIdFront7", "title"].sort(),
+      )
+      expect(result.draft).not.toHaveProperty("password")
+      expect(result.draft.name).toBe("홍길동")
+    }
+  })
+
+  it("메모 500자 초과·없는 진료실·형식이 틀린 멱등 키는 거절한다", () => {
+    const result = validateIntakeForm(
+      form({
+        ...valid,
+        memo: "가".repeat(501),
+        preferredDoctor: "9",
+        submissionKey: "x",
+      }),
+      opts,
+    )
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.errors.memo).toBeDefined()
+      expect(result.errors.preferredDoctor).toBeDefined()
+    }
+  })
+
+  it("상관없음은 희망 의사가 없다", () => {
+    const result = validateIntakeForm(
+      form({ ...valid, preferredDoctor: "any" }),
+      opts,
+    )
+    expect(result.ok && result.input.preferredDoctor).toBeUndefined()
+  })
+
+  it("수정 모드는 비밀번호·동의 없이 통과한다", () => {
+    const result = validateIntakeForm(
+      form({ ...valid, password: "", consent: "" }),
+      { ...opts, mode: "edit" },
+    )
+    expect(result.ok).toBe(true)
+  })
+})
