@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { Photo } from "@/components/site/photo";
-import { programs } from "../_dummy";
+import { programs } from "@/lib/content/data/programs";
 import { HomeSection } from "./home-section";
 
 const textLink =
