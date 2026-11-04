@@ -1,0 +1,60 @@
+import type { CollectionConfig } from 'payload'
+
+import { lockedCollection } from './intake-access'
+
+// 초진 접수 글(PRD 12-1, F013·F030). 필드는 src/lib/intake/types.ts 의 IntakeRequestStored 와 같다.
+// name·residentIdFront7·phone·memo 는 서버 코드가 AES-256-GCM 으로 암호화한 문자열만 저장한다(검색 불가).
+// 내부 숫자 id 는 공개 주소·응답에 내보내지 않고 publicId 만 쓴다. 삭제하지 않는다.
+export const IntakeRequests: CollectionConfig = {
+  slug: 'intake-requests',
+  ...lockedCollection,
+  fields: [
+    {
+      name: 'publicId',
+      type: 'text',
+      required: true,
+      unique: true,
+      index: true,
+    },
+    { name: 'title', type: 'text', required: true },
+    { name: 'isSecret', type: 'checkbox', required: true, defaultValue: true },
+    { name: 'passwordHash', type: 'text', required: true },
+    { name: 'receivedAt', type: 'date', required: true },
+    { name: 'name', type: 'text', required: true },
+    { name: 'residentIdFront7', type: 'text', required: true },
+    { name: 'phone', type: 'text', required: true },
+    { name: 'phoneHash', type: 'text', required: true, index: true },
+    // 희망하는 의사의 진료실 번호. 비면 "상관없음"
+    { name: 'preferredDoctor', type: 'number' },
+    { name: 'memo', type: 'text' },
+    { name: 'consentAgreed', type: 'checkbox', required: true },
+    { name: 'consentAt', type: 'date', required: true },
+    { name: 'consentVersion', type: 'number', required: true },
+    {
+      name: 'status',
+      type: 'select',
+      required: true,
+      defaultValue: 'waiting',
+      options: [
+        { label: '답변대기', value: 'waiting' },
+        { label: '답변완료', value: 'answered' },
+      ],
+    },
+    {
+      name: 'isDuplicateSuspect',
+      type: 'checkbox',
+      required: true,
+      defaultValue: false,
+    },
+    // 중복 제출 방지 멱등 키. 같은 키는 한 번만 저장한다
+    {
+      name: 'submissionKey',
+      type: 'text',
+      required: true,
+      unique: true,
+      index: true,
+    },
+    { name: 'editedAt', type: 'date' },
+    { name: 'editCount', type: 'number', required: true, defaultValue: 0 },
+  ],
+}

@@ -5,8 +5,13 @@ import { buildConfig } from 'payload'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { postgresAdapter } from '@payloadcms/db-postgres'
 
-import { Users } from './collections/Users'
+import { AuditLogs } from './collections/AuditLogs'
+import { IntakeRateLimits } from './collections/IntakeRateLimits'
+import { IntakeRequestRevisions } from './collections/IntakeRequestRevisions'
+import { IntakeRequests } from './collections/IntakeRequests'
 import { Media } from './collections/Media'
+import { Users } from './collections/Users'
+import { IntakeSettings } from './globals/IntakeSettings'
 import { getCoreEnv } from './lib/env'
 
 const filename = fileURLToPath(import.meta.url)
@@ -24,7 +29,16 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Users, Media],
+  collections: [
+    Users,
+    Media,
+    // 초진 접수 데이터(PRD 12-1). 모두 access 전부 false·GraphQL 없음·메뉴 숨김이다(src/collections/intake-access.ts)
+    IntakeRequests,
+    IntakeRequestRevisions,
+    IntakeRateLimits,
+    AuditLogs,
+  ],
+  globals: [IntakeSettings],
   editor: lexicalEditor(),
   // 비어 있으면 빈 값으로 실행하지 않고 변수 이름을 알리는 오류로 멈춘다 (src/lib/env.ts)
   secret: payloadSecret,
