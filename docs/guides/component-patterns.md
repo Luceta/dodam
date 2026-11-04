@@ -241,7 +241,7 @@ export async function getHospitalInfo() {
 ### 3.6 데이터 공급 계층
 
 - 화면 컴포넌트는 Payload를 import하지 않는다. 데이터 공급 함수만 부른다.
-- Phase 2까지는 더미 구현, Task 015에서 내부만 Payload 조회로 바꾼다. 컴포넌트 코드는 그대로 둔다.
+- 1차 구현은 `src/lib/content/queries.ts`(코드 데이터 조회, Task 009)이고, 2차에 함수 안쪽만 Payload 조회로 바꾼다. 컴포넌트 코드는 그대로 둔다.
 - 전화번호·주소는 데이터를 못 읽어도 보여야 한다. 대체 값 순서는 데이터 공급 계층을 만들 때 정한다.
 
 ### 3.7 한 요청 안의 중복 조회 (규칙 6, 9)

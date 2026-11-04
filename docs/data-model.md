@@ -9,6 +9,10 @@ PRD 12장 데이터 모델의 타입 계약이다. 필드 이름은 PRD 표와 �
 | `src/lib/content/types.ts` | PRD 12-2 코드 데이터 11종 타입 |
 | `src/lib/content/tags.ts` | 조회 함수의 `cacheTag` 이름 상수 |
 | `src/lib/content/provider.ts` | 콘텐츠 조회 인터페이스(`ContentProvider`) |
+| `src/lib/content/queries.ts` | `ContentProvider` 1차 구현(코드 데이터 조회). 화면은 이 파일의 함수만 부른다 |
+| `src/lib/content/data/` | PRD 7장 원문 코드 데이터 11종과 코드 고정 값(`programs`, `care-areas`) |
+| `src/lib/content/hours.ts` | 진료시간으로 화면 문구("오전 10:00 - 오후 07:00")를 만드는 함수 |
+| `src/lib/clinic-status/index.ts` | 진료 상태 계산 `getClinicStatus`(경계값 테스트 `index.test.ts`, `pnpm test`) |
 | `src/lib/intake/types.ts` | PRD 12-1·12-3 저장 모델과 화면별 응답 타입 |
 | `src/lib/clinic-status/types.ts` | 진료 상태 타입과 `GetClinicStatus` 시그니처 |
 | `src/lib/ids.ts` | 주소 id 형식과 검증 함수 |
@@ -101,7 +105,7 @@ PRD 11-1은 공개 목록에 비밀글 잠금 표시를 요구하므로 `PublicI
 
 화면 컴포넌트는 Payload나 데이터 모듈을 직접 import하지 않고 `ContentProvider`의 함수만 부른다. 1차에는 코드 데이터를 읽고 2차에는 같은 함수가 Payload 조회로 바뀐다. 화면 코드는 바뀌지 않는다(PRD 13-5).
 
-구현체는 Task 009에서 데이터와 함께 만든다. 그 규약은 다음과 같다.
+구현체는 `src/lib/content/queries.ts`다(Task 009). 그 규약은 다음과 같다.
 
 - 모든 함수는 `async`이고 `"use cache"`를 둔다. `cacheLife("max")`와 `contentTags`의 `cacheTag`를 함께 쓴다.
 - 인자와 반환값은 직렬화 가능해야 한다.
@@ -109,6 +113,7 @@ PRD 11-1은 공개 목록에 비밀글 잠금 표시를 요구하므로 `PublicI
 - 데이터를 못 읽었을 때 조용히 빈 배열이나 빈 객체를 돌려주지 않는다.
 - `getNotices`와 `getNoticeById`는 게시 상태 공지(`PublishedNotice`)만 돌려준다. 게시일이 미래인지는 호출하는 쪽이 요청 시점에 `toKstDate`로 비교한다.
 - 2차에 저장 훅이 같은 태그를 만료시켜 갱신한다(F028).
+- 원문이 없는 일반 공지·휴진·팝업은 빈 배열로 둔다(사용자 결정 2026-11-03). 실제 내용을 받으면 `src/lib/content/data/`에 추가한다. 여러 건·페이지 상태는 개발 전용 `/dev/screen-states`의 더미로 본다.
 
 ## 진료 상태
 
