@@ -71,7 +71,9 @@ function IntakeEditForm({
       formError={
         state.status === "expired"
           ? "[확인 시간이 지나 다시 비밀번호를 입력해 달라는 안내 — 확인 필요 12번]"
-          : undefined
+          : state.status === "conflict"
+            ? "[다른 곳에서 먼저 수정됨, 글 보기에서 최신 내용을 확인한 뒤 다시 수정 — 확인 필요 30번]"
+            : undefined
       }
     />
   );

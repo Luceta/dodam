@@ -145,6 +145,8 @@ export type AuthorIntakeView = {
   preferredDoctor?: number
   memo?: string
   editedAt?: IsoDateTime
+  /** 수정 횟수. 수정 폼이 열 때의 값을 돌려보내 동시 수정 충돌을 알아낸다 */
+  editCount: number
 }
 
 /** 1차 어드민 목록의 한 줄. 이름·전화번호는 마스킹 값(규칙은 확인 필요 10번) */

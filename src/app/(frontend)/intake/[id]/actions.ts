@@ -1,11 +1,11 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { getDoctors, getIntakeCopy } from "@/lib/content/queries";
 import { isValidPublicId } from "@/lib/ids";
 import { hasViewToken, verifyIntakePassword } from "@/lib/intake/access";
+import { clientIp } from "@/lib/intake/client-ip";
 import { updateIntakeRequest } from "@/lib/intake/requests";
 import {
   validateIntakeForm,
@@ -15,12 +15,6 @@ import {
 
 // 초진 접수 글 보기·수정의 Server Action(PRD 13-1, 13-2). 누구나 직접 부를 수 있는 입구라
 // 함수 안에서 publicId 형식·비밀번호(또는 열람 토큰)·입력을 모두 다시 검사한다. 입력값·비밀번호는 로그에 남기지 않는다.
-
-/** 접속 IP. 시도 제한 키에 HMAC 으로만 쓴다(원문 저장 없음) */
-async function clientIp() {
-  const list = (await headers()).get("x-forwarded-for") ?? "";
-  return list.split(",")[0]?.trim() || "unknown";
-}
 
 export type UnlockState =
   { status: "idle" } | { status: "invalid" } | { status: "locked" };
@@ -43,9 +37,13 @@ export async function unlockIntake(
 export type EditState =
   | { status: "idle" }
   | { status: "invalid"; errors: IntakeFieldErrors; draft: IntakeDraft }
-  | { status: "expired" };
+  | { status: "expired" }
+  | { status: "conflict" };
 
-/** 수정 저장: 마감 여부와 관계없다. 열람 토큰(그 글 하나, 30분)을 다시 확인한 뒤 등록과 같은 검증을 한다 */
+/**
+ * 수정 저장: 마감 여부와 관계없다. 열람 토큰(그 글 하나, 30분)을 다시 확인한 뒤 등록과 같은 검증을 한다.
+ * 폼을 연 뒤 다른 곳(다른 탭)에서 먼저 저장됐으면 덮어쓰지 않고 "conflict"다(requests.ts updateIntakeRequest).
+ */
 export async function saveIntakeEdit(
   _previous: EditState,
   form: FormData,
@@ -65,7 +63,17 @@ export async function saveIntakeEdit(
   if (!result.ok) {
     return { status: "invalid", errors: result.errors, draft: result.draft };
   }
-  const saved = await updateIntakeRequest(publicId, result.input, new Date());
-  if (!saved) return { status: "expired" };
+  const expectedEditCount = Number(form.get("editCount"));
+  if (!Number.isInteger(expectedEditCount) || expectedEditCount < 0) {
+    return { status: "conflict" };
+  }
+  const saved = await updateIntakeRequest(
+    publicId,
+    result.input,
+    new Date(),
+    expectedEditCount,
+  );
+  if (saved === "missing") return { status: "expired" };
+  if (saved === "conflict") return { status: "conflict" };
   redirect(`/intake/${publicId}`);
 }

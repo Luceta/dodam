@@ -1,5 +1,7 @@
 import "server-only"
 
+import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
+
 import { getIntakePayload } from "./access"
 import {
   createPublicId,
@@ -163,7 +165,13 @@ export async function getAuthorView(
   publicId: PublicId,
 ): Promise<AuthorIntakeView | undefined> {
   const { doc } = await findDoc(publicId)
-  if (!doc) return undefined
+  return doc ? toAuthorView(publicId, doc) : undefined
+}
+
+function toAuthorView(
+  publicId: PublicId,
+  doc: Record<string, unknown>,
+): AuthorIntakeView {
   const decrypt = (value: unknown) =>
     value ? decryptField(String(value) as EncryptedText) : undefined
   return {
@@ -180,72 +188,111 @@ export async function getAuthorView(
     editedAt: doc.editedAt
       ? isoDateTime(new Date(String(doc.editedAt)).toISOString())
       : undefined,
+    editCount: Number(doc.editCount ?? 0),
   }
 }
+
+export type UpdateResult = "saved" | "missing" | "conflict"
 
 /**
  * 작성자 수정(PRD 13-2). 마감 여부와 관계없다. 수정 전 내용은 합쳐 암호화해 수정 이력에 남긴다.
  * 전화번호가 바뀌면 phoneHash 와 중복 의심을 다시 계산한다(다른 글 기준).
+ *
+ * 동시 수정: 폼을 열 때의 editCount(expectedEditCount)와 지금 값이 같을 때만 저장한다.
+ * 한 트랜잭션 안에서 먼저 "edit_count = 기대값" 조건의 UPDATE 로 행을 선점하고(그동안 다른 저장은 기다린다),
+ * 수정 이력과 본문 업데이트를 같은 트랜잭션에 묶는다. 선점에 실패하면 아무것도 바꾸지 않고 "conflict"다.
  */
 export async function updateIntakeRequest(
   publicId: PublicId,
   input: IntakeInput,
   now: Date,
-): Promise<boolean> {
-  const { payload, doc } = await findDoc(publicId)
-  if (!doc) return false
-  const before = await getAuthorView(publicId)
-  if (!before) return false
+  expectedEditCount: number,
+): Promise<UpdateResult> {
+  const payload = await getIntakePayload()
+  const transactionID = await payload.db.beginTransaction()
+  if (transactionID === null) throw new Error("트랜잭션을 시작하지 못했습니다.")
+  const req = { transactionID }
+  try {
+    const adapter = payload.db as unknown as PostgresAdapter
+    const tx = adapter.sessions[await transactionID]?.db ?? adapter.drizzle
+    const claimed = await tx.execute(sql`
+      UPDATE intake_requests SET edit_count = edit_count + 1
+      WHERE public_id = ${publicId} AND edit_count = ${expectedEditCount}
+      RETURNING id`)
+    if (claimed.rows.length === 0) {
+      await payload.db.rollbackTransaction(transactionID)
+      const { doc } = await findDoc(publicId)
+      return doc ? "conflict" : "missing"
+    }
 
-  await payload.create({
-    collection: "intake-request-revisions",
-    overrideAccess: true,
-    depth: 0,
-    data: {
-      request: doc.id,
-      editedAt: now.toISOString(),
-      previousContent: encryptField(
-        JSON.stringify({
-          title: before.title,
-          name: before.name,
-          residentIdFront7: before.residentIdFront7,
-          phone: before.phone,
-          preferredDoctor: before.preferredDoctor ?? null,
-          memo: before.memo ?? null,
-        }),
-      ),
-    },
-  })
+    const { docs } = await payload.find({
+      collection: "intake-requests",
+      where: { publicId: { equals: publicId } },
+      limit: 1,
+      depth: 0,
+      overrideAccess: true,
+      req,
+    })
+    const doc = docs[0]
+    const before = toAuthorView(publicId, doc)
 
-  const phoneHash = hashPhone(input.phone)
-  const samePhone = await payload.count({
-    collection: "intake-requests",
-    where: {
-      and: [
-        { phoneHash: { equals: phoneHash } },
-        { publicId: { not_equals: publicId } },
-      ],
-    },
-    overrideAccess: true,
-  })
+    await payload.create({
+      collection: "intake-request-revisions",
+      overrideAccess: true,
+      depth: 0,
+      req,
+      data: {
+        request: doc.id,
+        editedAt: now.toISOString(),
+        previousContent: encryptField(
+          JSON.stringify({
+            title: before.title,
+            name: before.name,
+            residentIdFront7: before.residentIdFront7,
+            phone: before.phone,
+            preferredDoctor: before.preferredDoctor ?? null,
+            memo: before.memo ?? null,
+          }),
+        ),
+      },
+    })
 
-  await payload.update({
-    collection: "intake-requests",
-    id: doc.id,
-    overrideAccess: true,
-    depth: 0,
-    data: {
-      title: input.title,
-      name: encryptField(input.name),
-      residentIdFront7: encryptField(input.residentIdFront7),
-      phone: encryptField(input.phone),
-      phoneHash,
-      isDuplicateSuspect: samePhone.totalDocs > 0,
-      preferredDoctor: input.preferredDoctor ?? null,
-      memo: input.memo ? encryptField(input.memo) : null,
-      editedAt: now.toISOString(),
-      editCount: Number(doc.editCount ?? 0) + 1,
-    },
-  })
-  return true
+    const phoneHash = hashPhone(input.phone)
+    const samePhone = await payload.count({
+      collection: "intake-requests",
+      where: {
+        and: [
+          { phoneHash: { equals: phoneHash } },
+          { publicId: { not_equals: publicId } },
+        ],
+      },
+      overrideAccess: true,
+      req,
+    })
+
+    // editCount 는 위 선점 UPDATE 에서 이미 1 올렸다
+    await payload.update({
+      collection: "intake-requests",
+      id: doc.id,
+      overrideAccess: true,
+      depth: 0,
+      req,
+      data: {
+        title: input.title,
+        name: encryptField(input.name),
+        residentIdFront7: encryptField(input.residentIdFront7),
+        phone: encryptField(input.phone),
+        phoneHash,
+        isDuplicateSuspect: samePhone.totalDocs > 0,
+        preferredDoctor: input.preferredDoctor ?? null,
+        memo: input.memo ? encryptField(input.memo) : null,
+        editedAt: now.toISOString(),
+      },
+    })
+    await payload.db.commitTransaction(transactionID)
+    return "saved"
+  } catch (error) {
+    await payload.db.rollbackTransaction(transactionID)
+    throw error
+  }
 }

@@ -73,10 +73,12 @@ export const authorView: AuthorIntakeView = {
   residentIdFront7: "900101-1",
   phone: "010-0000-0000",
   memo: "종합심리검사 희망",
+  editCount: 0,
 };
 
 // 글 보기 2단계의 "작성자가 고친 글" 상태 검토용(/dev/screen-states)
 export const editedAuthorView: AuthorIntakeView = {
   ...authorView,
   editedAt: isoDateTime("2026-11-11T05:30:00.000Z"),
+  editCount: 1,
 };
