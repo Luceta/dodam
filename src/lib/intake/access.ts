@@ -1,6 +1,7 @@
 import "server-only"
 
 import config from "@payload-config"
+import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
 import { cookies } from "next/headers"
 import { getPayload, type Payload } from "payload"
 
@@ -9,10 +10,10 @@ import {
   checkIntakePassword,
   type PasswordCheckResult,
   type PasswordCheckStore,
-  type RateLimitState,
 } from "./password-check"
 import { VIEW_TOKEN_MINUTES } from "./policy"
 import { signViewToken, verifyViewToken } from "./protect"
+import type { CounterRow, CounterStore } from "./rate-limit"
 import type { PublicId } from "./types"
 
 // 초진 접수 글 비밀번호 확인과 열람 토큰(PRD 13-1). 서버 코드만 부른다.
@@ -21,11 +22,78 @@ import type { PublicId } from "./types"
 
 const VIEW_COOKIE = "dodam_intake_view"
 
-/** Payload Local API 로 만든 저장소. 시도 제한 행은 키 하나에 한 행이다 */
+type CounterSqlRow = {
+  fail_count: string | number
+  window_started_at: string | Date
+  locked_until: string | Date | null
+}
+
+const toRow = (row: CounterSqlRow): CounterRow => ({
+  count: Number(row.fail_count),
+  windowStartedAt: new Date(row.window_started_at),
+  lockedUntil: row.locked_until ? new Date(row.locked_until) : null,
+})
+
+/**
+ * 시도 횟수 저장소(intake-rate-limits). 한 키에 한 행이고, 늘리기는 SQL 한 문장(INSERT … ON CONFLICT … RETURNING)이라
+ * 병렬 요청도 하나씩 세어진다. 규칙은 rate-limit.ts 의 nextCounter 와 같다. 스키마는 Payload 가 만든 표를 그대로 쓴다.
+ */
+export function createCounterStore(payload: Payload): CounterStore {
+  const db = (payload.db as unknown as PostgresAdapter).drizzle
+  return {
+    async increment(key, now, rule) {
+      const at = now.toISOString()
+      const until = new Date(
+        now.getTime() + rule.minutes * 60_000,
+      ).toISOString()
+      const query =
+        rule.kind === "window"
+          ? sql`
+              INSERT INTO intake_rate_limits AS t (key, fail_count, window_started_at, locked_until, updated_at, created_at)
+              VALUES (${key}, 1, ${at}::timestamptz, NULL, ${at}::timestamptz, ${at}::timestamptz)
+              ON CONFLICT (key) DO UPDATE SET
+                fail_count = CASE WHEN t.window_started_at <= ${at}::timestamptz - make_interval(mins => ${rule.minutes})
+                  THEN 1 ELSE t.fail_count + 1 END,
+                window_started_at = CASE WHEN t.window_started_at <= ${at}::timestamptz - make_interval(mins => ${rule.minutes})
+                  THEN ${at}::timestamptz ELSE t.window_started_at END,
+                updated_at = ${at}::timestamptz
+              RETURNING fail_count, window_started_at, locked_until`
+          : sql`
+              INSERT INTO intake_rate_limits AS t (key, fail_count, window_started_at, locked_until, updated_at, created_at)
+              VALUES (${key}, 1, ${at}::timestamptz,
+                CASE WHEN 1 >= ${rule.limit} THEN ${until}::timestamptz ELSE NULL END,
+                ${at}::timestamptz, ${at}::timestamptz)
+              ON CONFLICT (key) DO UPDATE SET
+                fail_count = CASE WHEN t.locked_until IS NOT NULL AND t.locked_until <= ${at}::timestamptz
+                  THEN 1 ELSE t.fail_count + 1 END,
+                window_started_at = CASE WHEN t.locked_until IS NOT NULL AND t.locked_until <= ${at}::timestamptz
+                  THEN ${at}::timestamptz ELSE t.window_started_at END,
+                locked_until = CASE
+                  WHEN t.locked_until IS NOT NULL AND t.locked_until > ${at}::timestamptz THEN t.locked_until
+                  WHEN (CASE WHEN t.locked_until IS NOT NULL AND t.locked_until <= ${at}::timestamptz
+                    THEN 1 ELSE t.fail_count + 1 END) >= ${rule.limit} THEN ${until}::timestamptz
+                  ELSE NULL END,
+                updated_at = ${at}::timestamptz
+              RETURNING fail_count, window_started_at, locked_until`
+      const result = await db.execute(query)
+      return toRow(result.rows[0] as CounterSqlRow)
+    },
+    async reset(key, now) {
+      const at = now.toISOString()
+      await db.execute(sql`
+        UPDATE intake_rate_limits
+        SET fail_count = 0, locked_until = NULL, window_started_at = ${at}::timestamptz, updated_at = ${at}::timestamptz
+        WHERE key = ${key}`)
+    },
+  }
+}
+
+/** Payload Local API 로 만든 글 비밀번호 저장소 */
 export function createIntakePasswordStore(
   payload: Payload,
 ): PasswordCheckStore {
   return {
+    ...createCounterStore(payload),
     async findPasswordHash(publicId) {
       const { docs } = await payload.find({
         collection: "intake-requests",
@@ -36,45 +104,6 @@ export function createIntakePasswordStore(
         select: { passwordHash: true },
       })
       return docs[0]?.passwordHash as string | undefined
-    },
-    async getRateLimit(key) {
-      const { docs } = await payload.find({
-        collection: "intake-rate-limits",
-        where: { key: { equals: key } },
-        limit: 1,
-        depth: 0,
-        overrideAccess: true,
-      })
-      const row = docs[0]
-      if (!row) return undefined
-      return {
-        failCount: Number(row.failCount),
-        windowStartedAt: new Date(String(row.windowStartedAt)),
-        lockedUntil: row.lockedUntil ? new Date(String(row.lockedUntil)) : null,
-      }
-    },
-    async saveRateLimit(key, state: RateLimitState) {
-      const data = {
-        key,
-        failCount: state.failCount,
-        windowStartedAt: state.windowStartedAt.toISOString(),
-        lockedUntil: state.lockedUntil?.toISOString() ?? null,
-      }
-      const updated = await payload.update({
-        collection: "intake-rate-limits",
-        where: { key: { equals: key } },
-        data,
-        depth: 0,
-        overrideAccess: true,
-      })
-      if (updated.docs.length === 0) {
-        await payload.create({
-          collection: "intake-rate-limits",
-          data,
-          depth: 0,
-          overrideAccess: true,
-        })
-      }
     },
   }
 }

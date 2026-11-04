@@ -5,11 +5,17 @@ import { beforeAll, describe, expect, it } from "vitest"
 
 import {
   checkIntakePassword,
+  postRateLimitKey,
   type PasswordCheckStore,
-  type RateLimitState,
 } from "./password-check"
-import { LOCK_MINUTES, MAX_FAILURES } from "./policy"
+import {
+  LOCK_MINUTES,
+  MAX_FAILURES,
+  POST_LOCK_MINUTES,
+  POST_MAX_FAILURES,
+} from "./policy"
 import { createPublicId, hashPassword } from "./protect"
+import { memoryCounterStore } from "./rate-limit"
 
 beforeAll(() => {
   for (const name of [
@@ -23,13 +29,16 @@ beforeAll(() => {
 })
 
 function memoryStore(posts: Record<string, string>) {
-  const limits = new Map<string, RateLimitState>()
+  const { store: counters, rows: limits } = memoryCounterStore()
+  let lookups = 0
   const store: PasswordCheckStore = {
-    findPasswordHash: async (publicId) => posts[publicId],
-    getRateLimit: async (key) => limits.get(key),
-    saveRateLimit: async (key, state) => void limits.set(key, state),
+    ...counters,
+    findPasswordHash: async (publicId) => {
+      lookups++
+      return posts[publicId]
+    },
   }
-  return { store, limits }
+  return { store, limits, lookups: () => lookups }
 }
 
 const minutes = (base: Date, n: number) => new Date(base.getTime() + n * 60_000)
@@ -89,9 +98,9 @@ describe("checkIntakePassword", () => {
 
     await at("0000")
     await at("0000")
-    expect([...limits.values()][0].failCount).toBe(2)
+    expect([...limits.values()].map((row) => row.count)).toEqual([2, 2])
     expect(await at("1234")).toEqual({ ok: true })
-    expect([...limits.values()][0].failCount).toBe(0)
+    expect([...limits.values()].map((row) => row.count)).toEqual([0, 0])
   })
 
   it("없는 글도 같은 방식으로 세어 잠금으로 존재 여부가 드러나지 않는다", async () => {
@@ -118,6 +127,46 @@ describe("checkIntakePassword", () => {
       ip,
       now: start,
     })
-    expect([...limits.keys()][0]).not.toContain(ip)
+    for (const key of limits.keys()) expect(key).not.toContain(ip)
+  })
+
+  it("동시에 보낸 틀린 시도도 하나씩 세어 한도만큼만 비밀번호를 확인한다", async () => {
+    const id = createPublicId()
+    const { store, lookups } = memoryStore({ [id]: await hashPassword("1234") })
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        checkIntakePassword(store, {
+          publicId: id,
+          password: "0000",
+          ip,
+          now: start,
+        }),
+      ),
+    )
+    expect(lookups()).toBe(MAX_FAILURES)
+    expect(results.filter((r) => !r.ok && r.reason === "locked")).toHaveLength(
+      10 - MAX_FAILURES + 1,
+    )
+  })
+
+  it(`IP 를 바꿔도 글 하나에 ${POST_MAX_FAILURES}번 틀리면 ${POST_LOCK_MINUTES}분 잠긴다`, async () => {
+    const id = createPublicId()
+    const { store, limits } = memoryStore({ [id]: await hashPassword("1234") })
+    const from = (n: number, password = "0000", now = start) =>
+      checkIntakePassword(store, {
+        publicId: id,
+        password,
+        ip: `198.51.100.${n}`,
+        now,
+      })
+    let last
+    for (let n = 1; n <= POST_MAX_FAILURES; n++) last = await from(n)
+    expect(last).toEqual({ ok: false, reason: "locked" })
+    expect(limits.get(postRateLimitKey(id))?.count).toBe(POST_MAX_FAILURES)
+    // 처음 보는 IP 의 맞는 비밀번호도 잠긴 동안은 거부
+    expect(await from(200, "1234")).toEqual({ ok: false, reason: "locked" })
+    expect(await from(201, "1234", minutes(start, POST_LOCK_MINUTES))).toEqual({
+      ok: true,
+    })
   })
 })
