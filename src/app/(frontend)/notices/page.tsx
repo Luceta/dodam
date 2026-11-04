@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { EmptyState } from "@/components/site/empty-state";
 import { ListCell, ListRow, ListTable } from "@/components/site/list-table";
 import { Pagination } from "@/components/site/pagination";
 import { toKstDate } from "@/lib/kst";
-import { notices } from "@/lib/dummy/notices";
+import { visibleNotices } from "@/lib/content/notices";
+import { getNotices } from "@/lib/content/queries";
 
 export const metadata: Metadata = { title: "공지사항" };
 
@@ -19,19 +22,8 @@ const columns = [
 
 // 공지 목록(F012). 구분 "일반"만 보인다. "초진접수" 공지는 초진 접수 게시판 위에 있다(PRD 11-1).
 // 고정 공지가 먼저, 나머지는 최신순이다. 날짜는 절대 날짜(YYYY.MM.DD)로 쓴다.
-// 페이지 번호·0건 안내는 정적 상태 하나(1쪽, 목록 있음)만 그리고, 쪽 이동과 0건 판단은 Task 011 이다.
-export default function Page() {
-  const generalNotices = notices.filter(
-    (notice) => notice.category === "general",
-  );
-  const sorted = [...generalNotices].sort((a, b) => {
-    if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
-    return b.publishedAt.localeCompare(a.publishedAt);
-  });
-  const rows = sorted.slice(0, PAGE_SIZE);
-  const totalPages = Math.ceil(sorted.length / PAGE_SIZE);
-  const numberOf = (id: number) => generalNotices.length - id + 1;
-
+// 게시일이 지난 공지만 보이므로 목록은 요청 시점에 거른다(Suspense 안, PRD 13-4). 쪽은 ?page= 로 고른다.
+export default function Page({ searchParams }: PageProps<"/notices">) {
   return (
     <main
       id="main"
@@ -45,7 +37,37 @@ export default function Page() {
         병원 운영·휴진 안내를 올립니다. 초진 접수 공지는 초진 접수 게시판 위에
         있습니다.
       </p>
+      <Suspense fallback={null}>
+        <NoticeList searchParams={searchParams} />
+      </Suspense>
+    </main>
+  );
+}
 
+// ?page= 는 1 이상 마지막 쪽 이하의 정수만 받는다. 그 밖의 값은 가까운 쪽으로 맞춘다
+function pageOf(value: string | string[] | undefined, total: number) {
+  const page = Number(Array.isArray(value) ? value[0] : value);
+  if (!Number.isInteger(page) || page < 1) return 1;
+  return Math.min(page, total);
+}
+
+async function NoticeList({
+  searchParams,
+}: Pick<PageProps<"/notices">, "searchParams">) {
+  await connection();
+  const now = new Date();
+  const [notices, { page }] = await Promise.all([getNotices(), searchParams]);
+  const sorted = visibleNotices(notices, now, "general");
+  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const current = pageOf(page, totalPages);
+  const rows = sorted.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  // 번호는 고정 공지를 뺀 일반 공지의 오래된 순번이다
+  const unpinned = sorted.filter((notice) => !notice.isPinned);
+  const numberOf = (id: number) =>
+    unpinned.length - unpinned.findIndex((notice) => notice.id === id);
+
+  return (
+    <>
       {rows.length === 0 ? (
         <div className="mt-8">
           <EmptyState>아직 올라온 공지가 없습니다.</EmptyState>
@@ -90,13 +112,13 @@ export default function Page() {
 
           <div className="mt-8">
             <Pagination
-              current={1}
+              current={current}
               total={totalPages}
               hrefFor={(page) => `/notices?page=${page}`}
             />
           </div>
         </>
       )}
-    </main>
+    </>
   );
 }

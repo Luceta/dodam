@@ -1,56 +1,59 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { LinkButton } from "@/components/site/link-button";
-import { PageSkeleton } from "@/components/site/page-skeleton";
-import { clinicInfo } from "@/lib/dummy/clinic-info";
-import { notices } from "@/lib/dummy/notices";
+import { notFoundMetadata } from "@/components/site/not-found-content";
+import { isNoticeVisible, visibleNotices } from "@/lib/content/notices";
+import {
+  getClinicInfo,
+  getNoticeById,
+  getNotices,
+} from "@/lib/content/queries";
+import { isValidNoticeId } from "@/lib/ids";
 import { toKstDate } from "@/lib/kst";
 
-// 공지 상세(F012). 화면은 더미 공지로 그린다. id·게시 상태·게시일 검사와 첫 요청부터의 404 는 Task 011 이 정한다.
-// 이전 글은 목록에서 바로 위(더 최신), 다음 글은 바로 아래(더 오래된) 공지다. 기준은 Task 011 에서 확정한다.
-// 문서 제목은 공지 제목이다(F015 페이지마다 고유한 제목). 없는 id 는 본문과 같이 첫 공지를 따른다(검증은 Task 011).
+// 공지 상세(F012). 이전 글은 같은 목록에서 바로 위(더 최신), 다음 글은 바로 아래(더 오래된) 공지다.
+// 없는 id·형식이 틀린 id·게시 전(미래 게시일) 공지는 첫 요청부터 404 다. 게시일은 요청 시점에 비교해야 해서
+// 이 페이지는 서버에서 렌더가 끝난 뒤 응답한다(instant = false). Suspense 안에서 notFound() 를 부르면
+// 응답이 이미 200 으로 시작돼 상태 코드가 404 가 되지 않는다(next 문서 loading.md "Status codes").
+// 문서 제목은 공지 제목이다(F015). 404 면 404 화면과 같은 제목이다.
+export const instant = false;
+
+async function findVisibleNotice(id: string) {
+  if (!isValidNoticeId(id)) return undefined;
+  await connection();
+  const now = new Date();
+  const notice = await getNoticeById(Number(id));
+  if (!notice || !isNoticeVisible(notice, now)) return undefined;
+  return { notice, now };
+}
+
 export async function generateMetadata({
   params,
 }: PageProps<"/notices/[id]">): Promise<Metadata> {
-  const { id } = await params;
-  const notice = notices.find((item) => String(item.id) === id) ?? notices[0];
-  return { title: notice.title };
+  const found = await findVisibleNotice((await params).id);
+  return found ? { title: found.notice.title } : notFoundMetadata;
 }
 
-export default function Page({ params }: PageProps<"/notices/[id]">) {
-  return (
-    <Suspense fallback={<PageSkeleton title="공지 상세" />}>
-      <NoticeDetail params={params} />
-    </Suspense>
-  );
-}
+export default async function Page({ params }: PageProps<"/notices/[id]">) {
+  const found = await findVisibleNotice((await params).id);
+  if (!found) notFound();
+  const { notice, now } = found;
 
-async function NoticeDetail({
-  params,
-}: Pick<PageProps<"/notices/[id]">, "params">) {
-  const { id } = await params;
-  // 이전·다음 글은 같은 구분 안에서만 잇는다. 초진접수 공지(게시판 위 고정)가 일반 공지 사이에 끼지 않게 한다.
-  const category =
-    notices.find((item) => String(item.id) === id)?.category ?? "general";
-  const sorted = [...notices]
-    .filter((item) => item.category === category)
-    .sort((a, b) => {
-      if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
-      return b.publishedAt.localeCompare(a.publishedAt);
-    });
-  // 없는 id 를 404 로 보내는 검증은 Task 011 이 한다. 그전까지 화면 확인용으로 첫 공지를 그린다.
-  const index = Math.max(
-    sorted.findIndex((item) => String(item.id) === id),
-    0,
-  );
-
-  const notice = sorted[index];
+  const [notices, clinicInfo] = await Promise.all([
+    getNotices(),
+    getClinicInfo(),
+  ]);
+  // 이전·다음 글은 같은 구분의 보이는 공지 안에서만 잇는다. 초진접수 공지(게시판 위 고정)가 일반 공지 사이에 끼지 않게 한다.
+  const sorted = visibleNotices(notices, now, notice.category);
+  const index = sorted.findIndex((item) => item.id === notice.id);
   const prev = sorted[index - 1];
   const next = sorted[index + 1];
   const date = toKstDate(notice.publishedAt);
+  const category = notice.category;
   // 초진접수 공지는 초진 접수 게시판에서 들어오므로 위치 표시·목록 버튼도 그쪽으로 돌려보낸다
   const list =
     category === "intake"
