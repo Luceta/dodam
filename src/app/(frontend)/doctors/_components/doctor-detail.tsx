@@ -1,3 +1,4 @@
+import { AnchorButton } from "@/components/site/link-button";
 import { PhotoPlaceholder } from "@/components/site/photo-placeholder";
 import { Photo } from "@/components/site/photo";
 import {
@@ -5,9 +6,8 @@ import {
   WeeklyScheduleCell,
 } from "@/components/site/weekly-schedule-cell";
 import type { CareerCategory, StaffMember } from "@/lib/content/types";
-import { books } from "@/lib/dummy/books";
-import { hoursSummaryLine } from "@/lib/dummy/clinic-info";
-import { doctorMembers } from "@/lib/dummy/staff";
+import { hoursSummaryLine } from "@/lib/content/hours";
+import { getBooks, getClinicHours, getDoctors } from "@/lib/content/queries";
 import { DoctorCard } from "./doctor-card";
 
 // 의료진 상세(F005, F006). 탭은 페이지가 그리고 여기서는 본문만 그린다.
@@ -27,11 +27,16 @@ function SectionTitle({ id, children }: { id: string; children: string }) {
   );
 }
 
-export function DoctorDetail({ doctor }: { doctor: StaffMember }) {
+export async function DoctorDetail({ doctor }: { doctor: StaffMember }) {
+  const [books, doctors, clinicHours] = await Promise.all([
+    getBooks(),
+    getDoctors(),
+    getClinicHours(),
+  ]);
   const doctorBooks = books.filter((book) =>
     book.translators.includes(doctor.id),
   );
-  const others = doctorMembers.filter((member) => member.id !== doctor.id);
+  const others = doctors.filter((member) => member.id !== doctor.id);
   const careerGroups = (Object.keys(careerLabels) as CareerCategory[])
     .map((category) => ({
       category,
@@ -102,7 +107,8 @@ export function DoctorDetail({ doctor }: { doctor: StaffMember }) {
           </tbody>
         </table>
         <p className="text-label text-muted-foreground">
-          {hoursSummaryLine}. 임시 휴진은 진료 일정 안내에서 확인해 주세요.
+          {hoursSummaryLine(clinicHours)}. 임시 휴진은 진료 일정 안내에서 확인해
+          주세요.
         </p>
       </section>
 
@@ -135,6 +141,18 @@ export function DoctorDetail({ doctor }: { doctor: StaffMember }) {
                   <p className="text-caption text-brand-accent-text">
                     출간 예정
                   </p>
+                ) : null}
+                {/* 판매처 링크가 있을 때만 외부 서점으로 보낸다(PRD F006). 버튼 문구는 원문이 없다(확인 필요 35번) */}
+                {book.purchaseUrl ? (
+                  <AnchorButton
+                    href={book.purchaseUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    variant="outline"
+                    className="self-start"
+                  >
+                    [판매처 보기 — 확인 필요 35번]
+                  </AnchorButton>
                 ) : null}
               </li>
             ))}

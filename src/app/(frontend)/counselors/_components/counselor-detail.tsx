@@ -4,12 +4,8 @@ import Link from "next/link";
 import { AnchorButton } from "@/components/site/link-button";
 import { Photo } from "@/components/site/photo";
 import type { StaffMember } from "@/lib/content/types";
-import { clinicInfo } from "@/lib/dummy/clinic-info";
-import {
-  counselingMatrix,
-  counselingWeekdays,
-  counselorMembers,
-} from "@/lib/dummy/staff";
+import { getClinicInfo, getCounselors } from "@/lib/content/queries";
+import { counselingMatrix, counselingWeekdays } from "./counseling-schedule";
 import { cn } from "@/lib/utils";
 
 // 상담진 2안(와이어프레임 CounselorE2*) 본문 조각. 모두 서버 컴포넌트다.
@@ -17,10 +13,6 @@ import { cn } from "@/lib/utils";
 
 type Weekday = (typeof counselingWeekdays)[number];
 type ScheduleRow = (typeof counselingMatrix)[number];
-
-const labKakao = clinicInfo.kakaoChannels.find(
-  (channel) => channel.name === "연구소",
-);
 
 function scheduleOf(memberId: number): ScheduleRow | undefined {
   return counselingMatrix.find((row) => row.memberId === memberId);
@@ -49,7 +41,8 @@ function EmptyCell() {
 }
 
 // 요일별 상담 일정 표: 상담사 × 월~토
-export function CounselingMatrixTable() {
+export async function CounselingMatrixTable() {
+  const counselorMembers = await getCounselors();
   return (
     <table className="w-full table-fixed border-collapse border border-border bg-card text-label">
       <caption className="sr-only">상담사별 요일 상담 일정</caption>
@@ -106,7 +99,8 @@ export function CounselingMatrixTable() {
 }
 
 // 선생님 선택 탭. 2안 보드처럼 직함 위, 이름 아래 두 줄이고 선택된 탭은 밑줄로 표시한다.
-export function CounselorTabs({ current }: { current: StaffMember }) {
+export async function CounselorTabs({ current }: { current: StaffMember }) {
+  const counselorMembers = await getCounselors();
   return (
     <nav aria-label="상담 선생님 선택" className="-mx-4 md:mx-0">
       <ul className="flex gap-1 overflow-x-auto border-b border-border px-4 md:px-0">
@@ -144,7 +138,11 @@ export function CounselorTabs({ current }: { current: StaffMember }) {
 }
 
 // 선생님 한 분: 사진 + 직함·이름·담당·상담 요일 표·문의 버튼
-export function CounselorProfile({ member }: { member: StaffMember }) {
+export async function CounselorProfile({ member }: { member: StaffMember }) {
+  const clinicInfo = await getClinicInfo();
+  const labKakao = clinicInfo.kakaoChannels.find(
+    (channel) => channel.name === "연구소",
+  );
   const row = scheduleOf(member.id);
 
   return (
@@ -289,8 +287,10 @@ export function CounselorCareers({ member }: { member: StaffMember }) {
 }
 
 // 다른 상담 선생님 카드. 누르면 해당 선생님 상세(위쪽 사진·요일 영역)로 이동한다.
-export function OtherCounselors({ current }: { current: StaffMember }) {
-  const others = counselorMembers.filter((member) => member.id !== current.id);
+export async function OtherCounselors({ current }: { current: StaffMember }) {
+  const others = (await getCounselors()).filter(
+    (member) => member.id !== current.id,
+  );
 
   return (
     <section aria-labelledby="counselor-others" className="flex flex-col gap-3">

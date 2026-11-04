@@ -1,18 +1,28 @@
 import type { Metadata } from "next";
-import { Copy, MapPin, Phone } from "lucide-react";
+import { MapPin, Phone } from "lucide-react";
+import { Suspense } from "react";
 
-import { phoneLink } from "@/components/site/contact-links";
+import { getContactLinks } from "@/components/site/contact-links";
 import { Breadcrumb } from "@/components/site/breadcrumb";
-import { Button } from "@/components/site/button";
+import { ClinicStatusNow } from "@/components/site/clinic-status";
 import { AnchorButton } from "@/components/site/link-button";
 import { PhotoPlaceholder } from "@/components/site/photo-placeholder";
-import { ScheduleLine } from "@/components/site/schedule-line";
+import { ScheduleSection } from "@/components/site/schedule-section";
 import {
   scheduleWeekdays,
   WeeklyScheduleCell,
 } from "@/components/site/weekly-schedule-cell";
-import { clinicInfo, hoursTable } from "@/lib/dummy/clinic-info";
-import { doctorMembers } from "@/lib/dummy/staff";
+import { hoursTable } from "@/lib/content/hours";
+import {
+  getClinicHours,
+  getClinicInfo,
+  getDoctors,
+} from "@/lib/content/queries";
+import { CopyAddressButton } from "./_components/copy-address-button";
+import { KakaoMap } from "./_components/kakao-map";
+
+// 카카오맵 JavaScript 키. 빌드 때 값이 들어간다. 없으면 지도 자리 표시 면만 보인다
+const kakaoMapAppKey = process.env.NEXT_PUBLIC_KAKAO_MAP_APP_KEY ?? "";
 
 export const metadata: Metadata = { title: "오시는 길" };
 
@@ -25,10 +35,21 @@ function SectionTitle({ id, children }: { id: string; children: string }) {
 }
 
 // 오시는 길(F011, F002). 지도 표시 방식은 확인 필요 35번, 주소 표기는 34번, 진료 요일 값은 24번이다.
-// 지도 앱 링크 값이 아직 없어(clinic-info.mapLinks 비어 있음) 두 버튼은 링크 없이 모양만 그린다.
-// 링크가 비면 버튼을 숨기는 일, 주소 복사, 진료 상태 계산, 일정 보기(팝업 열기)는 동작이라 Task 010·013 에서 한다.
-export default function Page() {
+// 지도 앱 링크는 clinic-info.mapLinks 에 값이 있을 때만 버튼으로 보인다(지금은 값이 없어 숨김).
+// 이번 달 진료 일정 한 줄의 "일정 보기"는 진료 일정 팝업을 연다(Task 013, 노출 중인 팝업이 있을 때만).
+// 진료 상태는 진료시간 제목 옆에 요청 시점으로 계산해 보인다(Task 009, F002).
+export default async function Page() {
+  const [clinicInfo, clinicHours, doctorMembers] = await Promise.all([
+    getClinicInfo(),
+    getClinicHours(),
+    getDoctors(),
+  ]);
+  const { phoneLink } = getContactLinks(clinicInfo);
   const transit = clinicInfo.transit.split(" / ");
+  // 네이버 지도·카카오맵 순서. 데이터에 없거나 주소가 빈 항목은 버튼을 만들지 않는다
+  const mapLinks = ["네이버 지도", "카카오맵"].flatMap((name) =>
+    clinicInfo.mapLinks.filter((link) => link.name === name && link.url !== ""),
+  );
 
   return (
     <main
@@ -45,20 +66,32 @@ export default function Page() {
           <h2 id="loc-map" className="sr-only">
             지도와 주소
           </h2>
-          <PhotoPlaceholder
-            alt="병원 위치 지도 자리"
-            className="aspect-[4/3] w-full"
-          />
-          <div className="flex flex-wrap gap-3">
-            <AnchorButton variant="outline" aria-disabled="true">
-              <MapPin className="size-4" aria-hidden />
-              네이버 지도
-            </AnchorButton>
-            <AnchorButton variant="outline" aria-disabled="true">
-              <MapPin className="size-4" aria-hidden />
-              카카오맵
-            </AnchorButton>
-          </div>
+          {/* 카카오맵 키가 있으면 지도를, 없으면 자리 표시 면을 그린다(지도 표시 방식: 사용자 결정, 카카오맵 API) */}
+          {kakaoMapAppKey ? (
+            <KakaoMap appKey={kakaoMapAppKey} address={clinicInfo.address} />
+          ) : (
+            <PhotoPlaceholder
+              alt="병원 위치 지도 자리"
+              className="aspect-[4/3] w-full"
+            />
+          )}
+          {/* 지도 앱 링크는 값이 있는 것만 버튼으로 둔다. 하나도 없으면 줄째 숨긴다(PRD 11-1) */}
+          {mapLinks.length > 0 ? (
+            <div className="flex flex-wrap gap-3">
+              {mapLinks.map((link) => (
+                <AnchorButton
+                  key={link.name}
+                  variant="outline"
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <MapPin className="size-4" aria-hidden />
+                  {link.name}
+                </AnchorButton>
+              ))}
+            </div>
+          ) : null}
           <address className="flex flex-col gap-2 not-italic">
             <p className="text-body-lg text-foreground">{clinicInfo.address}</p>
             <p className="text-body text-foreground">
@@ -72,10 +105,7 @@ export default function Page() {
             </p>
           </address>
           <div className="flex flex-wrap gap-3">
-            <Button type="button" variant="outline">
-              <Copy className="size-4" aria-hidden />
-              주소 복사
-            </Button>
+            <CopyAddressButton address={clinicInfo.address} />
             <AnchorButton href={phoneLink.href}>
               <Phone className="size-4" aria-hidden />
               전화하기
@@ -98,11 +128,17 @@ export default function Page() {
           </section>
 
           <section aria-labelledby="loc-hours" className="flex flex-col gap-3">
-            <SectionTitle id="loc-hours">진료시간</SectionTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <SectionTitle id="loc-hours">진료시간</SectionTitle>
+              {/* 지금 진료 상태(F002). 요청 시점 계산이라 Suspense 로 감싸고, 기다리는 동안은 비워 둔다 */}
+              <Suspense fallback={null}>
+                <ClinicStatusNow />
+              </Suspense>
+            </div>
             <table className="w-full border-collapse text-body">
               <caption className="sr-only">진료시간표</caption>
               <tbody>
-                {hoursTable.map((row) => (
+                {hoursTable(clinicHours).map((row) => (
                   <tr key={row.label}>
                     <th
                       scope="row"
@@ -122,7 +158,9 @@ export default function Page() {
       </div>
 
       <div className="-mx-4 mt-12 md:mx-0">
-        <ScheduleLine actionLabel="일정 보기" />
+        <Suspense fallback={null}>
+          <ScheduleSection mode="line" />
+        </Suspense>
       </div>
 
       <section

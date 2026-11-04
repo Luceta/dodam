@@ -25,10 +25,14 @@ import {
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { EmptyState } from "@/components/site/empty-state";
 import { ListCell, ListRow, ListTable } from "@/components/site/list-table";
-import { intakeCopy } from "@/lib/dummy/intake-copy";
-import { doctorMembers } from "@/lib/dummy/staff";
+import { clinicInfo } from "@/lib/content/data/clinic-info";
+import { intakeCopy } from "@/lib/content/data/intake-copy";
+import { staffMembers } from "@/lib/content/data/staff-members";
 import { cn } from "@/lib/utils";
 import { notices } from "./_dummy";
+
+// 개발 전용 화면이라 코드 데이터를 직접 읽는다(공개 화면은 src/lib/content/queries 를 쓴다)
+const doctorMembers = staffMembers.filter((m) => m.kind === "doctor");
 
 // Task 005 상태 검토 페이지: 목록·상세·작성·마감 안내·빈 상태·오류 상태를 더미 데이터로 한 화면에 그린다.
 // 초진 접수 블록은 Task 008 화면과 같은 컴포넌트를 상태별 값으로 그린다(마크업을 두 벌 두지 않는다).
@@ -87,6 +91,7 @@ export default function Page() {
         <div>
           <IntakeBoard
             isOpen
+            noticeAuthor={clinicInfo.clinicNames[0]}
             copy={intakeCopy}
             pinnedNotices={pinnedIntakeNotices}
             items={intakeItems}
@@ -104,6 +109,7 @@ export default function Page() {
         <div className="mt-6">
           <IntakeBoard
             isOpen={false}
+            noticeAuthor={clinicInfo.clinicNames[0]}
             copy={intakeCopy}
             pinnedNotices={pinnedIntakeNotices}
             items={intakeItems}
@@ -116,6 +122,7 @@ export default function Page() {
       <StateSection id="state-intake-empty" title="목록 — 초진 접수 (글 0건)">
         <IntakeBoard
           isOpen
+          noticeAuthor={clinicInfo.clinicNames[0]}
           copy={intakeCopy}
           pinnedNotices={pinnedIntakeNotices}
           items={[]}

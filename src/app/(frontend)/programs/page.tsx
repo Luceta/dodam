@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { Photo } from "@/components/site/photo";
-import { programs } from "@/lib/dummy/programs";
+import { programs } from "@/lib/content/data/programs";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "치료 프로그램" };

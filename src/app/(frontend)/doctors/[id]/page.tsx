@@ -4,15 +4,16 @@ import { notFound } from "next/navigation";
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { notFoundMetadata } from "@/components/site/not-found-content";
 import { StaffTabs } from "@/components/site/staff-tabs";
-import { doctorMembers } from "@/lib/dummy/staff";
-import { doctors } from "../_data";
+import { getDoctors } from "@/lib/content/queries";
 import { DoctorDetail } from "../_components/doctor-detail";
 
 // /doctors/[id]: 의료진 한 명. id 는 진료실 번호(1~3)다.
 // Cache Components 에서는 빈 배열이 빌드 오류이고 dynamicParams 를 쓸 수 없다.
 // 목록에 없는 id 는 notFound() 로 처리한다.
-export function generateStaticParams() {
-  return doctors.map(({ id }) => ({ id }));
+export async function generateStaticParams() {
+  return (await getDoctors()).map((doctor) => ({
+    id: String(doctor.roomNumber),
+  }));
 }
 
 // 문서 제목은 원장 이름이다. 없는 id 는 404 와 같은 제목을 준다(WCAG 2.4.2).
@@ -21,13 +22,17 @@ export async function generateMetadata({
   params,
 }: PageProps<"/doctors/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const doctor = doctorMembers.find((item) => String(item.roomNumber) === id);
+  const doctor = (await getDoctors()).find(
+    (item) => String(item.roomNumber) === id,
+  );
   return doctor ? { title: `${doctor.name} 원장` } : notFoundMetadata;
 }
 
 export default async function Page({ params }: PageProps<"/doctors/[id]">) {
   const { id } = await params;
-  const doctor = doctorMembers.find((item) => String(item.roomNumber) === id);
+  const doctor = (await getDoctors()).find(
+    (item) => String(item.roomNumber) === id,
+  );
   if (!doctor) notFound();
 
   return (

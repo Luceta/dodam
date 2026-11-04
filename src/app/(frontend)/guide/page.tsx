@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
-import { careAreas } from "@/lib/dummy/care-areas";
+import { careAreas } from "@/lib/content/data/care-areas";
 
 export const metadata: Metadata = { title: "진료 안내" };
 

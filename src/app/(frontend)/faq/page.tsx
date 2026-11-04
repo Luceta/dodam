@@ -7,14 +7,15 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/site/accordion";
-import { faqs } from "@/lib/dummy/faqs";
+import { getFaqs } from "@/lib/content/queries";
 
 export const metadata: Metadata = { title: "자주 묻는 질문" };
 
 // 자주 묻는 질문(F017). 메뉴·꼬리말 링크 없이 홈 카드에서만 들어온다.
 // 와이어프레임 FaqG*: 설명 → 질문 목록만 있다(와이어프레임에 아래 버튼 줄은 없다. 초진 접수·전화·카카오톡은 머리말과 고정 바가 맡는다).
 // 첫 질문을 펼친 상태로 그린다. aria-expanded 는 Base UI 아코디언이 맡는다.
-export default function Page() {
+export default async function Page() {
+  const faqs = await getFaqs();
   return (
     <main
       id="main"

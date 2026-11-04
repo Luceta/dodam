@@ -6,7 +6,6 @@ import { X } from "lucide-react";
 import Image from "next/image";
 
 import { Photo } from "@/components/site/photo";
-import { facilityItems, facilityZones } from "@/lib/dummy/facilities";
 import {
   Dialog,
   DialogClose,
@@ -14,21 +13,30 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import type { FacilityZone } from "@/lib/content/types";
+import type { FacilityGalleryItem, FacilityZone } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 
-const visibleZones = facilityZones.filter(({ zone }) =>
-  facilityItems.some((item) => item.zone === zone),
-);
+// 구역 탭 이름과 순서. 구역 설명은 확인 필요 35번이다
+const facilityZones: readonly { zone: FacilityZone; label: string }[] = [
+  { zone: "reception", label: "접수·대기실" },
+  { zone: "clinicRoom", label: "진료실" },
+  { zone: "testingRoom", label: "검사실" },
+  { zone: "therapyRoom", label: "치료실" },
+  { zone: "counselingRoom", label: "상담실" },
+];
 
-function FacilityGallery() {
+// 사진은 서버 페이지가 getFacilityGallery 로 읽어 넘긴다. 사진이 0장인 구역은 탭째 숨긴다(PRD F010)
+function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
+  const visibleZones = facilityZones.filter(({ zone }) =>
+    items.some((item) => item.zone === zone),
+  );
   const [selectedZone, setSelectedZone] = useState<FacilityZone>(
     visibleZones[0].zone,
   );
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const selected = visibleZones.find(({ zone }) => zone === selectedZone)!;
-  const photos = facilityItems.filter((item) => item.zone === selectedZone);
+  const photos = items.filter((item) => item.zone === selectedZone);
   const photo = photos[selectedPhotoIndex];
 
   function selectZone(zone: FacilityZone) {
