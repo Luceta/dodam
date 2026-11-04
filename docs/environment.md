@@ -40,3 +40,8 @@
   - A. Vercel 프로젝트 환경변수 `VERCEL_FORCE_NO_BUILD_CACHE=1`: 빌드 시작 때 이전 빌드 캐시를 복원하지 않는다. 설정 파일은 그대로 두고 빌드 시간만 늘어난다. 한 번만 캐시 없이 배포하려면 Redeploy 창에서 **Use existing Build Cache**를 끈다(근거: Vercel 문서 "Troubleshooting Build Errors"의 Managing Build cache).
   - B. `next.config.ts`에 `experimental.turbopackFileSystemCacheForBuild: false`: `next build`가 Turbopack 파일 캐시를 쓰지 않는다. 로컬 빌드도 매번 처음부터 한다(근거: `node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/turbopackFileSystemCache.md`).
   - 참고: Next 문서(`turbopack.md` "Configuring webpack loaders")는 스타일시트를 변환하는 로더는 아직 지원하지 않는다고 적는데, 이 저장소는 `@tailwindcss/turbopack` 로더로 CSS를 처리한다(Tailwind 패키지 README의 사용법).
+
+## 접속 IP (시도 제한·제출 제한)
+
+- `src/lib/intake/client-ip.ts`가 읽는다. production에서는 Vercel이 넣는 `x-real-ip`·`x-vercel-forwarded-for`만 믿고, 요청자가 정할 수 있는 `x-forwarded-for`는 개발에서만 쓴다. Vercel은 요청자가 보낸 `X-Forwarded-For`를 덮어쓴다(Vercel 문서 Request headers).
+- DNS를 Cloudflare 프록시(주황 구름)로 두면 Vercel이 보는 IP가 Cloudflare 것이 되어 IP별 한도가 여러 사람에게 함께 걸린다. 배포(Task 019) 때 DNS 전용으로 두거나, 프록시를 쓰면 IP 처리를 다시 정한다. IP를 알 수 없을 때도 글 단위 한도(`POST_MAX_FAILURES`)가 대입을 막는다.

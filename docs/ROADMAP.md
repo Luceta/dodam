@@ -203,7 +203,7 @@
     - ✅ 반복 실패 시 잠금, 성공 시 실패 횟수 초기화
     - ✅ `/api/intake-requests` 등 자동 REST·GraphQL 접근 거부
     - ✅ 응답·화면·로그에 암호문 원문·비밀번호·DB id가 없음
-  - 결과: 접수 컬렉션 4개(`audit-logs` 포함)와 Global `intake-settings`는 `src/collections`·`src/globals`이고 개발 서버 자동 동기화로 로컬 DB에 만들었다(마이그레이션 파일은 Task 019). 보호 모듈은 `src/lib/intake/protect.ts`, 비밀번호 확인·시도 제한은 `password-check.ts`(vitest), DB·쿠키 연결은 `access.ts`다. 정책 값은 `policy.ts`의 잠정값(확인 필요 12번). DB 경로는 개발 전용 `/dev/intake-access-check`(운영 404)로 확인했다. 서버 입구(Server Action)의 재검사, 공개 목록·본인 글 열람, 응답·화면·로그의 민감값 부재는 Task 014 화면에서 확인했다.
+  - 결과: 접수 컬렉션 4개(`audit-logs` 포함)와 Global `intake-settings`는 `src/collections`·`src/globals`이고 개발 서버 자동 동기화로 로컬 DB에 만들었다(마이그레이션 파일은 Task 019). 보호 모듈은 `src/lib/intake/protect.ts`, 비밀번호 확인·시도 제한은 `password-check.ts`(vitest), DB·쿠키 연결은 `access.ts`다. 정책 값은 `policy.ts`의 잠정값(확인 필요 12번). 시도는 비밀번호 확인 전에 SQL 한 문장으로 세고(병렬 요청도 한도만큼만 확인), 접속 IP별 한도에 글 단위 한도를 더했다. DB 경로는 개발 전용 `/dev/intake-access-check`(운영 404)로 확인했다. 서버 입구(Server Action)의 재검사, 공개 목록·본인 글 열람, 응답·화면·로그의 민감값 부재는 Task 014 화면에서 확인했다.
 - **Task 013: 진료 일정 팝업과 홈 조립** ✅ - 완료
   - **PRD**: F003, F004, F009, F014, 11-1 홈, 14장 순서 7~8
   - **선행**: Task 009, 010, 011, 012(마감 상태)
@@ -233,7 +233,7 @@
     - ✅ 같은 제출 두 번 → 한 건만 저장
     - ✅ 다른 글의 토큰으로 접근 거부, 형식이 틀리거나 없는 `publicId` 주소의 응답, 삭제 UI·API 부재
     - ✅ 360·390px에서 목록·글쓰기·글 보기·안내창이 PC와 같은 동작
-  - 결과: 목록·글쓰기는 `intake/page.tsx`·`intake/new`(Server Action `actions.ts`), 글 보기·수정은 `intake/[id]`(Server Action `actions.ts`)다. 입력 검증은 `src/lib/intake/validate.ts`, 저장·조회는 `requests.ts`, 마감 스위치는 `settings.ts`(요청마다 읽기)다. 형식이 틀린 `publicId` 주소는 `src/proxy.ts`가 첫 요청부터 404로 보내고, 형식은 맞지만 없는 글은 404 화면(상태 200, `noindex`)이다. 오류·안내 문구는 원문이 없어 자리 표시다(확인 필요 4·12번, Task 017). 확인은 개발 서버에서 가짜 데이터로 Playwright와 점검 주소로 했고, 로컬 마감 스위치는 되돌렸다.
+  - 결과: 목록·글쓰기는 `intake/page.tsx`·`intake/new`(Server Action `actions.ts`), 글 보기·수정은 `intake/[id]`(Server Action `actions.ts`)다. 입력 검증은 `src/lib/intake/validate.ts`, 저장·조회는 `requests.ts`, 마감 스위치는 `settings.ts`(요청마다 읽기)다. 형식이 틀린 `publicId` 주소는 `src/proxy.ts`가 첫 요청부터 404로 보내고, 형식은 맞지만 없는 글은 404 화면(상태 200, `noindex`)이다. 오류·안내 문구는 원문이 없어 자리 표시다(확인 필요 4·12번, Task 017). 확인은 개발 서버에서 가짜 데이터로 Playwright와 점검 주소로 했고, 로컬 마감 스위치는 되돌렸다. 새 글은 함정 칸과 같은 IP 제출 한도(확인 필요 18번 잠정)를, 수정은 열 때의 수정 횟수로 동시 수정 충돌을 막는다.
 - **Task 015: 직원 로그인과 관리자 접근 경계 구현**
   - **PRD**: F020(부분), 10장, 11-2 관리자 로그인, 12-1 users, 13-3
   - **선행**: Task 003 / 정책은 확인 필요 2·3·13번
@@ -304,6 +304,7 @@
   - [ ] 배포 전에 Payload 마이그레이션 파일(`payload migrate:create`)을 만들어 커밋하고 운영 DB에 `payload migrate`로 반영한다. 개발 중에는 개발 서버의 자동 동기화(push)로 로컬 DB만 맞춘다(사용자 결정). 첫 파일은 push로 이미 만든 로컬 테이블과의 기준선 처리가 필요하다. 데이터 삭제·초기화 명령은 쓰지 않는다.
   - [ ] 배포 전에 직원 계정을 먼저 만들어 Payload 첫 사용자 생성 화면이 열리지 않게 한다(확인 필요 2·3번).
   - [ ] 운영 환경변수(비밀키 포함)를 설정하고 저장소·로그에 노출되지 않음을 확인한다.
+  - [ ] DNS를 Cloudflare 프록시로 둘지 정한다. 프록시면 접속 IP가 Cloudflare 것이 되므로 시도·제출 제한의 IP 처리를 다시 확인한다([`docs/environment.md`](./environment.md)).
   - [ ] 기존 주소 리디렉션, 검색 등록, 백업 담당 등 오픈 전후 운영 항목을 확인 필요 15번 답에 따라 처리한다(미정).
   - [ ] `/theme-preview` 페이지를 배포 전에 남길지 삭제할지 정한다(**미정**).
   - **테스트 체크리스트 (Playwright MCP)**

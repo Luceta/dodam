@@ -65,7 +65,7 @@ PRD 12장 데이터 모델의 타입 계약이다. 필드 이름은 PRD 표와 �
 | --- | --- | --- |
 | intake-requests | `IntakeRequestStored` | 삭제하지 않는다 |
 | intake-request-revisions | `IntakeRequestRevisionStored` | 삭제하지 않는다 |
-| intake-rate-limits | `IntakeRateLimitStored` | IP 평문은 저장하지 않는다 |
+| intake-rate-limits | `IntakeRateLimitStored` | IP 평문은 저장하지 않는다. 키 종류: `{publicId}.{IP HMAC}`(IP별 비밀번호 실패), `post.{publicId}`(글 전체 실패), `submit-{분}m.{IP HMAC}`(새 글 제출 창). 늘리기는 `src/lib/intake/access.ts`의 SQL 한 문장(원자적) |
 | intake-settings (Global) | `IntakeSettingsStored` | 1차에는 `isOpen` 하나 |
 | users 추가 필드 | `StaffUserExtraFields` | `name`, `role`, `isActive` |
 | audit-logs | `AuditLogStored` | 글 내용과 전화번호 해시는 넣지 않는다 |
