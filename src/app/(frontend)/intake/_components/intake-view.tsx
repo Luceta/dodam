@@ -20,6 +20,7 @@ import { intakeStatusLabel, intakeStatusTone } from "./status";
 // 글 비밀번호 확인(1단계 → 2단계)·실패 제한은 Task 012·014. 여기서는 각 단계를 정적으로 그린다.
 
 // 1단계: 비밀번호 확인 전. 제목·상태만 보이고 작성자·본문은 없다(AuthorIntakeLockedView 에 필드가 없다).
+// 비밀글이 아니면 기타 특이사항도 보인다. 이름·주민번호·전화번호와 수정은 어느 쪽이든 비밀번호를 넣어야 한다.
 // 실패 횟수·분실 안내·오류 문구는 원문이 없어 자리 표시다(확인 필요 12번).
 // 제출은 action 으로 받은 Server Action 이 한다. action 이 없으면(검토 화면) 확인 버튼은 type="button" 이다.
 function IntakeLockedView({
@@ -39,8 +40,14 @@ function IntakeLockedView({
   return (
     <SiteCard className="max-w-xl">
       <h2 className="flex items-center gap-2 font-heading text-heading text-foreground">
-        <Lock aria-hidden className="size-5 shrink-0" strokeWidth={1.5} />
-        비밀글입니다
+        {view.isSecret ? (
+          <>
+            <Lock aria-hidden className="size-5 shrink-0" strokeWidth={1.5} />
+            비밀글입니다
+          </>
+        ) : (
+          "[일반 글 안내 제목 — 확인 필요 30번]"
+        )}
       </h2>
       <p className="mt-2 flex flex-wrap items-center gap-x-3 text-label text-foreground">
         <span className="font-medium">{view.title}</span>
@@ -48,7 +55,18 @@ function IntakeLockedView({
           {intakeStatusLabel[view.status]}
         </StatusIndicator>
       </p>
+      {view.isSecret ? null : (
+        <dl className="mt-4 text-body">
+          <dt className="text-label text-muted-foreground">기타 특이 사항</dt>
+          <dd className="mt-1 whitespace-pre-wrap break-words text-foreground">
+            {view.memo ?? "—"}
+          </dd>
+        </dl>
+      )}
       <p className="mt-3 text-label text-muted-foreground">
+        {view.isSecret
+          ? null
+          : "[이름·연락처 등은 글쓴이만 비밀번호로 볼 수 있다는 안내 — 확인 필요 30번] "}
         글을 쓸 때 정한 비밀번호를 입력하세요. [n]번 틀리면 잠시 입력이 막힙니다
         [실패 횟수 — 확인 필요 12번].
       </p>

@@ -83,6 +83,7 @@ export async function GET(request: Request) {
     const key = createPublicId();
     const input = {
       title: "[테스트] 중복 제출 점검",
+      isSecret: true,
       password: "1234",
       name: "중복테스트",
       residentIdFront7: "000101-3",
@@ -176,6 +177,7 @@ export async function GET(request: Request) {
     );
     const input = (title: string) => ({
       title,
+      isSecret: true,
       name: "테스트",
       residentIdFront7: "000101-3",
       phone: "010-0000-0000",

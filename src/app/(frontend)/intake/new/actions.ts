@@ -48,7 +48,7 @@ export async function submitNewIntake(
     return { status: "invalid", errors: result.errors, draft: result.draft };
   }
 
-  const { title, name, residentIdFront7, phone, memo } = result.input;
+  const { title, name, residentIdFront7, phone, memo, isSecret } = result.input;
   const payload = await getIntakePayload();
   if (
     !(await allowSubmit(
@@ -59,7 +59,7 @@ export async function submitNewIntake(
   ) {
     return {
       status: "limited",
-      draft: { title, name, residentIdFront7, phone, memo },
+      draft: { title, name, residentIdFront7, phone, memo, isSecret },
     };
   }
 
@@ -72,7 +72,7 @@ export async function submitNewIntake(
     // 원인은 서버 오류 로그에 남지만 입력값은 담지 않는다(createIntakeRequest 의 오류 문구)
     return {
       status: "failed",
-      draft: { title, name, residentIdFront7, phone, memo },
+      draft: { title, name, residentIdFront7, phone, memo, isSecret },
     };
   }
   // 성공(또는 같은 제출이 이미 저장됨)이면 목록으로 간다

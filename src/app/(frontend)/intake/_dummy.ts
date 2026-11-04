@@ -61,6 +61,7 @@ export const lockedView: AuthorIntakeLockedView = {
   publicId: intakeItems[0].publicId,
   title: intakeItems[0].title,
   status: intakeItems[0].status,
+  isSecret: true,
 };
 
 // 글 보기 2단계·수정 모드에 채우는 값. 와이어프레임 IntakeViewGFix 의 [예시 값]이다(실제 개인정보 아님).
@@ -74,6 +75,7 @@ export const authorView: AuthorIntakeView = {
   phone: "010-0000-0000",
   memo: "종합심리검사 희망",
   editCount: 0,
+  isSecret: true,
 };
 
 // 글 보기 2단계의 "작성자가 고친 글" 상태 검토용(/dev/screen-states)

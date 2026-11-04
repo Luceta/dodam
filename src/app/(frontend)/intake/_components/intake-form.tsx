@@ -124,8 +124,9 @@ function IntakeForm({
       ? String(values.preferredDoctor)
       : "any");
   // 다시 그릴 때 입력을 채운다: 오류 뒤 입력 > 수정 모드 기존 내용
-  const initial = (field: keyof IntakeDraft & keyof AuthorIntakeView) =>
-    draft?.[field] ?? (values?.[field] as string | undefined);
+  const initial = (
+    field: Exclude<keyof IntakeDraft & keyof AuthorIntakeView, "isSecret">,
+  ) => draft?.[field] ?? (values?.[field] as string | undefined);
   const passwordHint =
     "내 글을 다시 보거나 고칠 때 씁니다. 회원가입은 없습니다. [글 비밀번호 규칙 — 확인 필요 12번]";
 
@@ -184,10 +185,14 @@ function IntakeForm({
           />
         </FormField>
 
-        {/* 비밀글은 기본 켜짐·끌 수 없음(잠정, 확인 필요 19번) */}
+        {/* 비밀글: 작성자가 고른다(기본 체크, 사용자 결정 확인 필요 19번). 체크하지 않으면 제목·기타 특이사항만
+            누구나 보고, 이름·주민번호·전화번호는 비밀글 여부와 관계없이 비밀번호로만 보인다 */}
         <label className="flex min-h-11 items-center gap-3 text-body text-foreground">
-          <Checkbox name="isSecret" checked disabled />
-          비밀글 (기본으로 켜져 있고 끌 수 없음)
+          <Checkbox
+            name="isSecret"
+            defaultChecked={draft?.isSecret ?? values?.isSecret ?? true}
+          />
+          비밀글
         </label>
 
         {isEdit ? null : (

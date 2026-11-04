@@ -64,7 +64,7 @@ export async function createIntakeRequest(
       data: {
         publicId: createPublicId(),
         title: input.title,
-        isSecret: true,
+        isSecret: input.isSecret,
         passwordHash: await hashPassword(input.password),
         receivedAt: now.toISOString(),
         name: encryptField(input.name),
@@ -147,16 +147,25 @@ async function findDoc(publicId: string) {
   return { payload, doc: docs[0] }
 }
 
-/** 1단계(비밀번호 확인 전): 제목·상태만. 글이 없으면 undefined */
+/**
+ * 1단계(비밀번호 확인 전): 제목·상태. 글이 없으면 undefined.
+ * 비밀글이 아니면 기타 특이사항도 누구나 본다. 이름·주민번호·전화번호는 비밀글 여부와 관계없이 넣지 않는다.
+ */
 export async function getLockedView(
   publicId: PublicId,
 ): Promise<AuthorIntakeLockedView | undefined> {
   const { doc } = await findDoc(publicId)
   if (!doc) return undefined
+  const isSecret = doc.isSecret !== false
   return {
     publicId,
     title: String(doc.title),
     status: doc.status === "answered" ? "answered" : "waiting",
+    isSecret,
+    memo:
+      !isSecret && doc.memo
+        ? decryptField(String(doc.memo) as EncryptedText)
+        : undefined,
   }
 }
 
@@ -189,6 +198,7 @@ function toAuthorView(
       ? isoDateTime(new Date(String(doc.editedAt)).toISOString())
       : undefined,
     editCount: Number(doc.editCount ?? 0),
+    isSecret: doc.isSecret !== false,
   }
 }
 
@@ -279,6 +289,7 @@ export async function updateIntakeRequest(
       req,
       data: {
         title: input.title,
+        isSecret: input.isSecret,
         name: encryptField(input.name),
         residentIdFront7: encryptField(input.residentIdFront7),
         phone: encryptField(input.phone),

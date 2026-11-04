@@ -97,6 +97,18 @@ describe("validateIntakeForm", () => {
     }
   })
 
+  it("비밀글은 체크했을 때만 비밀글이고, 오류 뒤에도 고른 값을 다시 채운다", () => {
+    const secret = validateIntakeForm(form({ ...valid, isSecret: "on" }), opts)
+    const open = validateIntakeForm(form(valid), opts)
+    expect(secret.ok && secret.input.isSecret).toBe(true)
+    expect(open.ok && open.input.isSecret).toBe(false)
+    const failed = validateIntakeForm(
+      form({ ...valid, isSecret: "on", title: "" }),
+      opts,
+    )
+    expect(!failed.ok && failed.draft.isSecret).toBe(true)
+  })
+
   it("상관없음은 희망 의사가 없다", () => {
     const result = validateIntakeForm(
       form({ ...valid, preferredDoctor: "any" }),
