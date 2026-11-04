@@ -25,6 +25,21 @@ export default buildConfig({
     // 'all' 이면 직원이 직접 고르기 전까지 기기의 화면 설정(라이트/다크)을 자동으로 따른다.
     // 계정 화면에서 라이트·다크를 고르면 그 선택이 쿠키로 우선한다
     theme: 'all',
+    // 1차 어드민(PRD 11-2, 13-3): 첫 화면을 초진접수 조회로 바꾸고 상세를 /admin/intake/{publicId} 에 둔다.
+    // 커스텀 뷰는 권한 속성이 없어 각 뷰가 로그인·isActive 를 검사한다(src/components/admin/views/staff-view.tsx).
+    // 이 등록은 개발 서버가 (payload)/admin/importMap.js 를 자동 생성해 반영한다(사용자 결정 2026-11-05).
+    components: {
+      views: {
+        dashboard: {
+          Component: '/components/admin/views/intake-list-view#IntakeListView',
+        },
+        intakeDetail: {
+          Component:
+            '/components/admin/views/intake-detail-view#IntakeDetailView',
+          path: '/intake/:id',
+        },
+      },
+    },
     importMap: {
       baseDir: path.resolve(dirname),
     },

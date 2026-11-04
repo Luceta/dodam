@@ -201,7 +201,7 @@ shadcn base-nova 의 기본값은 `--radius: 0.625rem`(10px, 프리셋 작게 0.
 | 홈 하단 문의 버튼(PRD F014 "둥근 버튼"), 오른쪽 고정 바와 hover 원, 진료 상태 점 | `rounded-full` | `radius-pill` |
 
 같은 계열 요소에 서로 다른 단계를 섞지 않습니다(2026-10-29 링크 버튼·탭·페이지 번호를 `rounded-md` → `rounded-lg` 로 정렬).
-기준값을 바꿀 때는 `globals.css` 의 `--radius`, `tokens.json` 의 radius, 이 절의 값을 함께 고칩니다.
+기준값을 바꿀 때는 `tokens.css` 의 `--radius`, `tokens.json` 의 radius, 이 절의 값을 함께 고칩니다.
 
 ## 아이콘
 
@@ -212,7 +212,9 @@ shadcn base-nova 의 기본값은 `--radius: 0.625rem`(10px, 프리셋 작게 0.
 
 ---
 
-## 토큰 ↔ globals.css 이름 대응
+## 토큰 ↔ tokens.css 이름 대응
+
+토큰 블록(`@theme`, 라이트 `:root`, 다크 미디어 쿼리)은 `src/app/(frontend)/tokens.css`에 있다. 공개 화면의 `globals.css`와 1차 어드민 화면의 `src/components/admin/admin.css`가 이 파일을 불러온다(2026-11-05 분리).
 
 | 디자인 시스템 | globals.css |
 |---|---|

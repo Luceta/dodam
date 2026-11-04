@@ -1,38 +1,74 @@
-import { Button } from "@/components/site/button"
 import { SiteCard } from "@/components/site/card"
 import { LinkButton } from "@/components/site/link-button"
+import { CopyValueButton } from "./copy-value-button"
 import type { StaffMember } from "@/lib/content/types"
 import { doctorLabel } from "@/lib/intake/doctor-label"
-import type { AdminIntakeDetail as AdminIntakeDetailData } from "@/lib/intake/types"
+import type {
+  AdminIntakeDetail as AdminIntakeDetailData,
+  AdminIntakeRawContent,
+} from "@/lib/intake/types"
 import { formatKstDateTime } from "@/lib/kst"
 
 // 1차 어드민 초진접수 상세(PRD 11-2, screen-flow 7-1). 읽기 전용, 기본은 마스킹 상태.
-// 7-2 B안: 경로 없이 컴포넌트만 두고 Task 016 에서 Payload 커스텀 뷰에 넣는다.
+// Payload 커스텀 뷰(src/components/admin/views/intake-detail-view.tsx)가 그린다.
 // (payload) 레이아웃에는 globals.css 가 없어 Tailwind 클래스·디자인 토큰 적용 방법은 확인 필요 41번이다.
-// "원문 보기"는 서버가 복호화해 그 응답에만 담고(캐시 금지), 화면을 열 때 열람 기록 한 줄을 남긴다(PRD 13-3).
-// 둘 다 Task 016 이다. 전화번호를 눌러서 거는 tel: 링크는 원문 값이 있어야 해서 원문 보기와 함께 붙인다.
-// 수정·상태 변경·삭제 버튼은 두지 않는다.
+// "원문 보기"는 서버가 복호화해 그 응답에만 담는다(raw, 캐시 금지). 전화번호는 원문일 때 눌러서 거는 tel: 링크다.
+// 원문 보기는 접수 담당자가 바로 찾게 제목 아래 주 버튼으로 두고, 원문일 때는 이름·주민번호·전화번호 옆에 복사 버튼과
+// 다시 가리는 링크를 둔다(사용자 결정 2026-11-06). 수정·상태 변경·삭제 버튼은 두지 않는다.
 function AdminIntakeDetail({
   detail,
   doctors,
   listHref,
+  raw,
+  rawHref,
+  maskedHref,
 }: {
   detail: AdminIntakeDetailData
   doctors: readonly StaffMember[]
   /** 목록 주소. 관리자 주소는 확인 필요 3번 */
   listHref: string
+  /** 원문 보기를 눌렀을 때만 서버가 복호화해 넘긴다 */
+  raw?: AdminIntakeRawContent
+  /** 원문 보기 주소 */
+  rawHref?: string
+  /** 원문에서 다시 가린 화면으로 가는 주소 */
+  maskedHref?: string
 }) {
   // 있음·없음, 예·아니오 같은 표시 글자는 원문이 없어 잠정이다
   const rows = [
     { label: "제목", value: detail.title },
-    { label: "이름", value: detail.maskedName },
-    { label: "주민등록번호 앞 7자리", value: detail.maskedResidentIdFront7 },
-    { label: "전화번호", value: detail.maskedPhone },
+    {
+      label: "이름",
+      value: raw ? raw.name : detail.maskedName,
+      copy: raw?.name,
+    },
+    {
+      label: "주민등록번호 앞 7자리",
+      value: raw ? raw.residentIdFront7 : detail.maskedResidentIdFront7,
+      copy: raw?.residentIdFront7,
+    },
+    {
+      label: "전화번호",
+      value: raw ? (
+        <a
+          href={`tel:${raw.phone.replace(/\D/g, "")}`}
+          className="underline underline-offset-4"
+        >
+          {raw.phone}
+        </a>
+      ) : (
+        detail.maskedPhone
+      ),
+      copy: raw?.phone,
+    },
     {
       label: "희망 의사",
       value: doctorLabel(doctors, detail.preferredDoctor),
     },
-    { label: "기타 특이사항", value: detail.hasMemo ? "있음" : "없음" },
+    {
+      label: "기타 특이사항",
+      value: raw ? (raw.memo ?? "없음") : detail.hasMemo ? "있음" : "없음",
+    },
     { label: "접수 일시", value: formatKstDateTime(detail.receivedAt) },
     { label: "동의 여부", value: detail.consentAgreed ? "동의" : "미동의" },
     { label: "동의 일시", value: formatKstDateTime(detail.consentAt) },
@@ -57,6 +93,25 @@ function AdminIntakeDetail({
       <h1 className="font-heading text-display-2 font-bold text-foreground">
         초진접수 상세
       </h1>
+      {raw ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-body font-semibold text-brand-accent-text">
+            원문을 보는 중입니다
+          </p>
+          {maskedHref ? (
+            <LinkButton href={maskedHref} variant="outline">
+              다시 가리기
+            </LinkButton>
+          ) : null}
+        </div>
+      ) : rawHref ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <LinkButton href={rawHref}>원문 보기</LinkButton>
+          <p className="text-label text-muted-foreground">
+            이름·주민등록번호·전화번호 전체가 보입니다. 열람 기록이 남습니다.
+          </p>
+        </div>
+      ) : null}
       <SiteCard>
         <dl className="text-body">
           {rows.map((row) => (
@@ -67,13 +122,15 @@ function AdminIntakeDetail({
               <dt className="text-label text-muted-foreground md:text-body">
                 {row.label}
               </dt>
-              <dd className="break-words text-foreground">{row.value}</dd>
+              <dd className="flex flex-wrap items-center gap-x-3 gap-y-2 break-words text-foreground">
+                {row.value}
+                {row.copy ? (
+                  <CopyValueButton label={row.label} value={row.copy} />
+                ) : null}
+              </dd>
             </div>
           ))}
         </dl>
-        <div className="mt-6">
-          <Button type="button">원문 보기</Button>
-        </div>
       </SiteCard>
     </div>
   )
