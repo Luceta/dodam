@@ -5,12 +5,12 @@ import { LinkButton } from "@/components/site/link-button"
 import { MobileMenuLinks } from "@/components/site/mobile-menu-links"
 import { intakeHref, navItems } from "@/components/site/nav-items"
 import { SiteLogo } from "@/components/site/site-logo"
-import { clinicInfo } from "@/lib/dummy/clinic-info"
+import { getClinicInfo } from "@/lib/content/queries"
 
 // 머리말(F001): 로고 + 기관명 2줄, 메뉴 7개 + 초진 접수 주 버튼.
 // 모바일은 ☰. 펼침은 <details> 라 JS 없이 열고 닫힌다.
-function SiteHeader() {
-  const [name, subName] = clinicInfo.clinicNames
+async function SiteHeader() {
+  const [name, subName] = (await getClinicInfo()).clinicNames
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background">

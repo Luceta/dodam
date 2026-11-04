@@ -1,11 +1,12 @@
-// Phase 2 더미: 초진 접수 문구(PRD 12-2 intake-copy). 1차에는 코드 고정 값이고 2차에 초진접수 설정으로 옮긴다.
-// 홈 첫 화면과 초진 접수 목록·글쓰기가 같은 값을 읽는다. 화면 코드에 날짜를 직접 쓰지 않는다(PRD 7-7).
-// formNotice 는 PRD 11-1 글쓰기 안내 원문이고, 원문이 없는 문구는 [대괄호] 자리 표시다.
+// 초진 접수 문구 코드 데이터(PRD 12-2 intake-copy). 2차에 초진접수 설정으로 옮긴다.
+// 다음 접수 일시는 현재 게시판 고정 공지 원문 "11/10(화) 오전 11시"다(PRD 7-7). 화면 코드에는 날짜를 쓰지 않는다.
+// 새 사이트가 이 접수를 받는지는 확인 필요 8번. formNotice 는 PRD 11-1 글쓰기 안내 원문이다.
 import type { IntakeCopy } from "@/lib/content/types"
 import { isoDateTime } from "@/lib/kst"
 
 export const intakeCopy: IntakeCopy = {
-  nextOpenAt: isoDateTime("2026-11-02T01:00:00.000Z"),
+  // 한국 시각 2026-11-10 11:00
+  nextOpenAt: isoDateTime("2026-11-10T02:00:00.000Z"),
   // 마감 안내창의 {마감 안내문}. 원문이 없다(확인 필요 30번)
   closedNotice: "[마감 안내문 — 확인 필요 30번]",
   formNotice:

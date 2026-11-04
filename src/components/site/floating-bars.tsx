@@ -1,17 +1,11 @@
 import Link from "next/link"
 
 import { ContactIcon } from "@/components/site/contact-icon"
-import {
-  kakaoClinicLink,
-  kakaoLabLink,
-  locationLink,
-  phoneLink,
-  sideBarLinks,
-} from "@/components/site/contact-links"
+import { getContactLinks } from "@/components/site/contact-links"
 import { intakeHref } from "@/components/site/nav-items"
 import { ClipboardList } from "lucide-react"
 import { SideBarShell } from "@/components/site/side-bar-shell"
-import { clinicInfo } from "@/lib/dummy/clinic-info"
+import { getClinicInfo } from "@/lib/content/queries"
 import { cn } from "@/lib/utils"
 
 // 오른쪽 고정 바(F014): 둥근 캡슐에 항목 6개. 모든 화면 폭에서 보인다(사용자 결정 2026-11-02).
@@ -40,9 +34,7 @@ const sideBarCircleWithLabel = "xl:size-14"
 const sideBarIcon = "size-[clamp(1.25rem,calc(0.5vw_+_1.01rem),1.5rem)]"
 const sideBarIconTwoLine = "xl:size-3.5"
 const sideBarIconOneLine = "xl:size-[1.125rem]"
-const kakaoKeys = new Set([kakaoClinicLink.key, kakaoLabLink.key])
-
-function SideBar({
+async function SideBar({
   variant = "compact",
   preview = false,
   hoverKey,
@@ -56,6 +48,10 @@ function SideBar({
   const compact = variant === "compact"
   const square = variant === "square"
   const withLabel = variant !== "icon"
+  const info = await getClinicInfo()
+  const { sideBarLinks, kakaoClinicLink, kakaoLabLink, phoneLink } =
+    getContactLinks(info)
+  const kakaoKeys = new Set([kakaoClinicLink.key, kakaoLabLink.key])
   return (
     <SideBarShell className={preview ? "static" : undefined}>
       {sideBarLinks.map((link, index) => {
@@ -84,8 +80,8 @@ function SideBar({
         // 내부 경로(오시는 길)는 Link 로 클라이언트 이동하고, 전화·외부 링크는 a 로 둔다(BottomBar 와 같은 규칙)
         const isInternal = href.startsWith("/")
         const linkProps = {
-          "aria-label": isPhone ? `${label} ${clinicInfo.phone}` : label,
-          title: isPhone ? clinicInfo.phone : label,
+          "aria-label": isPhone ? `${label} ${info.phone}` : label,
+          title: isPhone ? info.phone : label,
           className: cn(
             "group flex shrink-0 flex-col items-center justify-center rounded-full text-foreground transition-colors duration-200 hover:bg-primary hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:bg-primary active:text-primary-foreground",
             sideBarCircle,
@@ -175,7 +171,10 @@ const bottomItemClass =
 
 // 모바일 하단 고정 바(F014): 전화·카카오톡·오시는 길·초진 접수 4개. 좁은 화면에서도 접수 버튼을 바로 쓸 수 있게 유지한다.
 // 와이어프레임 HomeJFix: 흰 바탕 + 위쪽 선이고, 초진 접수만 main 색 글자·굵게다(칸을 칠하지 않는다).
-function BottomBar() {
+async function BottomBar() {
+  const { phoneLink, locationLink, kakaoClinicLink } = getContactLinks(
+    await getClinicInfo(),
+  )
   const PhoneIcon = phoneLink.icon
   const LocationIcon = locationLink.icon
 

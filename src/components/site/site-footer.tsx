@@ -1,12 +1,13 @@
 import Link from "next/link"
 
 import { SiteLogo } from "@/components/site/site-logo"
-import { clinicInfo } from "@/lib/dummy/clinic-info"
+import { getClinicInfo } from "@/lib/content/queries"
 
 // 꼬리말(F001): 페이지와 같은 바탕 + 실선. SNS·자주 묻는 질문 링크는 없다.
 // 값은 clinic-info 에서만 읽는다. 문구는 와이어프레임 HomeJFix 꼬리말을 따르고,
 // 대표자·사업자등록번호는 확인 필요 16번이라 값이 없으면 와이어프레임의 자리 표시를 그린다.
-function SiteFooter() {
+async function SiteFooter() {
+  const clinicInfo = await getClinicInfo()
   const [name, subName] = clinicInfo.clinicNames
 
   return (
