@@ -46,7 +46,9 @@ export function parseBlogRss(xml: string): BlogPost[] {
 
 export async function getBlogPosts(rssUrl: string): Promise<BlogPost[]> {
   "use cache"
-  cacheLife("hours")
+  // 새 글은 5분 안팎에 반영한다(사용자 결정 2026-11-06, 이전 "hours" 는 1시간).
+  // 5분이 지난 뒤 첫 방문은 저장해 둔 목록을 바로 보여 주고 뒤에서 다시 읽는다. 하루 동안 아무도 읽지 않으면 버린다.
+  cacheLife({ stale: 300, revalidate: 300, expire: 86400 })
   cacheTag(blogRssTag)
   if (!rssUrl) return []
   try {
