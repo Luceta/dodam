@@ -7,8 +7,8 @@ import type { Banner } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 
 // 홈 사진 캐러셀(PRD F003). 페이드로 넘기고 일시정지 버튼은 두지 않는다(사용자 결정 2026-10-27, WCAG 2.2.2 위험은 확인 필요 22번).
-// 마우스를 올리거나 안에 키보드 포커스가 있으면 멈추고, 탭이 보이지 않을 때도 멈춘다(PRD 6장, WCAG 2.2.2 보완).
-// 마우스를 치우면 다시 넘어간다.
+// 사진 위에 마우스를 올리거나 점에 키보드 포커스가 있으면 멈추고, 탭이 보이지 않을 때도 멈춘다(PRD 6장, WCAG 2.2.2 보완).
+// 마우스를 치우면 다시 넘어간다. 점을 눌러 고른 사진부터 다시 5초를 센다(마우스로 누른 점은 멈춤으로 치지 않는다).
 // prefers-reduced-motion 이면 자동으로 넘기지 않고 첫 장에 머문다(점으로 직접 넘길 수는 있다).
 // 사진 아래 점은 사진 위치 이름을 읽어 준다. 위치 이름 글자는 사용자 요청으로 화면에 쓰지 않는다.
 // 점은 작게(6px, 현재 장은 16px 막대) 그리고 사진 가운데 아래에 붙인다. 누르는 영역은 44px 를 유지하되
@@ -20,7 +20,9 @@ const INTERVAL_MS = 5000;
 
 function PhotoCarousel({ banners }: { banners: readonly Banner[] }) {
   const [current, setCurrent] = useState(0);
-  const [paused, setPaused] = useState(false);
+  // 사진 위에 마우스가 있을 때, 키보드 포커스가 안에 있을 때 각각 멈춘다
+  const [hovered, setHovered] = useState(false);
+  const [keyboardFocused, setKeyboardFocused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [hidden, setHidden] = useState(false);
 
@@ -38,28 +40,42 @@ function PhotoCarousel({ banners }: { banners: readonly Banner[] }) {
     };
   }, []);
 
-  const auto = banners.length > 1 && !paused && !reducedMotion && !hidden;
+  const auto =
+    banners.length > 1 &&
+    !hovered &&
+    !keyboardFocused &&
+    !reducedMotion &&
+    !hidden;
+  // 사진이 바뀔 때마다(자동이든 점을 눌렀든) 그 사진부터 다시 INTERVAL_MS 를 센다
   useEffect(() => {
     if (!auto) return;
-    const timer = window.setInterval(
+    const timer = window.setTimeout(
       () => setCurrent((index) => (index + 1) % banners.length),
       INTERVAL_MS,
     );
-    return () => window.clearInterval(timer);
-  }, [auto, banners.length]);
+    return () => window.clearTimeout(timer);
+  }, [auto, current, banners.length]);
 
   return (
     <div
       className="order-first flex flex-col lg:order-none"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
+      // 마우스로 점을 누를 때 생기는 포커스는 멈춤으로 치지 않는다(키보드 포커스만)
+      onFocus={(event) =>
+        setKeyboardFocused(event.target.matches(":focus-visible"))
+      }
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget))
-          setPaused(false);
+          setKeyboardFocused(false);
       }}
     >
-      <div className="relative aspect-[4/3] w-full">
+      {/* 마우스를 사진 위에 올렸을 때만 멈춘다. 점 위는 넘김을 막지 않고, 터치는 멈춤으로 치지 않는다 */}
+      <div
+        className="relative aspect-[4/3] w-full"
+        onPointerEnter={(event) => {
+          if (event.pointerType === "mouse") setHovered(true);
+        }}
+        onPointerLeave={() => setHovered(false)}
+      >
         {banners.map((banner, index) => (
           <div
             key={banner.id}
