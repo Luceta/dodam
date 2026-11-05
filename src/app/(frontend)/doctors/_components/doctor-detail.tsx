@@ -79,7 +79,7 @@ export async function DoctorDetail({ doctor }: { doctor: StaffMember }) {
         <SectionTitle id="doctor-schedule">진료 요일</SectionTitle>
         <table className="w-full table-fixed border-collapse text-center text-body">
           <caption className="sr-only">{doctor.name} 원장 요일별 진료</caption>
-          <thead className="bg-secondary text-label">
+          <thead className="bg-secondary text-label md:text-body">
             <tr>
               {scheduleWeekdays.map((day) => (
                 <th

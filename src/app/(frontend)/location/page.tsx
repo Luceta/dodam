@@ -136,7 +136,7 @@ export default async function Page() {
         <SectionTitle id="loc-doctors">원장님별 진료 요일</SectionTitle>
         <table className="w-full table-fixed border-collapse text-center text-body">
           <caption className="sr-only">원장님별 요일 진료</caption>
-          <thead className="bg-secondary text-label">
+          <thead className="bg-secondary text-label md:text-body">
             <tr>
               <th
                 scope="col"
@@ -160,7 +160,7 @@ export default async function Page() {
               <tr key={doctor.id}>
                 <th
                   scope="row"
-                  className="border border-border bg-card px-2 py-3 text-label font-medium"
+                  className="border border-border bg-card px-2 py-3 text-label font-medium md:text-body"
                 >
                   {doctor.roomNumber}진료실
                   <span className="block font-normal text-muted-foreground">
