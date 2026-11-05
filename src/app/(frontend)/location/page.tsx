@@ -4,7 +4,6 @@ import { Suspense } from "react";
 
 import { getContactLinks } from "@/components/site/contact-links";
 import { Breadcrumb } from "@/components/site/breadcrumb";
-import { ClinicStatusNow } from "@/components/site/clinic-status";
 import { AnchorButton } from "@/components/site/link-button";
 import { PhotoPlaceholder } from "@/components/site/photo-placeholder";
 import { ScheduleSection } from "@/components/site/schedule-section";
@@ -101,13 +100,7 @@ export default async function Page() {
           </section>
 
           <section aria-labelledby="loc-hours" className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <SectionTitle id="loc-hours">진료시간</SectionTitle>
-              {/* 지금 진료 상태(F002). 요청 시점 계산이라 Suspense 로 감싸고, 기다리는 동안은 비워 둔다 */}
-              <Suspense fallback={null}>
-                <ClinicStatusNow />
-              </Suspense>
-            </div>
+            <SectionTitle id="loc-hours">진료시간</SectionTitle>
             <table className="w-full border-collapse text-body">
               <caption className="sr-only">진료시간표</caption>
               <tbody>
