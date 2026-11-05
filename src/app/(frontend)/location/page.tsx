@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { MapPin, Phone } from "lucide-react";
+import { Phone } from "lucide-react";
 import { Suspense } from "react";
 
 import { getContactLinks } from "@/components/site/contact-links";
@@ -35,7 +35,7 @@ function SectionTitle({ id, children }: { id: string; children: string }) {
 }
 
 // 오시는 길(F011, F002). 지도 표시 방식은 확인 필요 35번, 주소 표기는 34번, 진료 요일 값은 24번이다.
-// 지도 앱 링크는 clinic-info.mapLinks 에 값이 있을 때만 버튼으로 보인다(지금은 값이 없어 숨김).
+// 지도 앱 링크 버튼과 "Tel." 줄은 두지 않는다(사용자 결정 2026-11-05, 전화번호는 전화하기 버튼과 같은 정보).
 // 이번 달 진료 일정 한 줄의 "일정 보기"는 진료 일정 팝업을 연다(Task 013, 노출 중인 팝업이 있을 때만).
 // 진료 상태는 진료시간 제목 옆에 요청 시점으로 계산해 보인다(Task 009, F002).
 export default async function Page() {
@@ -46,10 +46,6 @@ export default async function Page() {
   ]);
   const { phoneLink } = getContactLinks(clinicInfo);
   const transit = clinicInfo.transit.split(" / ");
-  // 네이버 지도·카카오맵 순서. 데이터에 없거나 주소가 빈 항목은 버튼을 만들지 않는다
-  const mapLinks = ["네이버 지도", "카카오맵"].flatMap((name) =>
-    clinicInfo.mapLinks.filter((link) => link.name === name && link.url !== ""),
-  );
 
   return (
     <main
@@ -61,7 +57,7 @@ export default async function Page() {
         오시는 길
       </h1>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-2">
+      <div className="mt-8 grid gap-10 lg:grid-cols-2 lg:gap-12">
         <section aria-labelledby="loc-map" className="flex flex-col gap-4">
           <h2 id="loc-map" className="sr-only">
             지도와 주소
@@ -75,41 +71,18 @@ export default async function Page() {
               className="aspect-[4/3] w-full"
             />
           )}
-          {/* 지도 앱 링크는 값이 있는 것만 버튼으로 둔다. 하나도 없으면 줄째 숨긴다(PRD 11-1) */}
-          {mapLinks.length > 0 ? (
+          {/* 주소와 바로 쓰는 동작(복사·전화)을 지도 바로 아래 한 묶음으로 둔다 */}
+          <div className="flex flex-col gap-3">
+            <address className="text-body-lg text-foreground not-italic">
+              {clinicInfo.address}
+            </address>
             <div className="flex flex-wrap gap-3">
-              {mapLinks.map((link) => (
-                <AnchorButton
-                  key={link.name}
-                  variant="outline"
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <MapPin className="size-4" aria-hidden />
-                  {link.name}
-                </AnchorButton>
-              ))}
+              <CopyAddressButton address={clinicInfo.address} />
+              <AnchorButton href={phoneLink.href}>
+                <Phone className="size-4" aria-hidden />
+                전화하기
+              </AnchorButton>
             </div>
-          ) : null}
-          <address className="flex flex-col gap-2 not-italic">
-            <p className="text-body-lg text-foreground">{clinicInfo.address}</p>
-            <p className="text-body text-foreground">
-              Tel.{" "}
-              <a
-                href={phoneLink.href}
-                className="inline-flex min-h-11 items-center underline underline-offset-4"
-              >
-                {clinicInfo.phone}
-              </a>
-            </p>
-          </address>
-          <div className="flex flex-wrap gap-3">
-            <CopyAddressButton address={clinicInfo.address} />
-            <AnchorButton href={phoneLink.href}>
-              <Phone className="size-4" aria-hidden />
-              전화하기
-            </AnchorButton>
           </div>
         </section>
 
@@ -119,7 +92,7 @@ export default async function Page() {
             className="flex flex-col gap-3"
           >
             <SectionTitle id="loc-transit">오시는 법</SectionTitle>
-            <ul className="flex flex-col gap-1 text-body text-foreground">
+            <ul className="flex flex-col gap-2 text-body text-foreground">
               {transit.map((line) => (
                 <li key={line}>{line}</li>
               ))}
