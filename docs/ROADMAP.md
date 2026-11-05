@@ -345,6 +345,7 @@
   - [ ] 2차 설계 첫 단계에서 1차 코드 데이터의 시드 절차, 1차 계정·열람 기록 이어받기, 커스텀 뷰 디자인 적용 방식(확인 필요 41번)을 확인한다.
   - [ ] 12-2와 같은 이름·필드로 Payload 컬렉션(staff-members, books, notices, banners, popups, closures)·Global(clinic-hours, clinic-info, facility-gallery)을 만들고 코드 데이터를 시드로 옮긴다. faqs는 확인 필요 50번.
   - [ ] 사진 필드를 `media` 관계로 바꾸고 스토리지 어댑터(Vercel Blob 기본, 4.5MB 한도 확인)를 붙인다. 사용 중인 사진 삭제 경고는 삭제 전 훅으로 만든다.
+  - [ ] 홈 사진 캐러셀은 관리자에서 올린 `banners`(노출 켜짐) 수만큼 넘어가게 한다. 캐러셀 컴포넌트는 이미 받은 장 수만큼 그리므로 데이터 공급만 바꾼다. 1차는 현재 홈페이지 사진 4장(`public/images/home`)이다.
   - [ ] 저장·삭제 훅에서 `revalidateTag(tag, { expire: 0 })`로 캐시 태그를 즉시 만료한다(요청 밖 실행은 건너뜀). `closures` 날짜는 KST 경계로 변환해 저장·비교한다.
   - [ ] 인스타그램 소식(`instagram-posts`)의 노출 위치와 연동 방식은 확인 필요 47번, 초안·미리보기 범위와 캐시 위험은 확인 필요 44번을 먼저 정한다.
   - **테스트 체크리스트 (Playwright MCP)**
