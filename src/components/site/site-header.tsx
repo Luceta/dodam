@@ -2,13 +2,14 @@ import { Menu, X } from "lucide-react"
 import Link from "next/link"
 
 import { LinkButton } from "@/components/site/link-button"
+import { MobileMenuCloser } from "@/components/site/mobile-menu-closer"
 import { MobileMenuLinks } from "@/components/site/mobile-menu-links"
 import { intakeHref, navItems } from "@/components/site/nav-items"
 import { SiteLogo } from "@/components/site/site-logo"
 import { getClinicInfo } from "@/lib/content/queries"
 
 // 머리말(F001): 로고 + 기관명 2줄, 메뉴 7개 + 초진 접수 주 버튼.
-// 모바일은 ☰. 펼침은 <details> 라 JS 없이 열고 닫힌다.
+// 모바일은 ☰. 펼침은 <details> 라 JS 없이 열고 닫힌다. 링크 이동·뒤로 가기·Esc 때 닫기는 MobileMenuCloser 가 맡는다.
 async function SiteHeader() {
   const [name, subName] = (await getClinicInfo()).clinicNames
 
@@ -67,6 +68,7 @@ async function SiteHeader() {
           <div className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-border bg-background px-4 pt-2 pb-6 md:px-6">
             <MobileMenuLinks />
           </div>
+          <MobileMenuCloser />
         </details>
       </div>
     </header>
