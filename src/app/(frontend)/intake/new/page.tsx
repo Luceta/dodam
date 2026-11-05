@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { LoadingRows } from "@/components/site/loading-rows";
 import { getDoctors, getIntakeCopy } from "@/lib/content/queries";
 import { createPublicId } from "@/lib/intake/protect";
 import { getIntakeIsOpen } from "@/lib/intake/settings";
@@ -25,7 +26,8 @@ export default function Page() {
         lead="남겨 주신 순서대로 연락드려 예약을 잡습니다."
       />
       <div className="mt-6">
-        <Suspense fallback={null}>
+        {/* 마감 여부를 읽는 동안 빈 화면 대신 폼 자리를 보인다 */}
+        <Suspense fallback={<LoadingRows rows={6} label="글쓰기 화면" />}>
           <NewIntake />
         </Suspense>
       </div>

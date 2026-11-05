@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
+import { LoadingRows } from "@/components/site/loading-rows";
 import { visibleNotices } from "@/lib/content/notices";
 import {
   getClinicInfo,
@@ -20,6 +21,8 @@ const PAGE_SIZE = 10;
 
 // 초진 접수 목록(PRD 11-1, F013). 마감 스위치·접수 글·게시일이 지난 고정 공지를 요청마다 읽는다(PRD 13-2).
 // 목록에는 제목·가린 작성자·작성일·상태만 담는다(PRD 13-1). 쪽은 ?page= 로 고른다.
+// 빨리 보이게 나눈다: 제목·안내 4단계는 바로(캐시된 코드 데이터), 마감 상자와 게시판만 DB 를 읽은 뒤 채운다.
+// 게시판 자리는 기다리는 동안 회색 줄로 채운다. 마감 스위치는 두 영역이 함께 써도 요청마다 한 번만 읽는다(settings.ts).
 export default function Page({ searchParams }: PageProps<"/intake">) {
   return (
     <main
@@ -27,10 +30,47 @@ export default function Page({ searchParams }: PageProps<"/intake">) {
       className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-6 md:py-10"
     >
       <Suspense fallback={<IntakeHeading />}>
-        <IntakeList searchParams={searchParams} />
+        <IntakeHeader />
       </Suspense>
+
+      <div className="mt-8">
+        <IntakeStepsSection />
+      </div>
+
+      <div className="mt-10">
+        <Suspense fallback={<LoadingRows rows={5} label="초진 접수 목록" />}>
+          <IntakeList searchParams={searchParams} />
+        </Suspense>
+      </div>
     </main>
   );
+}
+
+// 제목과, 마감일 때만 옆에 붙는 접수 상태 상자
+async function IntakeHeader() {
+  await connection();
+  const [intakeCopy, isOpen] = await Promise.all([
+    getIntakeCopy(),
+    getIntakeIsOpen(),
+  ]);
+  return (
+    <div
+      className={
+        isOpen
+          ? undefined
+          : "grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end lg:gap-10"
+      }
+    >
+      <IntakeHeading />
+      {!isOpen && <IntakeStatusBox nextOpenAt={intakeCopy.nextOpenAt} />}
+    </div>
+  );
+}
+
+// 안내 4단계: 캐시된 코드 데이터만 읽어 첫 화면에 바로 그린다
+async function IntakeStepsSection() {
+  const intakeCopy = await getIntakeCopy();
+  return <IntakeSteps nextOpenAt={intakeCopy.nextOpenAt} />;
 }
 
 function IntakeHeading() {
@@ -60,13 +100,16 @@ async function IntakeList({
   await connection();
   const now = new Date();
   const requested = pageOf((await searchParams).page);
-  const [intakeCopy, notices, clinicInfo, isOpen] = await Promise.all([
-    getIntakeCopy(),
-    getNotices(),
-    getClinicInfo(),
-    getIntakeIsOpen(),
-  ]);
-  let list = await listPublicIntakes(requested, PAGE_SIZE);
+  // 마감 스위치와 글 목록을 동시에 읽는다
+  const [intakeCopy, notices, clinicInfo, isOpen, firstList] =
+    await Promise.all([
+      getIntakeCopy(),
+      getNotices(),
+      getClinicInfo(),
+      getIntakeIsOpen(),
+      listPublicIntakes(requested, PAGE_SIZE),
+    ]);
+  let list = firstList;
   if (requested > list.totalPages) {
     list = await listPublicIntakes(list.totalPages, PAGE_SIZE);
   }
@@ -77,33 +120,14 @@ async function IntakeList({
   );
 
   return (
-    <>
-      <div
-        className={
-          isOpen
-            ? undefined
-            : "grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end lg:gap-10"
-        }
-      >
-        <IntakeHeading />
-        {!isOpen && <IntakeStatusBox nextOpenAt={intakeCopy.nextOpenAt} />}
-      </div>
-
-      <div className="mt-8">
-        <IntakeSteps nextOpenAt={intakeCopy.nextOpenAt} />
-      </div>
-
-      <div className="mt-10">
-        <IntakeBoard
-          isOpen={isOpen}
-          noticeAuthor={clinicInfo.clinicNames[0]}
-          copy={intakeCopy}
-          pinnedNotices={pinned}
-          items={list.items}
-          currentPage={current}
-          totalPages={list.totalPages}
-        />
-      </div>
-    </>
+    <IntakeBoard
+      isOpen={isOpen}
+      noticeAuthor={clinicInfo.clinicNames[0]}
+      copy={intakeCopy}
+      pinnedNotices={pinned}
+      items={list.items}
+      currentPage={current}
+      totalPages={list.totalPages}
+    />
   );
 }
