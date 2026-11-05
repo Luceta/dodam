@@ -27,7 +27,7 @@ export default function Page({ searchParams }: PageProps<"/notices">) {
   return (
     <main
       id="main"
-      className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-6 md:py-10"
+      className="mx-auto w-full max-w-5xl flex-1 px-4 side-bar-gutter py-6 md:px-6 md:py-10"
     >
       <Breadcrumb items={[{ label: "공지사항" }]} />
       <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">

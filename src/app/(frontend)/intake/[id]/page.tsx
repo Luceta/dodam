@@ -20,7 +20,7 @@ export default function Page({ params }: PageProps<"/intake/[id]">) {
   return (
     <main
       id="main"
-      className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-6 md:py-10"
+      className="mx-auto w-full max-w-5xl flex-1 px-4 side-bar-gutter py-6 md:px-6 md:py-10"
     >
       <IntakePageHeader crumb="글 보기" title="내 글 보기" />
       <div className="mt-6">

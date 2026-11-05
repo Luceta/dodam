@@ -49,7 +49,7 @@ export default async function Page() {
   return (
     <main
       id="main"
-      className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-6 md:py-10"
+      className="mx-auto w-full max-w-5xl flex-1 px-4 side-bar-gutter py-6 md:px-6 md:py-10"
     >
       <Breadcrumb items={[{ label: "오시는 길" }]} />
       <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">
@@ -101,24 +101,26 @@ export default async function Page() {
 
           <section aria-labelledby="loc-hours" className="flex flex-col gap-4">
             <SectionTitle id="loc-hours">진료시간</SectionTitle>
-            <table className="w-full border-collapse text-body">
-              <caption className="sr-only">진료시간표</caption>
-              <tbody>
-                {hoursTable(clinicHours).map((row) => (
-                  <tr key={row.label}>
-                    <th
-                      scope="row"
-                      className="w-24 border border-border bg-secondary px-3 py-3 text-left font-medium"
-                    >
-                      {row.label}
-                    </th>
-                    <td className="border border-border bg-card px-3 py-3">
-                      {row.value}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="side-bar-gutter-escape">
+              <table className="w-full border-collapse text-body">
+                <caption className="sr-only">진료시간표</caption>
+                <tbody>
+                  {hoursTable(clinicHours).map((row) => (
+                    <tr key={row.label}>
+                      <th
+                        scope="row"
+                        className="w-24 border border-border bg-secondary px-3 py-3 text-left font-medium"
+                      >
+                        {row.label}
+                      </th>
+                      <td className="border border-border bg-card px-3 py-3">
+                        {row.value}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         </div>
       </div>
@@ -134,53 +136,55 @@ export default async function Page() {
         className="mt-12 flex flex-col gap-4"
       >
         <SectionTitle id="loc-doctors">원장님별 진료 요일</SectionTitle>
-        <table className="w-full table-fixed border-collapse text-center text-body">
-          <caption className="sr-only">원장님별 요일 진료</caption>
-          <thead className="bg-secondary text-label md:text-body">
-            <tr>
-              <th
-                scope="col"
-                className="w-24 border border-border px-2 py-3 font-medium"
-              >
-                진료실
-              </th>
-              {scheduleWeekdays.map((day) => (
+        <div className="side-bar-gutter-escape">
+          <table className="w-full table-fixed border-collapse text-center text-body">
+            <caption className="sr-only">원장님별 요일 진료</caption>
+            <thead className="bg-secondary text-label md:text-body">
+              <tr>
                 <th
-                  key={day.key}
                   scope="col"
-                  className="border border-border px-1 py-3 font-medium"
+                  className="w-24 border border-border px-2 py-3 font-medium"
                 >
-                  {day.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {doctorMembers.map((doctor) => (
-              <tr key={doctor.id}>
-                <th
-                  scope="row"
-                  className="border border-border bg-card px-2 py-3 text-label font-medium md:text-body"
-                >
-                  {doctor.roomNumber}진료실
-                  <span className="block font-normal text-muted-foreground">
-                    {doctor.name}
-                  </span>
+                  진료실
                 </th>
                 {scheduleWeekdays.map((day) => (
-                  <WeeklyScheduleCell
+                  <th
                     key={day.key}
-                    status={
-                      doctor.weeklySchedule?.find(
-                        (item) => item.day === day.key,
-                      )?.status ?? "open"
-                    }
-                  />
+                    scope="col"
+                    className="border border-border px-1 py-3 font-medium"
+                  >
+                    {day.label}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {doctorMembers.map((doctor) => (
+                <tr key={doctor.id}>
+                  <th
+                    scope="row"
+                    className="border border-border bg-card px-2 py-3 text-label font-medium md:text-body"
+                  >
+                    {doctor.roomNumber}진료실
+                    <span className="block font-normal text-muted-foreground">
+                      {doctor.name}
+                    </span>
+                  </th>
+                  {scheduleWeekdays.map((day) => (
+                    <WeeklyScheduleCell
+                      key={day.key}
+                      status={
+                        doctor.weeklySchedule?.find(
+                          (item) => item.day === day.key,
+                        )?.status ?? "open"
+                      }
+                    />
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </main>
   );

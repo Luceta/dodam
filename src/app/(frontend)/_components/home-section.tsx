@@ -25,7 +25,7 @@ export function HomeSection({
     <section aria-labelledby={`${id}-title`}>
       <div
         className={cn(
-          "mx-auto w-full max-w-5xl px-4 py-10 md:px-6 md:py-16",
+          "mx-auto w-full max-w-5xl px-4 side-bar-gutter py-10 md:px-6 md:py-16",
           className,
         )}
       >

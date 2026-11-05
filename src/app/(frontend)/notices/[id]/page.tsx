@@ -63,7 +63,7 @@ export default async function Page({ params }: PageProps<"/notices/[id]">) {
   return (
     <main
       id="main"
-      className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 md:px-6 md:py-10"
+      className="mx-auto w-full max-w-3xl flex-1 px-4 side-bar-gutter py-6 md:px-6 md:py-10"
     >
       <Breadcrumb items={[list, { label: notice.title }]} />
       <article className="mt-4">

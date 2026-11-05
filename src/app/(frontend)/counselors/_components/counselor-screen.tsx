@@ -18,7 +18,7 @@ export async function CounselorScreen({ member }: { member: StaffMember }) {
   return (
     <main
       id="main"
-      className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-6 md:py-10"
+      className="mx-auto w-full max-w-5xl flex-1 px-4 side-bar-gutter py-6 md:px-6 md:py-10"
     >
       <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start lg:gap-12">
         <div className="flex flex-col items-start gap-2">

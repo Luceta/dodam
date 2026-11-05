@@ -22,6 +22,33 @@
   }
 }
 
+/* 오른쪽 고정 바(SideBarShell, F014)가 본문을 가리지 않게 바 폭 + 바 오른쪽 간격 + 8px 만큼 본문 오른쪽을 비운다.
+   1280px(xl) 이상은 본문(max-w-5xl)이 바보다 안쪽이라 비우지 않는다 [사용자 결정 2026-11-05: 바는 모든 폭에 두고 여백으로 피한다].
+   바 크기 clamp 는 side-bar-shell.tsx 와 같은 값이다. 바꾸면 둘 다 바꾼다. */
+/* 레이어 밖 규칙이라 같은 요소의 px-4·md:px-6(유틸리티 레이어)보다 우선한다 */
+@media (width < 80rem) {
+  .side-bar-gutter {
+    padding-right: calc(
+      clamp(3.625rem, calc(1.23vw + 3.025rem), 4.5rem) +
+        clamp(0.5rem, 1vw, 0.75rem) + 0.5rem
+    );
+  }
+}
+
+/* 768px 미만에서 칸이 많은 표(오시는 길 진료시간·원장님별 진료 요일)는 위 여백을 되돌려 원래 폭(오른쪽 16px)을 쓴다.
+   칸이 좁아져 "오전만"이 넘치던 것을 막는다. 스크롤 중 표가 바 높이를 지날 때 마지막 열이 잠깐 가려진다 [사용자 결정 2026-11-06]. */
+@media (width < 48rem) {
+  .side-bar-gutter-escape {
+    margin-right: calc(
+      1rem -
+        (
+          clamp(3.625rem, calc(1.23vw + 3.025rem), 4.5rem) +
+            clamp(0.5rem, 1vw, 0.75rem) + 0.5rem
+        )
+    );
+  }
+}
+
 /* 저대비 면(1.10~1.24) 구조라 고대비 설정에서 경계를 끌어올린다 */
 @media (prefers-contrast: more) {
   :root {

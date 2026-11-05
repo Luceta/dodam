@@ -21,7 +21,7 @@ export async function ContactSection() {
 
   return (
     <section aria-labelledby="contact-title" className="border-t border-input">
-      <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-2 px-4 py-10 text-center md:px-6 md:py-16">
+      <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-2 px-4 side-bar-gutter py-10 text-center md:px-6 md:py-16">
         <p id="contact-title" className="text-label text-muted-foreground">
           대표전화
         </p>

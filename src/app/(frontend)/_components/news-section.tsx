@@ -41,7 +41,7 @@ export async function NewsSection() {
 
   return (
     <section aria-labelledby="news-title">
-      <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-10 md:px-6 md:py-16 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
+      <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 side-bar-gutter py-10 md:px-6 md:py-16 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
         <div className="flex flex-col gap-2">
           <h2
             id="news-title"

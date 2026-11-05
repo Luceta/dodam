@@ -16,7 +16,7 @@ export async function Hero() {
 
   return (
     <section aria-labelledby="hero-title">
-      <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-10 md:px-6 md:py-16 lg:grid-cols-[0.85fr_1.35fr] lg:items-center lg:gap-10">
+      <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 side-bar-gutter py-10 md:px-6 md:py-16 lg:grid-cols-[0.85fr_1.35fr] lg:items-center lg:gap-10">
         <div className="flex flex-col items-start gap-4">
           <h1
             id="hero-title"
