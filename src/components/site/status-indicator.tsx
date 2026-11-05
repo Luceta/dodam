@@ -12,6 +12,11 @@ const dotVariants = cva("shrink-0 rounded-full", {
       open: "size-2.5 bg-primary", // status-open = main
       break: "size-2.5 bg-brand-accent", // status-break = brand-accent
       closed: "size-2.5 bg-brand-accent-text", // status-closed = dark rust
+      // 반만 하는 날(예: 오전만): 녹슨 주황 테두리 + 왼쪽 절반만 연한 호박색. 모양으로도 "반"이 보여
+      // 색을 구분하기 어려워도 휴진(꽉 찬 점)과 다르게 읽힌다. 테두리 대비: 라이트 4.96 / 다크 5.10.
+      // 다크에서는 연한 호박색이 어두워지므로 채움도 테두리 색으로 한다
+      partial:
+        "size-2.5 border border-brand-accent-text bg-[linear-gradient(90deg,var(--brand-accent-soft)_50%,transparent_50%)] dark:bg-[linear-gradient(90deg,var(--brand-accent-text)_50%,transparent_50%)]",
     },
   },
 })
