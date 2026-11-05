@@ -7,12 +7,13 @@ import type { Banner } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 
 // 홈 사진 캐러셀(PRD F003). 페이드로 넘기고 일시정지 버튼은 두지 않는다(사용자 결정 2026-10-27, WCAG 2.2.2 위험은 확인 필요 22번).
-// 키보드 포커스가 안에 있으면 멈추고, 탭이 보이지 않을 때도 멈춘다. 마우스를 올렸을 때는 멈추지 않는다
-// (데스크톱에서 사진이 화면 오른쪽 절반을 차지해 커서가 머물면 넘어가지 않는 것처럼 보였다, 사용자 요청 2026-11-05).
+// 마우스를 올리거나 안에 키보드 포커스가 있으면 멈추고, 탭이 보이지 않을 때도 멈춘다(PRD 6장, WCAG 2.2.2 보완).
+// 마우스를 치우면 다시 넘어간다.
 // prefers-reduced-motion 이면 자동으로 넘기지 않고 첫 장에 머문다(점으로 직접 넘길 수는 있다).
 // 사진 아래 점은 사진 위치 이름을 읽어 준다. 위치 이름 글자는 사용자 요청으로 화면에 쓰지 않는다.
 // 점은 작게(6px, 현재 장은 16px 막대) 그리고 사진 가운데 아래에 붙인다. 누르는 영역은 44px 를 유지하되
 // 겉으로는 점만 보이게 하고, 키보드 포커스 표시도 점 둘레에만 그린다(사용자 요청 2026-11-05).
+// 누르는 영역은 가로 28px·세로 44px 다(사용자 결정 2026-11-05, WCAG 2.5.8 최소 24px 충족).
 
 /** 넘김 간격(ms). 6~7초 안의 정확한 값은 확인 필요 21번 */
 const INTERVAL_MS = 6500;
@@ -50,6 +51,8 @@ function PhotoCarousel({ banners }: { banners: readonly Banner[] }) {
   return (
     <div
       className="order-first flex flex-col lg:order-none"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget))
