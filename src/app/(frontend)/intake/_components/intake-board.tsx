@@ -1,0 +1,170 @@
+import { Lock } from "lucide-react";
+import Link from "next/link";
+import { useId } from "react";
+
+import { EmptyState } from "@/components/site/empty-state";
+import { ListCell, ListRow, ListTable } from "@/components/site/list-table";
+import { Pagination } from "@/components/site/pagination";
+import { StatusIndicator } from "@/components/site/status-indicator";
+import type { IntakeCopy, Notice } from "@/lib/content/types";
+import { clinicInfo } from "@/lib/dummy/clinic-info";
+import type { PublicIntakeListItem } from "@/lib/intake/types";
+import { toKstDate } from "@/lib/kst";
+import { cn } from "@/lib/utils";
+import { IntakeWriteButton } from "./intake-write-button";
+import { intakeStatusLabel, intakeStatusTone } from "./status";
+
+const columns = [
+  { key: "status", header: "상태", className: "w-28" },
+  { key: "title", header: "제목" },
+  { key: "author", header: "작성자", className: "w-36" },
+  { key: "date", header: "작성일", className: "w-32" },
+] as const;
+
+// 날짜는 공지 목록과 같은 절대 날짜(YYYY.MM.DD)다
+function DateText({ value }: { value: Notice["publishedAt"] }) {
+  const date = toKstDate(value);
+  return <time dateTime={date}>{date.replaceAll("-", ".")}</time>;
+}
+
+function NoticeBadge({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "shrink-0 rounded-sm border border-input bg-card px-2 text-caption font-medium text-foreground",
+        className,
+      )}
+    >
+      공지
+    </span>
+  );
+}
+
+// 접수 게시판(PRD 11-1): 고정 공지(구분 "초진접수") → 글 목록 → 페이지 번호 + 글쓰기.
+// PC 는 표(상태·제목·작성자·작성일), 모바일은 카드 두 줄(제목 / 상태·작성자·작성일).
+// 마감 중에도 목록과 기존 글은 그대로 보이고 열 수 있다. 공지·글은 펼치지 않고 각 화면으로 간다.
+// 0건 안내 문구는 원문이 없어 자리 표시다(확인 필요 30번). 쪽 이동·0건 판단은 Task 014.
+function IntakeBoard({
+  isOpen,
+  copy,
+  pinnedNotices,
+  items,
+  currentPage,
+  totalPages,
+}: {
+  isOpen: boolean;
+  copy: Pick<IntakeCopy, "nextOpenAt" | "closedNotice">;
+  pinnedNotices: readonly Notice[];
+  items: readonly PublicIntakeListItem[];
+  currentPage: number;
+  totalPages: number;
+}) {
+  // 한 화면에 여러 상태를 그리는 검토 페이지에서도 id 가 겹치지 않게 한다
+  const titleId = useId();
+
+  return (
+    <section aria-labelledby={titleId}>
+      <div className="flex flex-col gap-1 md:flex-row md:items-end md:justify-between">
+        <h2
+          id={titleId}
+          className="font-heading text-heading font-bold text-foreground"
+        >
+          접수 게시판
+        </h2>
+        <p className="text-label text-muted-foreground">
+          비밀글은 작성자와 병원만 볼 수 있어요
+        </p>
+      </div>
+
+      {pinnedNotices.length > 0 || items.length > 0 ? (
+        <div className="mt-4">
+          <ListTable caption="초진 접수 게시판 글 목록" columns={columns}>
+            {pinnedNotices.map((notice) => (
+              // 스톤 블록 위라 글자는 text-foreground 만 쓴다(component-patterns 8.3)
+              <ListRow
+                key={notice.id}
+                className="flex flex-wrap items-center gap-x-3 bg-secondary text-foreground md:table-row"
+              >
+                <ListCell className="hidden md:table-cell">
+                  <NoticeBadge />
+                </ListCell>
+                <ListCell className="w-full md:w-auto">
+                  <Link
+                    href={`/notices/${notice.id}`}
+                    className="flex min-h-11 items-center gap-2 font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <NoticeBadge className="md:hidden" />
+                    {notice.title}
+                  </Link>
+                </ListCell>
+                <ListCell className="inline-block text-label md:table-cell md:text-body">
+                  {clinicInfo.clinicNames[0]}
+                </ListCell>
+                <ListCell className="inline-block text-label md:table-cell md:text-body">
+                  <DateText value={notice.publishedAt} />
+                </ListCell>
+              </ListRow>
+            ))}
+            {items.map((item) => (
+              <ListRow
+                key={item.publicId}
+                className="flex flex-wrap items-center gap-x-3 md:table-row"
+              >
+                <ListCell className="inline-block md:table-cell">
+                  <StatusIndicator tone={intakeStatusTone[item.status]}>
+                    {intakeStatusLabel[item.status]}
+                  </StatusIndicator>
+                </ListCell>
+                <ListCell className="order-first w-full md:order-none md:w-auto">
+                  <Link
+                    href={`/intake/${item.publicId}`}
+                    className="flex min-h-11 items-center gap-2 text-foreground transition-colors hover:text-main-hover focus-visible:ring-2 focus-visible:ring-ring active:text-main-hover"
+                  >
+                    {item.isSecret ? (
+                      <>
+                        <Lock
+                          aria-hidden
+                          className="size-4 shrink-0"
+                          strokeWidth={1.5}
+                        />
+                        <span className="sr-only">비밀글</span>
+                      </>
+                    ) : null}
+                    <span className="truncate">{item.title}</span>
+                  </Link>
+                </ListCell>
+                <ListCell className="inline-block text-label text-muted-foreground md:table-cell md:text-body md:text-foreground">
+                  {item.maskedAuthor}
+                </ListCell>
+                <ListCell className="inline-block text-label text-muted-foreground md:table-cell md:text-body md:text-foreground">
+                  <DateText value={item.receivedAt} />
+                </ListCell>
+              </ListRow>
+            ))}
+          </ListTable>
+        </div>
+      ) : null}
+
+      {items.length === 0 ? (
+        <EmptyState className="mt-4">
+          [접수 글 0건 안내 문구 — 확인 필요 30번]
+        </EmptyState>
+      ) : null}
+
+      <div className="mt-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        {items.length > 0 ? (
+          <Pagination
+            current={currentPage}
+            total={totalPages}
+            hrefFor={(page) => `/intake?page=${page}`}
+          />
+        ) : (
+          <span aria-hidden />
+        )}
+        <IntakeWriteButton isOpen={isOpen} copy={copy} />
+      </div>
+    </section>
+  );
+}
+
+export { IntakeBoard };
