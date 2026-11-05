@@ -25,7 +25,7 @@ export default async function Page() {
       <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">
         자주 묻는 질문
       </h1>
-      <p className="mt-2 text-body text-muted-foreground md:text-body-lg">
+      <p className="mt-2 text-body text-muted-foreground">
         더 궁금한 점은 전화나 카카오톡으로 물어봐 주세요.
       </p>
 
