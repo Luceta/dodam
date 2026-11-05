@@ -33,10 +33,10 @@ function SectionTitle({ id, children }: { id: string; children: string }) {
   );
 }
 
-// 오시는 길(F011, F002). 지도 표시 방식은 확인 필요 35번, 주소 표기는 34번, 진료 요일 값은 24번이다.
+// 오시는 길(F011). 원장님별 진료 요일 표는 모든 열을 가운데 정렬한다(진료실 열 포함, 사용자 요청 2026-11-05).
+// 지도 표시 방식은 확인 필요 35번, 주소 표기는 34번, 진료 요일 값은 24번이다.
 // 지도 앱 링크 버튼과 "Tel." 줄은 두지 않는다(사용자 결정 2026-11-05, 전화번호는 전화하기 버튼과 같은 정보).
 // 이번 달 진료 일정 한 줄의 "일정 보기"는 진료 일정 팝업을 연다(Task 013, 노출 중인 팝업이 있을 때만).
-// 진료 상태는 진료시간 제목 옆에 요청 시점으로 계산해 보인다(Task 009, F002).
 export default async function Page() {
   const [clinicInfo, clinicHours, doctorMembers] = await Promise.all([
     getClinicInfo(),
@@ -67,7 +67,7 @@ export default async function Page() {
           ) : (
             <PhotoPlaceholder
               alt="병원 위치 지도 자리"
-              className="aspect-[4/3] w-full"
+              className="aspect-[4/3] w-full md:aspect-[16/9] lg:aspect-[4/3]"
             />
           )}
           {/* 주소와 바로 쓰는 동작(복사·전화)을 지도 바로 아래 한 묶음으로 둔다 */}
@@ -88,7 +88,7 @@ export default async function Page() {
         <div className="flex flex-col gap-10">
           <section
             aria-labelledby="loc-transit"
-            className="flex flex-col gap-3"
+            className="flex flex-col gap-4"
           >
             <SectionTitle id="loc-transit">오시는 법</SectionTitle>
             <ul className="flex flex-col gap-2 text-body text-foreground">
@@ -99,7 +99,7 @@ export default async function Page() {
             </ul>
           </section>
 
-          <section aria-labelledby="loc-hours" className="flex flex-col gap-3">
+          <section aria-labelledby="loc-hours" className="flex flex-col gap-4">
             <SectionTitle id="loc-hours">진료시간</SectionTitle>
             <table className="w-full border-collapse text-body">
               <caption className="sr-only">진료시간표</caption>
@@ -140,7 +140,7 @@ export default async function Page() {
             <tr>
               <th
                 scope="col"
-                className="w-24 border border-border px-1 py-3 text-left font-medium"
+                className="w-24 border border-border px-2 py-3 font-medium"
               >
                 진료실
               </th>
@@ -160,7 +160,7 @@ export default async function Page() {
               <tr key={doctor.id}>
                 <th
                   scope="row"
-                  className="border border-border bg-card px-2 py-3 text-left text-label font-medium"
+                  className="border border-border bg-card px-2 py-3 text-label font-medium"
                 >
                   {doctor.roomNumber}진료실
                   <span className="block font-normal text-muted-foreground">

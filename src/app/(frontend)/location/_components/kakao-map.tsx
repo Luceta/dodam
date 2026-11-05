@@ -74,7 +74,7 @@ function KakaoMap({ appKey, address }: { appKey: string; address: string }) {
   }
 
   return (
-    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-border">
+    <div className="relative aspect-[4/3] w-full overflow-hidden md:aspect-[16/9] lg:aspect-[4/3] rounded-lg border border-border">
       <Script
         src={`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(appKey)}&libraries=services&autoload=false`}
         strategy="afterInteractive"
