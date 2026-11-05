@@ -1,5 +1,6 @@
 // 초진 접수 글쓰기·수정의 입력 검증(PRD 11-1, 13-2). 서버가 다시 검사하는 기준이며 화면 검사와 같은 규칙이다.
 // 오류 문구는 원문이 없어 [대괄호] 자리 표시다(문구 마무리는 Task 017).
+// 글 비밀번호 문구만 잠정으로 썼다(확인 필요 12번, 사용자 요청으로 작성 2026-11-06).
 import { isValidPublicId } from "../ids"
 import { PASSWORD_MIN_LENGTH } from "./policy"
 
@@ -87,7 +88,7 @@ export function validateIntakeForm(
     errors.title = `[제목 ${TITLE_MAX_LENGTH}자 이하 안내 — 확인 필요]`
 
   if (options.mode === "new" && password.length < PASSWORD_MIN_LENGTH) {
-    errors.password = `[글 비밀번호 ${PASSWORD_MIN_LENGTH}자 이상 안내 — 확인 필요 12번]`
+    errors.password = `글 비밀번호를 ${PASSWORD_MIN_LENGTH}자 이상 입력해 주세요.`
   }
 
   if (!name) errors.name = "[이름 입력 안내 — 확인 필요]"

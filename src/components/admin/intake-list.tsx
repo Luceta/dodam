@@ -52,7 +52,7 @@ function AdminIntakeList({
       <IntakeSwitch isOpen={isOpen} />
 
       {items.length === 0 ? (
-        <EmptyState>[접수 글 0건 안내 문구 — 확인 필요 30번]</EmptyState>
+        <EmptyState>아직 접수된 초진 신청 글이 없습니다.</EmptyState>
       ) : (
         <>
           {/* 360px 에서는 행이 카드(제목 한 줄 + 다음 줄 나머지)로 바뀐다(ListTable) */}

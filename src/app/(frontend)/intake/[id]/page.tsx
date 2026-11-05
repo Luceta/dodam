@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { IntakeUnlockForm } from "@/app/(frontend)/intake/_components/intake-author-forms";
 import { IntakePageHeader } from "@/app/(frontend)/intake/_components/intake-page-header";
 import { IntakeAuthorView } from "@/app/(frontend)/intake/_components/intake-view";
-import { getDoctors } from "@/lib/content/queries";
+import { getClinicInfo, getDoctors } from "@/lib/content/queries";
 import { isValidPublicId } from "@/lib/ids";
 import { hasViewToken } from "@/lib/intake/access";
 import { getAuthorView, getLockedView } from "@/lib/intake/requests";
@@ -47,7 +47,10 @@ async function IntakeView({
     if (!view) notFound();
     return <IntakeAuthorView view={view} doctors={doctors} />;
   }
-  const locked = await getLockedView(id);
+  const [locked, clinicInfo] = await Promise.all([
+    getLockedView(id),
+    getClinicInfo(),
+  ]);
   if (!locked) notFound();
-  return <IntakeUnlockForm view={locked} />;
+  return <IntakeUnlockForm view={locked} clinicPhone={clinicInfo.phone} />;
 }

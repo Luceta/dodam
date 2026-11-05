@@ -78,7 +78,8 @@ export default async function Page({ params }: PageProps<"/notices/[id]">) {
           {clinicInfo.clinicNames[0]}
         </p>
         <div className="mt-8 border-t border-border pt-8 text-body text-foreground">
-          <p>{notice.body}</p>
+          {/* 원문 줄바꿈을 그대로 보인다. 본문이 없는 공지(제목만)는 빈 칸이다 */}
+          <p className="whitespace-pre-line break-words">{notice.body}</p>
         </div>
       </article>
 

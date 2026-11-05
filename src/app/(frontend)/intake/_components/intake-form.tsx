@@ -14,6 +14,7 @@ import { Input, Textarea } from "@/components/site/input";
 import { LinkButton } from "@/components/site/link-button";
 import type { IntakeCopy, StaffMember } from "@/lib/content/types";
 import type { AuthorIntakeView } from "@/lib/intake/types";
+import { PASSWORD_MIN_LENGTH } from "@/lib/intake/policy";
 import { MEMO_MAX_LENGTH, type IntakeDraft } from "@/lib/intake/validate";
 import { formatKstDateTime } from "@/lib/kst";
 import { doctorLabel } from "@/lib/intake/doctor-label";
@@ -127,8 +128,8 @@ function IntakeForm({
   const initial = (
     field: Exclude<keyof IntakeDraft & keyof AuthorIntakeView, "isSecret">,
   ) => draft?.[field] ?? (values?.[field] as string | undefined);
-  const passwordHint =
-    "내 글을 다시 보거나 고칠 때 씁니다. 회원가입은 없습니다. [글 비밀번호 규칙 — 확인 필요 12번]";
+  // 규칙 문구는 잠정(확인 필요 12번, 사용자 요청으로 작성 2026-11-06). 검증은 길이만 본다(validate.ts)
+  const passwordHint = `내 글을 다시 보거나 고칠 때 씁니다. 회원가입은 없습니다. ${PASSWORD_MIN_LENGTH}자 이상이면 숫자·글자·기호 모두 쓸 수 있습니다.`;
 
   return (
     <SiteCard className="max-w-3xl">

@@ -177,10 +177,11 @@ export default function Page() {
       {/* 글 보기는 /intake/[id] 와 같은 컴포넌트다. 2단계·오류는 이 페이지에서만 본다 */}
       <StateSection id="state-detail" title="상세 — 내 글 보기 (1단계)">
         <div className="grid gap-6 lg:grid-cols-2">
-          <IntakeLockedView view={lockedView} />
+          <IntakeLockedView view={lockedView} clinicPhone={clinicInfo.phone} />
           <IntakeLockedView
             view={lockedView}
-            error="[비밀번호가 틀렸을 때 문구 — 확인 필요 12번]"
+            clinicPhone={clinicInfo.phone}
+            error="비밀번호가 맞지 않습니다. 확인하고 다시 입력해 주세요."
           />
         </div>
       </StateSection>
@@ -192,16 +193,17 @@ export default function Page() {
         </div>
       </StateSection>
 
-      {/* 글쓰기는 /intake/new·/intake/[id]/edit 와 같은 컴포넌트다. 오류 문구는 원문이 없어 자리 표시(확인 필요 30번) */}
+      {/* 글쓰기는 /intake/new·/intake/[id]/edit 와 같은 컴포넌트다. 오류 문구는 검토용 예시다 */}
       <StateSection id="state-write" title="작성 — 글쓰기 (새 글 · 오류 상태)">
         <IntakeForm
           mode="new"
           copy={intakeCopy}
           doctors={doctorMembers}
           errors={{
-            title: "[필수 항목 오류 문구 — 확인 필요 30번]",
-            residentIdFront7: "[형식 오류 문구 — 확인 필요 30번]",
-            consent: "[동의 필수 오류 문구 — 확인 필요 30번]",
+            title: "제목을 입력해 주세요.",
+            residentIdFront7:
+              "주민등록번호 앞 7자리를 900101-1 형식으로 입력해 주세요.",
+            consent: "개인정보 수집·이용에 동의해 주세요.",
           }}
         />
       </StateSection>
