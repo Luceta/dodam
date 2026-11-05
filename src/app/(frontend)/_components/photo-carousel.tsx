@@ -15,8 +15,8 @@ import { cn } from "@/lib/utils";
 // 겉으로는 점만 보이게 하고, 키보드 포커스 표시도 점 둘레에만 그린다(사용자 요청 2026-11-05).
 // 누르는 영역은 가로 28px·세로 44px 다(사용자 결정 2026-11-05, WCAG 2.5.8 최소 24px 충족).
 
-/** 넘김 간격(ms). 6~7초 안의 정확한 값은 확인 필요 21번 */
-const INTERVAL_MS = 6500;
+/** 넘김 간격(ms). 2초 [사용자 결정 2026-11-05, 확인 필요 21번 답] */
+const INTERVAL_MS = 2000;
 
 function PhotoCarousel({ banners }: { banners: readonly Banner[] }) {
   const [current, setCurrent] = useState(0);
