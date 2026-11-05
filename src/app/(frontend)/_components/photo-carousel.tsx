@@ -7,9 +7,12 @@ import type { Banner } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 
 // 홈 사진 캐러셀(PRD F003). 페이드로 넘기고 일시정지 버튼은 두지 않는다(사용자 결정 2026-10-27, WCAG 2.2.2 위험은 확인 필요 22번).
-// 마우스를 올리거나 안에 포커스가 있으면 멈추고, 탭이 보이지 않을 때도 멈춘다.
+// 키보드 포커스가 안에 있으면 멈추고, 탭이 보이지 않을 때도 멈춘다. 마우스를 올렸을 때는 멈추지 않는다
+// (데스크톱에서 사진이 화면 오른쪽 절반을 차지해 커서가 머물면 넘어가지 않는 것처럼 보였다, 사용자 요청 2026-11-05).
 // prefers-reduced-motion 이면 자동으로 넘기지 않고 첫 장에 머문다(점으로 직접 넘길 수는 있다).
 // 사진 아래 점은 사진 위치 이름을 읽어 준다. 위치 이름 글자는 사용자 요청으로 화면에 쓰지 않는다.
+// 점은 작게(6px, 현재 장은 16px 막대) 그리고 사진 가운데 아래에 붙인다. 누르는 영역은 44px 를 유지하되
+// 겉으로는 점만 보이게 하고, 키보드 포커스 표시도 점 둘레에만 그린다(사용자 요청 2026-11-05).
 
 /** 넘김 간격(ms). 6~7초 안의 정확한 값은 확인 필요 21번 */
 const INTERVAL_MS = 6500;
@@ -46,9 +49,7 @@ function PhotoCarousel({ banners }: { banners: readonly Banner[] }) {
 
   return (
     <div
-      className="order-first flex flex-col gap-2 lg:order-none"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      className="order-first flex flex-col lg:order-none"
       onFocus={() => setPaused(true)}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget))
@@ -68,13 +69,17 @@ function PhotoCarousel({ banners }: { banners: readonly Banner[] }) {
             <Photo
               image={banner.image}
               priority={index === 0}
+              sizes="(min-width: 1024px) 600px, 100vw"
               className="h-full w-full"
             />
           </div>
         ))}
       </div>
       {banners.length > 1 ? (
-        <ol aria-label="사진 위치" className="flex items-center justify-end">
+        <ol
+          aria-label="사진 위치"
+          className="-mb-2 flex items-center justify-center"
+        >
           {banners.map((banner, index) => (
             <li key={banner.id}>
               <button
@@ -82,15 +87,17 @@ function PhotoCarousel({ banners }: { banners: readonly Banner[] }) {
                 aria-label={`${banner.locationLabel} 사진 보기`}
                 aria-current={index === current ? "true" : undefined}
                 onClick={() => setCurrent(index)}
-                className="group flex min-h-11 min-w-11 items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:ring-ring"
+                className="group flex h-11 w-7 items-center justify-center outline-none"
               >
                 <span
                   aria-hidden
-                  className={
+                  className={cn(
+                    "block h-1.5 rounded-full transition-all duration-300 motion-reduce:transition-none",
+                    "group-focus-visible:outline-2 group-focus-visible:outline-offset-4 group-focus-visible:outline-ring",
                     index === current
-                      ? "h-2 w-6 rounded-full bg-primary"
-                      : "size-2 rounded-full bg-input group-hover:bg-muted-foreground"
-                  }
+                      ? "w-4 bg-primary"
+                      : "w-1.5 bg-input group-hover:bg-muted-foreground",
+                  )}
                 />
               </button>
             </li>
