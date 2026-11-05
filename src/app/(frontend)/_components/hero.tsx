@@ -25,7 +25,8 @@ export async function Hero() {
             <span className="block">전문의 3인이</span>
             <span className="block">함께 진료합니다</span>
           </h1>
-          <p className="text-body text-muted-foreground md:text-body-lg">
+          {/* 한글 낱말이 중간에서 끊기지 않게 낱말 단위로 줄을 바꾼다(예: "뉴로모듈레이 / 션") */}
+          <p className="break-keep text-body text-muted-foreground md:text-body-lg">
             약물치료 외에도 인지행동치료와 뉴로모듈레이션 등 전문치료를 함께
             찾습니다.
           </p>
