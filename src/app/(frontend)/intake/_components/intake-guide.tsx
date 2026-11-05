@@ -21,31 +21,28 @@ function IntakeStatusBox({ nextOpenAt }: { nextOpenAt: IsoDateTime }) {
   );
 }
 
-// "초진은 이렇게 진행돼요" 4단계. 모바일 한 열 → 태블릿 두 열 → 데스크톱 네 열
-function IntakeSteps({ nextOpenAt }: { nextOpenAt: IsoDateTime }) {
-  const steps = [
-    {
-      title: "접수일 확인",
-      body: "2개월마다 접수합니다. 접수 시작일은 미리 공지합니다.",
-      note: `다음 접수 · ${formatKstDateTime(nextOpenAt)}`,
-    },
-    {
-      title: "게시판에 신청 글 쓰기",
-      body: "아래 글쓰기에서 신청 글을 남기고 글 비밀번호를 정합니다. 회원가입은 없습니다.",
-      note: "꼭 비밀글로, 제목에는 개인정보를 쓰지 마세요",
-    },
-    {
-      title: "병원에서 연락",
-      body: "남겨 주신 순서대로 연락드려 예약을 잡습니다.",
-      note: "대기 접수는 앞선 예약이 취소되면 연락드립니다",
-    },
-    {
-      title: "첫 진료",
-      body: "예약한 날 내원합니다.",
-      note: "토요일은 초진 진료가 어렵습니다",
-    },
-  ];
+// "초진은 이렇게 진행돼요" 4단계. 카드 네 장 대신 테두리 상자 하나에 나눔선으로 단계를 잇는다.
+// 모바일·태블릿은 위아래 목록(본문을 번호 오른쪽 줄에 맞춤) → 데스크톱은 네 칸(세로 나눔선)
+const intakeSteps = [
+  {
+    title: "접수일 확인",
+    body: "2개월마다 접수합니다. 접수 시작일은 미리 공지합니다.",
+  },
+  {
+    title: "게시판에 신청 글 쓰기",
+    body: "아래 글쓰기에서 신청 글을 남기고 글 비밀번호를 정합니다. 회원가입은 없습니다.",
+  },
+  {
+    title: "병원에서 연락",
+    body: "남겨 주신 순서대로 연락드려 예약을 잡습니다.",
+  },
+  {
+    title: "첫 진료",
+    body: "예약한 날 내원합니다.",
+  },
+] as const;
 
+function IntakeSteps() {
   return (
     <section aria-labelledby="intake-steps-title">
       <h2
@@ -54,10 +51,10 @@ function IntakeSteps({ nextOpenAt }: { nextOpenAt: IsoDateTime }) {
       >
         초진은 이렇게 진행돼요
       </h2>
-      <ol className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-        {steps.map((step, index) => (
-          <li key={step.title}>
-            <SiteCard className="flex h-full flex-col gap-2 p-4 md:p-4">
+      <SiteCard className="mt-3 p-0 md:p-0">
+        <ol className="divide-y divide-border lg:grid lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+          {intakeSteps.map((step, index) => (
+            <li key={step.title} className="flex flex-col gap-1 p-4 lg:p-5">
               <p className="flex items-center gap-3">
                 <span
                   aria-hidden
@@ -68,14 +65,14 @@ function IntakeSteps({ nextOpenAt }: { nextOpenAt: IsoDateTime }) {
                 <span className="sr-only">{index + 1}단계</span>
                 <b className="text-body text-foreground">{step.title}</b>
               </p>
-              <p className="text-label text-foreground">{step.body}</p>
-              <p className="text-label font-medium text-brand-accent-text">
-                {step.note}
+              {/* 번호(32px) + 간격(12px)만큼 들여 제목 글줄에 맞춘다. 네 칸에서는 칸이 좁아 들이지 않는다 */}
+              <p className="pl-11 text-label text-muted-foreground lg:mt-1 lg:pl-0">
+                {step.body}
               </p>
-            </SiteCard>
-          </li>
-        ))}
-      </ol>
+            </li>
+          ))}
+        </ol>
+      </SiteCard>
     </section>
   );
 }

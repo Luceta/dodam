@@ -21,7 +21,7 @@ const PAGE_SIZE = 10;
 
 // 초진 접수 목록(PRD 11-1, F013). 마감 스위치·접수 글·게시일이 지난 고정 공지를 요청마다 읽는다(PRD 13-2).
 // 목록에는 제목·가린 작성자·작성일·상태만 담는다(PRD 13-1). 쪽은 ?page= 로 고른다.
-// 빨리 보이게 나눈다: 제목·안내 4단계는 바로(캐시된 코드 데이터), 마감 상자와 게시판만 DB 를 읽은 뒤 채운다.
+// 빨리 보이게 나눈다: 제목은 바로(캐시된 코드 데이터), 안내 4단계는 데이터 없이 바로, 마감 상자와 게시판만 DB 를 읽은 뒤 채운다.
 // 게시판 자리는 기다리는 동안 회색 줄로 채운다. 마감 스위치는 두 영역이 함께 써도 요청마다 한 번만 읽는다(settings.ts).
 export default function Page({ searchParams }: PageProps<"/intake">) {
   return (
@@ -34,7 +34,7 @@ export default function Page({ searchParams }: PageProps<"/intake">) {
       </Suspense>
 
       <div className="mt-8">
-        <IntakeStepsSection />
+        <IntakeSteps />
       </div>
 
       <div className="mt-10">
@@ -65,12 +65,6 @@ async function IntakeHeader() {
       {!isOpen && <IntakeStatusBox nextOpenAt={intakeCopy.nextOpenAt} />}
     </div>
   );
-}
-
-// 안내 4단계: 캐시된 코드 데이터만 읽어 첫 화면에 바로 그린다
-async function IntakeStepsSection() {
-  const intakeCopy = await getIntakeCopy();
-  return <IntakeSteps nextOpenAt={intakeCopy.nextOpenAt} />;
 }
 
 function IntakeHeading() {
