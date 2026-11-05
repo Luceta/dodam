@@ -17,7 +17,7 @@ export default async function Page() {
       className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-6 md:py-10"
     >
       <Breadcrumb items={[{ label: "내부시설" }]} />
-      <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground md:text-display-1">
+      <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">
         내부시설
       </h1>
       <p className="mt-2 text-body text-muted-foreground">

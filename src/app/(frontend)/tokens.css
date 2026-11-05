@@ -67,6 +67,10 @@
   --color-instagram-violet: #6600ff;
   --color-instagram-glyph: #ffffff;
 
+  /* 내부시설 사진 크게 보기 전용(사용자 결정 2026-11-06). 사진이 돋보이게 라이트·다크 모두 검은 배경에 흰 글자다. 다른 곳에 쓰지 않는다 */
+  --color-photo-viewer: #000000;
+  --color-photo-viewer-foreground: #ffffff;
+
   /* 텍스트 스케일 — tokens.json type.groups. text-display-1 ~ text-caption 유틸리티가 된다 */
   --text-display-1: 3rem;
   --text-display-1--line-height: 3.5rem;

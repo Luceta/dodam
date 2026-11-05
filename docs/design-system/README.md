@@ -210,6 +210,8 @@ shadcn base-nova 의 기본값은 `--radius: 0.625rem`(10px, 프리셋 작게 0.
 
 예외: 외부 서비스로 가는 링크(카카오톡·네이버 블로그·인스타그램)는 알아보기 쉽게 Simple Icons 브랜드 로고(`react-icons/si`)를 **브랜드 색 타일**(앱 아이콘 모양, 모서리 28%) 안에 둡니다(`ContactIcon`). 카카오톡은 노란 원(`bg-kakao`, #FEE500) 안에 와이어프레임의 둥근 말풍선(`KakaoBubbleIcon`)을, 네이버 블로그는 초록 타일(`bg-naver`, #03C75A) 안에 흰 N을, 인스타그램은 skill-icons 컬러 앱 아이콘(`InstagramColorIcon`, 그라데이션 색은 `--color-instagram-*`)을 씁니다. 이 색들은 이 항목들 밖에는 쓰지 않습니다. 같은 id 의 그라데이션이 한 화면에 여러 개이면 첫 번째가 숨겨진 영역(닫힌 모바일 메뉴)에 있을 때 보이는 아이콘까지 비므로 인스타그램 아이콘은 `useId`로 id 를 따로 만듭니다. 흰 바탕 위 노랑 로고는 대비가 약 1.3:1이라 로고만 칠하지 않고 타일로 둡니다. 로고에 굵기(`strokeWidth`)는 넘기지 않습니다.
 
+예외: 내부시설 사진 크게 보기(`/facilities`)는 사진이 돋보이게 라이트·다크 모두 검은 배경(`bg-photo-viewer/90`, #000000)과 흰 글자·버튼(`text-photo-viewer-foreground`, #FFFFFF)을 씁니다. 이 화면 밖에는 쓰지 않습니다(사용자 결정 2026-11-06).
+
 ---
 
 ## 토큰 ↔ tokens.css 이름 대응
