@@ -12,9 +12,7 @@ PRD 12장 데이터 모델의 타입 계약이다. 필드 이름은 PRD 표와 �
 | `src/lib/content/queries.ts` | `ContentProvider` 1차 구현(코드 데이터 조회). 화면은 이 파일의 함수만 부른다 |
 | `src/lib/content/data/` | PRD 7장 원문 코드 데이터 11종과 코드 고정 값(`programs`, `care-areas`) |
 | `src/lib/content/hours.ts` | 진료시간으로 화면 문구("오전 10:00 - 오후 07:00")를 만드는 함수 |
-| `src/lib/clinic-status/index.ts` | 진료 상태 계산 `getClinicStatus`(경계값 테스트 `index.test.ts`, `pnpm test`) |
 | `src/lib/intake/types.ts` | PRD 12-1·12-3 저장 모델과 화면별 응답 타입 |
-| `src/lib/clinic-status/types.ts` | 진료 상태 타입과 `GetClinicStatus` 시그니처 |
 | `src/lib/ids.ts` | 주소 id 형식과 검증 함수 |
 | `src/lib/kst.ts` | 날짜·시각 형식 검증 생성 함수와 KST 변환 |
 | `src/lib/__type-tests__/types.check.ts` | 타입 수준 검증(`pnpm exec tsc --noEmit`으로 확인) |
@@ -109,7 +107,7 @@ PRD 11-1은 공개 목록에 비밀글 잠금 표시를 요구하므로 `PublicI
 
 - 모든 함수는 `async`이고 `"use cache"`를 둔다. `cacheLife("max")`와 `contentTags`의 `cacheTag`를 함께 쓴다.
 - 인자와 반환값은 직렬화 가능해야 한다.
-- 함수 안에서 `new Date()`, `cookies()`, `headers()`를 쓰지 않는다. 공지 게시일, 팝업 노출 기간, 진료 상태처럼 현재 시각이 필요한 비교는 호출하는 쪽이 요청 시점에 `<Suspense>` 안에서 한다.
+- 함수 안에서 `new Date()`, `cookies()`, `headers()`를 쓰지 않는다. 공지 게시일, 팝업 노출 기간처럼 현재 시각이 필요한 비교는 호출하는 쪽이 요청 시점에 `<Suspense>` 안에서 한다.
 - 데이터를 못 읽었을 때 조용히 빈 배열이나 빈 객체를 돌려주지 않는다.
 - `getNotices`와 `getNoticeById`는 게시 상태 공지(`PublishedNotice`)만 돌려준다. 게시일이 미래인지는 호출하는 쪽이 요청 시점에 `toKstDate`로 비교한다.
 - 2차에 저장 훅이 같은 태그를 만료시켜 갱신한다(F028).
@@ -117,7 +115,7 @@ PRD 11-1은 공개 목록에 비밀글 잠금 표시를 요구하므로 `PublicI
 
 ## 진료 상태
 
-`ClinicStatusKind`는 `open`(진료 중), `lunch`(점심시간), `closedHours`(진료 시간 아님), `closedDay`(휴진)이다. 시간 구간은 시작 포함·종료 미포함이고 판단 기준은 한국 표준시다. `GetClinicStatus(now, hours, closures)`는 순수 함수 시그니처이며 구현은 Task 009다.
+[사용자 결정 2026-11-05: 진료 상태 표시(F002) 삭제] 임시휴진·공휴일 데이터와 어드민 없이 시각만으로 계산하면 휴진일에도 "진료 중"이 뜰 수 있어 1차에서 뺐다. 계산 코드(`src/lib/clinic-status`)도 지웠다.
 
 ## 타입 검증
 
@@ -134,7 +132,7 @@ PRD 11-1은 공개 목록에 비밀글 잠금 표시를 요구하므로 `PublicI
 
 | 항목 | 상태 |
 | --- | --- |
-| 진료 상태 색 매핑 | 확인 필요 20번 |
+| 진료 상태 색 매핑 | 삭제로 해당 없음(2026-11-05) |
 | 공휴일을 휴진일에 넣는 시점 | 확인 필요 23번 |
 | 원장별 진료 요일 값 | 확인 필요 24번 |
 | 의료진 인사말·대표 자격 필드 | 확인 필요 35번. 필드를 만들지 않았다 |
