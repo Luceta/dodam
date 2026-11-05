@@ -169,7 +169,7 @@ export async function DoctorDetail({ doctor }: { doctor: StaffMember }) {
               key={group.category}
               className="rounded-lg border border-border bg-card p-5"
             >
-              <h3 className="text-label font-medium text-brand-accent-text">
+              <h3 className="text-body font-semibold text-brand-accent-text">
                 {careerLabels[group.category]}
               </h3>
               <ul className="mt-2 flex flex-col gap-1 text-body text-foreground">

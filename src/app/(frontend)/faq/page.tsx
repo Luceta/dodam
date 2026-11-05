@@ -36,7 +36,8 @@ export default async function Page() {
       >
         {faqs.map((faq) => (
           <AccordionItem key={faq.id} value={String(faq.id)}>
-            <AccordionTrigger>
+            {/* 질문은 h1 바로 아래 단계(h2)다. 기본 h3 이면 제목 단계를 건너뛴다 */}
+            <AccordionTrigger headerRender={<h2 />}>
               <span>
                 <span aria-hidden className="mr-2 text-primary">
                   Q

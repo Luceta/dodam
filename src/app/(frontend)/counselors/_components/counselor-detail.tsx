@@ -170,7 +170,7 @@ export async function CounselorProfile({ member }: { member: StaffMember }) {
         </p>
         <h2
           id="counselor-name"
-          className="font-heading text-display-2 font-bold text-foreground"
+          className="font-heading text-heading font-bold text-foreground"
         >
           {member.name} 선생님
         </h2>
@@ -179,7 +179,7 @@ export async function CounselorProfile({ member }: { member: StaffMember }) {
         </p>
 
         <div className="mt-1 flex w-full flex-col gap-1.5">
-          <h3 className="text-label font-semibold text-brand-accent-text">
+          <h3 className="text-body font-semibold text-brand-accent-text">
             상담 요일
           </h3>
           <table className="w-full table-fixed border-collapse text-center text-label md:text-body">

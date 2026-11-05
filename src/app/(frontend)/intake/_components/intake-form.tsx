@@ -343,7 +343,11 @@ function IntakeForm({
           </label>
           <Accordion>
             <AccordionItem value="consent" className="border-b-0">
-              <AccordionTrigger className="w-fit justify-start py-2 text-label font-medium md:text-label">
+              {/* 동의 전문 펼치기는 구역 제목이 아니라 제목 요소(h3) 대신 div 로 둔다 */}
+              <AccordionTrigger
+                headerRender={<div />}
+                className="w-fit justify-start py-2 text-label font-medium md:text-label"
+              >
                 전문 보기
               </AccordionTrigger>
               <AccordionContent className="pl-1 text-label">

@@ -24,13 +24,17 @@ function AccordionItem({
   )
 }
 
+// headerRender: 트리거를 감싸는 제목 요소를 바꾼다(기본 h3). 페이지 제목 계층에 맞춰 <h2 /> 나, 구역 제목이 아니면 <div /> 를 넘긴다.
 function AccordionTrigger({
   className,
   children,
+  headerRender,
   ...props
-}: AccordionPrimitive.Trigger.Props) {
+}: AccordionPrimitive.Trigger.Props & {
+  headerRender?: AccordionPrimitive.Header.Props["render"]
+}) {
   return (
-    <AccordionPrimitive.Header className="flex">
+    <AccordionPrimitive.Header className="flex" render={headerRender}>
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         className={cn(
