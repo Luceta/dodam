@@ -7,7 +7,7 @@ import type { StaffMember } from "@/lib/content/types";
 export function DoctorCard({ doctor }: { doctor: StaffMember }) {
   return (
     <Link
-      href={`/doctors/${doctor.roomNumber}`}
+      href={`/doctors/${doctor.id}`}
       className="flex h-full flex-col gap-3 rounded-lg border border-border bg-card p-4 transition-colors hover:border-main-hover active:border-main-hover focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Photo

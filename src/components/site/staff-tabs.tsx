@@ -11,8 +11,8 @@ async function getTabs() {
   )
   return [
     ...doctors.map((doctor) => ({
-      key: String(doctor.roomNumber),
-      href: `/doctors/${doctor.roomNumber}`,
+      key: String(doctor.id),
+      href: `/doctors/${doctor.id}`,
       label: `${doctor.roomNumber}진료실 ${doctor.name}`,
     })),
     { key: "counselors", href: "/counselors", label: "상담진" },

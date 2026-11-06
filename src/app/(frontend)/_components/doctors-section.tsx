@@ -19,7 +19,7 @@ export async function DoctorsSection() {
           {homeDoctors.map((doctor) => (
             <li key={doctor.id} className="w-60 shrink-0 snap-start md:w-auto">
               <Link
-                href={`/doctors/${doctor.roomNumber}`}
+                href={`/doctors/${doctor.id}`}
                 className="group flex h-full flex-col gap-3 rounded-lg border border-border bg-card p-4 transition-colors hover:border-main-hover active:border-main-hover focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Photo

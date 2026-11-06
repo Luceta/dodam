@@ -65,7 +65,7 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 - **예약 경로**: `/admin`, `/api`는 `(payload)`가 쓰므로 공개 화면에서 쓰지 않는다. 이전의 `(frontend)` catch-all은 삭제했고 미일치 주소는 `global-not-found`가 처리한다(9장).
 - **`/doctors` 목록**: PRD는 "별도 목록 페이지 없음"이고 머리말 "의료진"은 1진료실 첫 화면으로 간다. 사용자가 REST 관례에 따라 `/doctors`는 전체 목록이 맞다고 지시해 목록 페이지를 만들었다. 머리말 메뉴 링크는 PRD대로 `/doctors/1`이다. PRD 문구와 달라진 점이므로 PRD 갱신은 사용자 결정에 맡긴다.
 - **의료진 탭의 상담진**: 탭 "상담진"은 `/counselors`로 간다(PRD 11-1). 즉 의료진 상세 탭 4개 중 3개만 `/doctors/[id]`이다.
-- **상담진 선생님별 주소**: 상담진 2안은 선생님마다 탭으로 나눈다. 탭과 "다른 상담 선생님" 카드는 `/counselors/[id]`로 가고(사용자 결정 2026-10-29, 쿼리 `?counselor=` 대신 경로 방식), `/counselors`는 첫 선생님 화면을 같은 컴포넌트로 보여 준다. 내용이 같은 두 주소라 `/counselors`의 canonical은 `/counselors/4`다. `[id]`는 상담진 id(4~6)이며 의료진 `[id]`(진료실 번호)와 기준이 다르다. 목록에 없는 id는 `notFound()`로 404다.
+- **상담진 선생님별 주소**: 상담진 2안은 선생님마다 탭으로 나눈다. 탭과 "다른 상담 선생님" 카드는 `/counselors/[id]`로 가고(사용자 결정 2026-10-29, 쿼리 `?counselor=` 대신 경로 방식), `/counselors`는 첫 선생님 화면을 같은 컴포넌트로 보여 준다. 내용이 같은 두 주소라 `/counselors`의 canonical은 `/counselors/4`다. `[id]`는 상담진의 직원 id(4~6)다. 의료진 `[id]`도 같은 직원 id(1~3)를 쓴다(사용자 결정 2026-11-06, 이전에는 진료실 번호였다). 의료진·상담진이 직원 명단 하나를 같이 써서 상담진은 4부터다. 목록에 없는 id는 `notFound()`로 404다.
 
 ## 5. Next.js 16.4.2 문서 확인 결과
 
@@ -78,7 +78,7 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 | `loading` | 같은 세그먼트의 `page`를 자동으로 `<Suspense>`로 감싼다. 렌더링 계층은 layout → template → error → loading → not-found → page. | 위치 방침은 Task 002-8에서 정한다 |
 | `error` | 반드시 Client Component(`'use client'`). 같은 세그먼트의 `layout`·`template`은 잡지 못하고 하위 `loading`·`not-found`·`page`를 감싼다. 루트 레이아웃 오류는 `global-error`가 필요하다. 이벤트 핸들러·비동기 코드의 오류는 잡지 못한다. | `(frontend)/error.tsx`는 Task 002-8. `global-error`는 이 Task 범위 밖(필요 여부 미정) |
 | 동적 세그먼트 | `[slug]`는 동적, `[...slug]`는 catch-all. `page`나 `route`가 있어야 경로가 공개된다. `_folder`는 라우팅에서 빠진다. | 경로 전용 코드는 `_components/`에 둔다(Task 002-3) |
-| `generateStaticParams` + Cache Components | **최소 1개 이상의 params를 반환해야 한다. 빈 배열은 빌드 오류.** 값을 모르면 자리 표시 값을 반환하고 페이지에서 `notFound()`로 처리하는 방법이 있으나 빌드 시점 검증이 약해진다. | `/doctors/[id]`은 `[{id:'1'},{id:'2'},{id:'3'}]`로 충분(Task 002-4). `/counselors/[id]`는 상담진 id `[{id:'4'},{id:'5'},{id:'6'}]`. `/notices/[id]`·`/intake/[id]`는 반환할 값이 아직 없다 |
+| `generateStaticParams` + Cache Components | **최소 1개 이상의 params를 반환해야 한다. 빈 배열은 빌드 오류.** 값을 모르면 자리 표시 값을 반환하고 페이지에서 `notFound()`로 처리하는 방법이 있으나 빌드 시점 검증이 약해진다. | `/doctors/[id]`은 의료진 직원 id `[{id:'1'},{id:'2'},{id:'3'}]`(Task 002-4). `/counselors/[id]`는 상담진 id `[{id:'4'},{id:'5'},{id:'6'}]`. `/notices/[id]`·`/intake/[id]`는 반환할 값이 아직 없다 |
 | 라우트 세그먼트 설정 | `dynamic`, `revalidate`, `fetchCache`, `dynamicParams`는 Cache Components에서 제거되어 쓸 수 없다. | 목록에 없는 `id`는 `dynamicParams` 대신 페이지에서 `notFound()` |
 | 동적 `params` | `params`는 Promise다. 요청 시점 값에 접근하는 컴포넌트는 `<Suspense>` 밖에서 쓰면 blocking-route로 빌드가 막힌다. | `[id]` 두 곳은 `params.then(...)`을 `<Suspense>`로 감싼다(Task 002-5) |
 

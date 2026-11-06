@@ -94,7 +94,7 @@ PRD 11-1은 공개 목록에 비밀글 잠금 표시를 요구하므로 `PublicI
 | --- | --- | --- |
 | `/notices/[id]` | DB id와 같은 양의 정수. 앞자리 0·부호 없음, `serial` 상한(2147483647) 이하 | `isValidNoticeId` |
 | `/intake/[id]` | 128비트 무작위 값의 base64url 22자 | `isValidPublicId` |
-| `/doctors/[id]` | 진료실 번호(1~3) | 목록에 없으면 `notFound()` |
+| `/doctors/[id]` | 직원 id(1~3). 진료실 번호가 아니다(사용자 결정 2026-11-06) | 목록에 없으면 `notFound()` |
 
 - 접수 글은 순번을 쓰지 않는다(PRD 13-1 추측 불가). 없는 `publicId`와 틀린 비밀번호의 응답은 같게 한다.
 - `/intake/new`는 화면 주소다. `publicId`가 22자라 `new`와 겹치지 않는다.
