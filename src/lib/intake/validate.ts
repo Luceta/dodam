@@ -1,0 +1,153 @@
+// 초진 접수 글쓰기·수정의 입력 검증(PRD 11-1, 13-2). 서버가 다시 검사하는 기준이며 화면 검사와 같은 규칙이다.
+// 오류 문구는 원문이 없어 [대괄호] 자리 표시다(문구 마무리는 Task 017).
+// 글 비밀번호 문구만 잠정으로 썼다(확인 필요 12번, 사용자 요청으로 작성 2026-11-06).
+import { isValidPublicId } from "../ids"
+import { PASSWORD_MIN_LENGTH } from "./policy"
+
+/** 특이 사항 최대 글자 수(PRD 13-2, 잠정) */
+export const MEMO_MAX_LENGTH = 500
+const TITLE_MAX_LENGTH = 100
+const NAME_MAX_LENGTH = 40
+
+export type IntakeField =
+  | "title"
+  | "password"
+  | "name"
+  | "residentIdFront7"
+  | "phone"
+  | "preferredDoctor"
+  | "memo"
+  | "consent"
+
+export type IntakeFieldErrors = Partial<Record<IntakeField, string>>
+
+export type IntakeInput = {
+  title: string
+  /** 비밀글 체크. 작성자가 고른다(기본 체크). 체크하지 않아도 이름·주민번호·전화번호는 비밀번호로만 보인다 */
+  isSecret: boolean
+  /** 새 글만. 수정에는 없다 */
+  password?: string
+  name: string
+  /** "YYMMDD-N" 으로 맞춘 값 */
+  residentIdFront7: string
+  phone: string
+  /** 진료실 번호. 없으면 상관없음 */
+  preferredDoctor?: number
+  memo?: string
+  consentAgreed: true
+  /** 동의한 문구의 버전(intake-copy.consentVersion) */
+  consentVersion: number
+  submissionKey: string
+}
+
+/** 화면에 다시 채울 값(비밀번호는 다시 채우지 않는다) */
+export type IntakeDraft = Partial<
+  Record<Exclude<IntakeField, "password" | "consent">, string>
+> & { isSecret?: boolean }
+
+const text = (form: FormData, name: string) =>
+  String(form.get(name) ?? "").trim()
+
+/** "900101-1", "9001011" → "900101-1". 생년월일 6자리 + 성별 숫자 1자리 */
+export function normalizeResidentIdFront7(value: string): string | undefined {
+  const match = /^(\d{6})-?([1-8])$/.exec(value.replace(/\s/g, ""))
+  return match ? `${match[1]}-${match[2]}` : undefined
+}
+
+/** 국내 전화번호(휴대전화·지역번호). 숫자와 하이픈만, 숫자 9~11자리 */
+export function isValidPhone(value: string): boolean {
+  if (!/^[\d-]+$/.test(value)) return false
+  const digits = value.replace(/-/g, "")
+  return /^0\d{8,10}$/.test(digits)
+}
+
+export function validateIntakeForm(
+  form: FormData,
+  options: {
+    mode: "new" | "edit"
+    doctorRooms: readonly number[]
+    consentVersion: number
+  },
+):
+  | { ok: true; input: IntakeInput }
+  | { ok: false; errors: IntakeFieldErrors; draft: IntakeDraft } {
+  const errors: IntakeFieldErrors = {}
+  const title = text(form, "title")
+  const password = String(form.get("password") ?? "")
+  const name = text(form, "name")
+  const residentRaw = text(form, "residentIdFront7")
+  const phone = text(form, "phone")
+  const doctorRaw = text(form, "preferredDoctor")
+  const memo = text(form, "memo")
+  // 체크박스는 체크했을 때만 값이 온다
+  const isSecret = form.get("isSecret") !== null
+  const submissionKey = text(form, "submissionKey")
+
+  if (!title) errors.title = "[제목 입력 안내 — 확인 필요]"
+  else if (title.length > TITLE_MAX_LENGTH)
+    errors.title = `[제목 ${TITLE_MAX_LENGTH}자 이하 안내 — 확인 필요]`
+
+  if (options.mode === "new" && password.length < PASSWORD_MIN_LENGTH) {
+    errors.password = `글 비밀번호를 ${PASSWORD_MIN_LENGTH}자 이상 입력해 주세요.`
+  }
+
+  if (!name) errors.name = "[이름 입력 안내 — 확인 필요]"
+  else if (name.length > NAME_MAX_LENGTH)
+    errors.name = "[이름 길이 안내 — 확인 필요]"
+
+  const residentIdFront7 = normalizeResidentIdFront7(residentRaw)
+  if (!residentIdFront7)
+    errors.residentIdFront7 =
+      "[주민등록번호 앞 7자리 형식 안내(예: 900101-1) — 확인 필요]"
+
+  if (!isValidPhone(phone)) errors.phone = "[전화번호 형식 안내 — 확인 필요]"
+
+  let preferredDoctor: number | undefined
+  if (doctorRaw && doctorRaw !== "any") {
+    const room = Number(doctorRaw)
+    if (options.doctorRooms.includes(room)) preferredDoctor = room
+    else errors.preferredDoctor = "[희망 의사 선택 안내 — 확인 필요]"
+  }
+
+  if (memo.length > MEMO_MAX_LENGTH)
+    errors.memo = `[특이 사항 ${MEMO_MAX_LENGTH}자 이하 안내 — 확인 필요]`
+
+  if (options.mode === "new" && !form.get("consent"))
+    errors.consent = "[개인정보 수집·이용 동의 안내 — 확인 필요 4번]"
+
+  // 멱등 키는 화면이 만든 무작위 값이다. 형식이 틀리면 직접 만든 요청이라 거절한다
+  if (options.mode === "new" && !isValidPublicId(submissionKey))
+    errors.title ??= "[다시 시도 안내 — 확인 필요]"
+
+  if (Object.keys(errors).length > 0) {
+    return {
+      ok: false,
+      errors,
+      draft: {
+        title,
+        name,
+        residentIdFront7: residentRaw,
+        phone,
+        memo,
+        preferredDoctor: doctorRaw,
+        isSecret,
+      },
+    }
+  }
+  return {
+    ok: true,
+    input: {
+      title,
+      isSecret,
+      password: options.mode === "new" ? password : undefined,
+      name,
+      residentIdFront7: residentIdFront7!,
+      phone,
+      preferredDoctor,
+      memo: memo || undefined,
+      consentAgreed: true,
+      consentVersion: options.consentVersion,
+      submissionKey,
+    },
+  }
+}

@@ -8,7 +8,7 @@ Task 002-1 산출물. PRD 4장(메뉴 구조)·11장(1차 화면별 상세)을 �
 
 | # | 경로(제안) | 화면 | PRD | 기능 ID | 메뉴 위치 | 상태 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `/` | 홈 | 11-1 홈 | F002, F003, F004, F009(카드), F016 | 로고·기관명 | 승인 |
+| 1 | `/` | 홈 | 11-1 홈 | F003, F004, F009(카드), F016 | 로고·기관명 | 승인 |
 | 1-1 | `/doctors` | 의료진 목록(3명) | 11-1 의료진 상세(PRD는 "별도 목록 페이지 없음"이라 했으나 사용자 지시로 추가) | F005 | 메뉴 밖(머리말 "의료진"은 `/doctors/1`로 연결) | 사용자 지시 |
 | 2 | `/doctors/1` | 의료진 상세 — 1진료실 임미정 | 11-1 의료진 상세 | F005, F006 | 머리말 "의료진"(첫 화면) | 승인 |
 | 3 | `/doctors/2` | 의료진 상세 — 2진료실 박미희 | 11-1 의료진 상세 | F005, F006 | 의료진 탭, 홈 카드 | 승인 |
@@ -18,7 +18,7 @@ Task 002-1 산출물. PRD 4장(메뉴 구조)·11장(1차 화면별 상세)을 �
 | 6 | `/guide` | 진료 안내 | 11-1 진료 안내 | F008 | 머리말 "진료 안내" | 승인 |
 | 7 | `/programs` | 치료 프로그램 | 11-1 치료 프로그램 | F009 | 머리말 "치료 프로그램" | 승인 |
 | 8 | `/facilities` | 내부시설 | 11-1 내부시설 | F010 | 머리말 "내부시설" | 승인 |
-| 9 | `/location` | 오시는 길 | 11-1 오시는 길 | F011, F002 | 머리말, 오른쪽 고정 바, 모바일 하단 바 | 승인 |
+| 9 | `/location` | 오시는 길 | 11-1 오시는 길 | F011 | 머리말, 오른쪽 고정 바, 모바일 하단 바 | 승인 |
 | 10 | `/notices` | 공지사항 목록 | 11-1 공지사항 | F012 | 머리말 "공지사항" | 승인 |
 | 11 | `/notices/[id]` | 공지 상세 | 11-1 공지 상세 | F012 | 메뉴 밖 | 승인 |
 | 12 | `/faq` | 자주 묻는 질문 | 11-1 자주 묻는 질문 | F017 | 메뉴 밖(홈 카드에서만) | 승인 |
@@ -52,7 +52,11 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 | `/theme-preview` | `src/app/(frontend)/theme-preview/page.tsx` | 세 팔레트를 나란히 비교하려고 만든 임시 페이지. **배포 전에 남길지 삭제할지 미정**이며 사용자가 이 상태로 두는 것을 승인했다. 건드리지 않는다 |
 | `/dev/screen-states` | `src/app/(frontend)/dev/screen-states/page.tsx` | Task 005 상태 검토 페이지(목록·상세·작성·마감 안내·빈 상태·오류 상태, 가짜 데이터). **개발 서버에서만 열린다.** production 빌드에서는 `notFound()`로 404이고 메타데이터도 비운다(`pnpm start`에서 404, 본문·제목 미노출 확인). 1차 어드민 화면은 넣지 않는다(screen-flow 7-2 B안) |
 | `/dev/side-bar-compare` | `src/app/(frontend)/dev/side-bar-compare/page.tsx` | 오른쪽 고정 바 모양 비교(짧은 라벨 한 줄 선택안, 이전 안, 아이콘만, 참고 사이트 단색). **개발 서버에서만 열린다.** production 빌드에서는 `notFound()`로 404이고 메타데이터도 비운다. 배포 전 처리 항목이 늘지 않는다. |
+| `/dev/intake-access-check` | `src/app/(frontend)/dev/intake-access-check/route.ts` | 글 비밀번호 확인·시도 제한·열람 토큰을 로컬 DB로 점검하는 Route Handler(Task 012-3). 부를 때마다 `[테스트]` 가짜 글 1건을 만든다(지우지 않음). **개발 서버에서만 열린다.** production 빌드에서는 404 |
+| `/dev/staff-check` | `src/app/(frontend)/dev/staff-check/route.ts` | 로컬 DB에 가짜 직원 테스트 계정 2개(활성·비활성)를 만드는 Route Handler(Task 015). 같은 이메일이면 건너뛴다. **개발 서버에서만 열린다.** production 빌드에서는 404 |
 | `/admin/*` | `src/app/(payload)/admin/[[...segments]]` | Payload 관리자 |
+| `/admin` (첫 화면) | `payload.config.ts` `admin.components.views.dashboard` → `src/components/admin/views/intake-list-view.tsx` | 1차 어드민 초진접수 조회(마스킹 목록 + 접수 마감 스위치, `?page=`). 활성 직원만(Task 016) |
+| `/admin/intake/{publicId}` | `admin.components.views.intakeDetail` → `src/components/admin/views/intake-detail-view.tsx` | 초진접수 상세(마스킹, `?view=raw`일 때만 원문). 열 때마다 `audit-logs` 한 행. 잘못된 id는 Payload Not Found. 주소는 잠정(확인 필요 3번) |
 | `/api/*`, `/api/graphql`, `/api/graphql-playground` | `src/app/(payload)/api/...` | Payload REST·GraphQL |
 
 ## 4. 경로 점검
@@ -61,7 +65,7 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 - **예약 경로**: `/admin`, `/api`는 `(payload)`가 쓰므로 공개 화면에서 쓰지 않는다. 이전의 `(frontend)` catch-all은 삭제했고 미일치 주소는 `global-not-found`가 처리한다(9장).
 - **`/doctors` 목록**: PRD는 "별도 목록 페이지 없음"이고 머리말 "의료진"은 1진료실 첫 화면으로 간다. 사용자가 REST 관례에 따라 `/doctors`는 전체 목록이 맞다고 지시해 목록 페이지를 만들었다. 머리말 메뉴 링크는 PRD대로 `/doctors/1`이다. PRD 문구와 달라진 점이므로 PRD 갱신은 사용자 결정에 맡긴다.
 - **의료진 탭의 상담진**: 탭 "상담진"은 `/counselors`로 간다(PRD 11-1). 즉 의료진 상세 탭 4개 중 3개만 `/doctors/[id]`이다.
-- **상담진 선생님별 주소**: 상담진 2안은 선생님마다 탭으로 나눈다. 탭과 "다른 상담 선생님" 카드는 `/counselors/[id]`로 가고(사용자 결정 2026-10-29, 쿼리 `?counselor=` 대신 경로 방식), `/counselors`는 첫 선생님 화면을 같은 컴포넌트로 보여 준다. 내용이 같은 두 주소라 `/counselors`의 canonical은 `/counselors/4`다. `[id]`는 상담진 id(4~6)이며 의료진 `[id]`(진료실 번호)와 기준이 다르다. 목록에 없는 id는 `notFound()`로 404다.
+- **상담진 선생님별 주소**: 상담진 2안은 선생님마다 탭으로 나눈다. 탭과 "다른 상담 선생님" 카드는 `/counselors/[id]`로 가고(사용자 결정 2026-10-29, 쿼리 `?counselor=` 대신 경로 방식), `/counselors`는 첫 선생님 화면을 같은 컴포넌트로 보여 준다. 내용이 같은 두 주소라 `/counselors`의 canonical은 `/counselors/4`다. `[id]`는 상담진의 직원 id(4~6)다. 의료진 `[id]`도 같은 직원 id(1~3)를 쓴다(사용자 결정 2026-11-06, 이전에는 진료실 번호였다). 의료진·상담진이 직원 명단 하나를 같이 써서 상담진은 4부터다. 목록에 없는 id는 `notFound()`로 404다.
 
 ## 5. Next.js 16.4.2 문서 확인 결과
 
@@ -74,7 +78,7 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 | `loading` | 같은 세그먼트의 `page`를 자동으로 `<Suspense>`로 감싼다. 렌더링 계층은 layout → template → error → loading → not-found → page. | 위치 방침은 Task 002-8에서 정한다 |
 | `error` | 반드시 Client Component(`'use client'`). 같은 세그먼트의 `layout`·`template`은 잡지 못하고 하위 `loading`·`not-found`·`page`를 감싼다. 루트 레이아웃 오류는 `global-error`가 필요하다. 이벤트 핸들러·비동기 코드의 오류는 잡지 못한다. | `(frontend)/error.tsx`는 Task 002-8. `global-error`는 이 Task 범위 밖(필요 여부 미정) |
 | 동적 세그먼트 | `[slug]`는 동적, `[...slug]`는 catch-all. `page`나 `route`가 있어야 경로가 공개된다. `_folder`는 라우팅에서 빠진다. | 경로 전용 코드는 `_components/`에 둔다(Task 002-3) |
-| `generateStaticParams` + Cache Components | **최소 1개 이상의 params를 반환해야 한다. 빈 배열은 빌드 오류.** 값을 모르면 자리 표시 값을 반환하고 페이지에서 `notFound()`로 처리하는 방법이 있으나 빌드 시점 검증이 약해진다. | `/doctors/[id]`은 `[{id:'1'},{id:'2'},{id:'3'}]`로 충분(Task 002-4). `/counselors/[id]`는 상담진 id `[{id:'4'},{id:'5'},{id:'6'}]`. `/notices/[id]`·`/intake/[id]`는 반환할 값이 아직 없다 |
+| `generateStaticParams` + Cache Components | **최소 1개 이상의 params를 반환해야 한다. 빈 배열은 빌드 오류.** 값을 모르면 자리 표시 값을 반환하고 페이지에서 `notFound()`로 처리하는 방법이 있으나 빌드 시점 검증이 약해진다. | `/doctors/[id]`은 의료진 직원 id `[{id:'1'},{id:'2'},{id:'3'}]`(Task 002-4). `/counselors/[id]`는 상담진 id `[{id:'4'},{id:'5'},{id:'6'}]`. `/notices/[id]`·`/intake/[id]`는 반환할 값이 아직 없다 |
 | 라우트 세그먼트 설정 | `dynamic`, `revalidate`, `fetchCache`, `dynamicParams`는 Cache Components에서 제거되어 쓸 수 없다. | 목록에 없는 `id`는 `dynamicParams` 대신 페이지에서 `notFound()` |
 | 동적 `params` | `params`는 Promise다. 요청 시점 값에 접근하는 컴포넌트는 `<Suspense>` 밖에서 쓰면 blocking-route로 빌드가 막힌다. | `[id]` 두 곳은 `params.then(...)`을 `<Suspense>`로 감싼다(Task 002-5) |
 
@@ -130,7 +134,8 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 - **원인**: `true`에서는 목록에 없는 주소의 첫 방문에 App Shell을 즉시 보낸다(`02-guides/incremental-static-regeneration-cache-components.md`). 응답 상태가 200으로 나간 뒤 `notFound()`가 실행된다. 페이지에서 `params`를 Suspense 밖에서 await하거나 `layout.tsx`에서 먼저 검사해도 같았다.
 - **조치**: 사용자 결정으로 `next.config.ts`의 `partialPrefetching`을 `false`로 바꿨다. 이후 `/doctors/9`는 첫 요청부터 404다. 가이드·ROADMAP·component-patterns의 해당 문구도 함께 고쳤다.
 - 정적 폴더 `doctors/1`, `2`, `3`로 나누는 방법은 REST 규격(`/doctors/[id]`)에 맞지 않아 쓰지 않았다.
-- `/notices/[id]`·`/intake/[id]`는 id 검증이 없어 어떤 값이든 200이다. 후속 Task에서 검증과 `notFound()`를 넣을 때 위 설정이 적용된다.
+- `/intake/[id]`는 id 검증이 없어 어떤 값이든 200이다(Task 014).
+- `/notices/[id]`(Task 011): 게시일은 요청 시점에 비교해야 해서 페이지 안의 `notFound()`로는 상태가 200으로 나간다(정적 셸이 먼저 흐름). 그래서 `src/proxy.ts`(matcher `/notices/:id`)가 렌더 전에 id 형식(`isValidNoticeId`)·게시 상태·게시일(KST)을 검사하고, 아니면 맞는 경로가 없는 주소로 rewrite 해 `global-not-found`(404)를 보인다. 운영 빌드에서 없는 id·`abc`·`01`·`0`·범위 초과·초안·미래 게시일 공지가 첫 요청부터 404, 게시된 공지는 200이다. 1차 공지는 코드 데이터라 Proxy가 직접 읽는다. 2차 DB로 옮길 때 이 조회를 바꾼다.
 
 **404 화면 개선 (Task 006, 사용자 승인 2026-10-29)**
 

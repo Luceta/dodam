@@ -2,14 +2,20 @@ import { ArrowRight } from "lucide-react"
 import Link from "next/link"
 
 import { ContactIcon } from "@/components/site/contact-icon"
-import { quickLinks } from "@/components/site/contact-links"
+import { getContactLinks } from "@/components/site/contact-links"
 import { LinkButton } from "@/components/site/link-button"
 import { intakeHref, navItems } from "@/components/site/nav-items"
-import { clinicInfo, weekdayHoursLine } from "@/lib/dummy/clinic-info"
+import { weekdayHoursLine } from "@/lib/content/hours"
+import { getClinicHours, getClinicInfo } from "@/lib/content/queries"
 
 // 모바일 메뉴 안쪽(PRD F001, 와이어프레임 MobileMenuGMobile):
 // 메뉴 7개 + 초진 접수, 바로 연결 6개(3열 타일), 전화번호·평일 진료시간 한 줄.
-function MobileMenuLinks() {
+async function MobileMenuLinks() {
+  const [clinicInfo, clinicHours] = await Promise.all([
+    getClinicInfo(),
+    getClinicHours(),
+  ])
+  const { quickLinks } = getContactLinks(clinicInfo)
   return (
     <>
       <nav aria-label="모바일 메뉴">
@@ -73,7 +79,7 @@ function MobileMenuLinks() {
           {clinicInfo.phone}
         </a>
         <span aria-hidden>·</span>
-        <span>{weekdayHoursLine}</span>
+        <span>{weekdayHoursLine(clinicHours)}</span>
       </p>
     </>
   )

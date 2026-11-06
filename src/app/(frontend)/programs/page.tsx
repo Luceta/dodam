@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { Photo } from "@/components/site/photo";
-import { programs } from "@/lib/dummy/programs";
+import { programs } from "@/lib/content/data/programs";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "치료 프로그램" };
@@ -15,7 +15,7 @@ export default function Page() {
   return (
     <main
       id="main"
-      className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-6 md:py-10"
+      className="mx-auto w-full max-w-5xl flex-1 px-4 side-bar-gutter py-6 md:px-6 md:py-10"
     >
       <Breadcrumb items={[{ label: "치료 프로그램" }]} />
       <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">

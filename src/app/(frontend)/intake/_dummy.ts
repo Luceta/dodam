@@ -1,6 +1,6 @@
 // Phase 2 더미: 초진 접수 목록·글 보기용 가짜 값. 실제 개인정보가 아니다.
 // Task 014 에서 마감 스위치(intake-settings)와 접수 글 조회로 바뀐다. 타입은 src/lib/intake/types.ts 그대로다.
-import { notices } from "@/lib/dummy/notices";
+import { notices } from "@/lib/content/data/notices";
 import { isValidPublicId } from "@/lib/ids";
 import type {
   AuthorIntakeLockedView,
@@ -61,6 +61,7 @@ export const lockedView: AuthorIntakeLockedView = {
   publicId: intakeItems[0].publicId,
   title: intakeItems[0].title,
   status: intakeItems[0].status,
+  isSecret: true,
 };
 
 // 글 보기 2단계·수정 모드에 채우는 값. 와이어프레임 IntakeViewGFix 의 [예시 값]이다(실제 개인정보 아님).
@@ -73,10 +74,13 @@ export const authorView: AuthorIntakeView = {
   residentIdFront7: "900101-1",
   phone: "010-0000-0000",
   memo: "종합심리검사 희망",
+  editCount: 0,
+  isSecret: true,
 };
 
 // 글 보기 2단계의 "작성자가 고친 글" 상태 검토용(/dev/screen-states)
 export const editedAuthorView: AuthorIntakeView = {
   ...authorView,
   editedAt: isoDateTime("2026-11-11T05:30:00.000Z"),
+  editCount: 1,
 };

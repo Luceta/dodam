@@ -9,8 +9,10 @@ PRD 12장 데이터 모델의 타입 계약이다. 필드 이름은 PRD 표와 �
 | `src/lib/content/types.ts` | PRD 12-2 코드 데이터 11종 타입 |
 | `src/lib/content/tags.ts` | 조회 함수의 `cacheTag` 이름 상수 |
 | `src/lib/content/provider.ts` | 콘텐츠 조회 인터페이스(`ContentProvider`) |
+| `src/lib/content/queries.ts` | `ContentProvider` 1차 구현(코드 데이터 조회). 화면은 이 파일의 함수만 부른다 |
+| `src/lib/content/data/` | PRD 7장 원문 코드 데이터 11종과 코드 고정 값(`programs`, `care-areas`) |
+| `src/lib/content/hours.ts` | 진료시간으로 화면 문구("오전 10:00 - 오후 07:00")를 만드는 함수 |
 | `src/lib/intake/types.ts` | PRD 12-1·12-3 저장 모델과 화면별 응답 타입 |
-| `src/lib/clinic-status/types.ts` | 진료 상태 타입과 `GetClinicStatus` 시그니처 |
 | `src/lib/ids.ts` | 주소 id 형식과 검증 함수 |
 | `src/lib/kst.ts` | 날짜·시각 형식 검증 생성 함수와 KST 변환 |
 | `src/lib/__type-tests__/types.check.ts` | 타입 수준 검증(`pnpm exec tsc --noEmit`으로 확인) |
@@ -61,7 +63,7 @@ PRD 12장 데이터 모델의 타입 계약이다. 필드 이름은 PRD 표와 �
 | --- | --- | --- |
 | intake-requests | `IntakeRequestStored` | 삭제하지 않는다 |
 | intake-request-revisions | `IntakeRequestRevisionStored` | 삭제하지 않는다 |
-| intake-rate-limits | `IntakeRateLimitStored` | IP 평문은 저장하지 않는다 |
+| intake-rate-limits | `IntakeRateLimitStored` | IP 평문은 저장하지 않는다. 키 종류: `{publicId}.{IP HMAC}`(IP별 비밀번호 실패), `post.{publicId}`(글 전체 실패), `submit-{분}m.{IP HMAC}`(새 글 제출 창). 늘리기는 `src/lib/intake/access.ts`의 SQL 한 문장(원자적) |
 | intake-settings (Global) | `IntakeSettingsStored` | 1차에는 `isOpen` 하나 |
 | users 추가 필드 | `StaffUserExtraFields` | `name`, `role`, `isActive` |
 | audit-logs | `AuditLogStored` | 글 내용과 전화번호 해시는 넣지 않는다 |
@@ -92,7 +94,7 @@ PRD 11-1은 공개 목록에 비밀글 잠금 표시를 요구하므로 `PublicI
 | --- | --- | --- |
 | `/notices/[id]` | DB id와 같은 양의 정수. 앞자리 0·부호 없음, `serial` 상한(2147483647) 이하 | `isValidNoticeId` |
 | `/intake/[id]` | 128비트 무작위 값의 base64url 22자 | `isValidPublicId` |
-| `/doctors/[id]` | 진료실 번호(1~3) | 목록에 없으면 `notFound()` |
+| `/doctors/[id]` | 직원 id(1~3). 진료실 번호가 아니다(사용자 결정 2026-11-06) | 목록에 없으면 `notFound()` |
 
 - 접수 글은 순번을 쓰지 않는다(PRD 13-1 추측 불가). 없는 `publicId`와 틀린 비밀번호의 응답은 같게 한다.
 - `/intake/new`는 화면 주소다. `publicId`가 22자라 `new`와 겹치지 않는다.
@@ -101,18 +103,19 @@ PRD 11-1은 공개 목록에 비밀글 잠금 표시를 요구하므로 `PublicI
 
 화면 컴포넌트는 Payload나 데이터 모듈을 직접 import하지 않고 `ContentProvider`의 함수만 부른다. 1차에는 코드 데이터를 읽고 2차에는 같은 함수가 Payload 조회로 바뀐다. 화면 코드는 바뀌지 않는다(PRD 13-5).
 
-구현체는 Task 009에서 데이터와 함께 만든다. 그 규약은 다음과 같다.
+구현체는 `src/lib/content/queries.ts`다(Task 009). 그 규약은 다음과 같다.
 
 - 모든 함수는 `async`이고 `"use cache"`를 둔다. `cacheLife("max")`와 `contentTags`의 `cacheTag`를 함께 쓴다.
 - 인자와 반환값은 직렬화 가능해야 한다.
-- 함수 안에서 `new Date()`, `cookies()`, `headers()`를 쓰지 않는다. 공지 게시일, 팝업 노출 기간, 진료 상태처럼 현재 시각이 필요한 비교는 호출하는 쪽이 요청 시점에 `<Suspense>` 안에서 한다.
+- 함수 안에서 `new Date()`, `cookies()`, `headers()`를 쓰지 않는다. 공지 게시일, 팝업 노출 기간처럼 현재 시각이 필요한 비교는 호출하는 쪽이 요청 시점에 `<Suspense>` 안에서 한다.
 - 데이터를 못 읽었을 때 조용히 빈 배열이나 빈 객체를 돌려주지 않는다.
 - `getNotices`와 `getNoticeById`는 게시 상태 공지(`PublishedNotice`)만 돌려준다. 게시일이 미래인지는 호출하는 쪽이 요청 시점에 `toKstDate`로 비교한다.
 - 2차에 저장 훅이 같은 태그를 만료시켜 갱신한다(F028).
+- 원문이 없는 일반 공지·휴진·팝업은 빈 배열로 둔다(사용자 결정 2026-11-03). 실제 내용을 받으면 `src/lib/content/data/`에 추가한다. 여러 건·페이지 상태는 개발 전용 `/dev/screen-states`의 더미로 본다.
 
 ## 진료 상태
 
-`ClinicStatusKind`는 `open`(진료 중), `lunch`(점심시간), `closedHours`(진료 시간 아님), `closedDay`(휴진)이다. 시간 구간은 시작 포함·종료 미포함이고 판단 기준은 한국 표준시다. `GetClinicStatus(now, hours, closures)`는 순수 함수 시그니처이며 구현은 Task 009다.
+[사용자 결정 2026-11-05: 진료 상태 표시(F002) 삭제] 임시휴진·공휴일 데이터와 어드민 없이 시각만으로 계산하면 휴진일에도 "진료 중"이 뜰 수 있어 1차에서 뺐다. 계산 코드(`src/lib/clinic-status`)도 지웠다.
 
 ## 타입 검증
 
@@ -129,7 +132,7 @@ PRD 11-1은 공개 목록에 비밀글 잠금 표시를 요구하므로 `PublicI
 
 | 항목 | 상태 |
 | --- | --- |
-| 진료 상태 색 매핑 | 확인 필요 20번 |
+| 진료 상태 색 매핑 | 삭제로 해당 없음(2026-11-05) |
 | 공휴일을 휴진일에 넣는 시점 | 확인 필요 23번 |
 | 원장별 진료 요일 값 | 확인 필요 24번 |
 | 의료진 인사말·대표 자격 필드 | 확인 필요 35번. 필드를 만들지 않았다 |

@@ -1,15 +1,29 @@
 import Link from "next/link";
+import { connection } from "next/server";
 
 import { toKstDate } from "@/lib/kst";
-import { newsItems } from "../_dummy";
+import { getBlogPosts } from "@/lib/content/blog";
+import { selectNewsItems } from "@/lib/content/news";
+import { getClinicInfo, getNotices } from "@/lib/content/queries";
 
-// 도담 소식(F016): 공지 + 블로그 새 글 3개. 달력·인스타그램 없음, 썸네일 없음(확인 필요 31번).
+// 도담 소식(F016): 공지 1개(첫 칸 고정) + 블로그 새 글 2개. 고르는 규칙은 src/lib/content/news.ts. 달력·인스타그램 없음, 썸네일 없음(확인 필요 31번).
 // 배치는 PRD F016·와이어프레임 HomeJFix: 왼쪽 제목·설명, 오른쪽 3단 목록(분류·제목·날짜). 모바일은 한 열.
 // 날짜 표기는 공지사항 목록과 같은 "YYYY.MM.DD" 로 둔다(와이어프레임은 "YYYY-MM-DD").
-export function NewsSection() {
+// 게시일 비교는 요청 시점이라 부르는 쪽이 <Suspense> 로 감싼다(PRD 13-4). 블로그를 못 읽으면 공지만, 둘 다 없으면 영역을 숨긴다.
+export async function NewsSection() {
+  await connection();
+  const now = new Date();
+  const [notices, clinicInfo] = await Promise.all([
+    getNotices(),
+    getClinicInfo(),
+  ]);
+  const posts = await getBlogPosts(clinicInfo.blogRssUrl);
+  const newsItems = selectNewsItems(notices, posts, now);
+  if (newsItems.length === 0) return null;
+
   return (
     <section aria-labelledby="news-title">
-      <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-10 md:px-6 md:py-16 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
+      <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 side-bar-gutter py-10 md:px-6 md:py-16 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
         <div className="flex flex-col gap-2">
           <h2
             id="news-title"

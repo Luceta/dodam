@@ -16,3 +16,6 @@ export const contentTags = {
 } as const
 
 export type ContentTag = (typeof contentTags)[keyof typeof contentTags]
+
+// 네이버 블로그 RSS(외부 데이터). 코드 데이터가 아니라 contentTags 와 따로 둔다
+export const blogRssTag = "content:blog-rss"

@@ -14,12 +14,14 @@ import { Input, Textarea } from "@/components/site/input";
 import { LinkButton } from "@/components/site/link-button";
 import type { IntakeCopy, StaffMember } from "@/lib/content/types";
 import type { AuthorIntakeView } from "@/lib/intake/types";
+import { PASSWORD_MIN_LENGTH } from "@/lib/intake/policy";
+import { MEMO_MAX_LENGTH, type IntakeDraft } from "@/lib/intake/validate";
 import { formatKstDateTime } from "@/lib/kst";
 import { doctorLabel } from "@/lib/intake/doctor-label";
 
 type IntakeFormMode = "new" | "edit" | "closed";
 
-/** 정적 검토용 필드 오류. 문구는 원문이 없어 호출하는 쪽이 자리 표시를 넘긴다 */
+/** 칸마다의 오류 문구. 서버 검증(src/lib/intake/validate.ts)이 만든다 */
 type IntakeFormErrors = Partial<
   Record<
     | "title"
@@ -27,14 +29,12 @@ type IntakeFormErrors = Partial<
     | "name"
     | "residentIdFront7"
     | "phone"
+    | "preferredDoctor"
     | "memo"
     | "consent",
     string
   >
 >;
-
-// 특이 사항 최대 글자 수(PRD 13-2, 잠정)
-const MEMO_MAX_LENGTH = 500;
 
 // 입력칸을 도움말·오류 문구와 잇는다(FormField 가 `${id}-hint`·`${id}-error` 를 만든다)
 function describedBy(id: string, hint: boolean, error?: string) {
@@ -46,8 +46,8 @@ function describedBy(id: string, hint: boolean, error?: string) {
 // - new: 항목 9개 + 취소 / 신청 글 올리기
 // - edit: 기존 내용을 채우고 글 비밀번호 칸 없음, 버튼은 저장(마감 중에도 가능)
 // - closed: 새 글 주소를 마감 중에 열었을 때. 항목 없이 마감 안내만
-// 정적 마크업이다. form action·필수·형식 검사·제출·마감 재확인은 Task 014, 수정 저장의 비밀번호 재확인은 Task 012·014.
-// 제출 버튼은 type="button" 이다. 지금 submit 이면 action 이 없어 입력값이 주소(GET 쿼리)에 실려 나간다.
+// 제출·검사·마감 재확인은 action 으로 받은 Server Action 이 한다. action 이 없으면(검토 화면) 버튼은 type="button" 이다.
+// action 없이 submit 이면 입력값이 주소(GET 쿼리)에 실려 나가므로 그 경우에는 submit 을 쓰지 않는다.
 function IntakeForm({
   mode,
   copy,
@@ -55,6 +55,12 @@ function IntakeForm({
   values,
   errors = {},
   cancelHref = "/intake",
+  action,
+  pending = false,
+  submissionKey,
+  draft,
+  formError,
+  publicId,
 }: {
   mode: IntakeFormMode;
   copy: Pick<
@@ -66,6 +72,17 @@ function IntakeForm({
   values?: AuthorIntakeView;
   errors?: IntakeFormErrors;
   cancelHref?: string;
+  /** Server Action(useActionState 의 action) */
+  action?: (form: FormData) => void;
+  pending?: boolean;
+  /** 중복 제출 방지 멱등 키 */
+  submissionKey?: string;
+  /** 오류 뒤 다시 채울 입력(비밀번호 제외) */
+  draft?: IntakeDraft;
+  /** 칸이 아닌 저장 실패 안내 */
+  formError?: string;
+  /** 수정 모드에서 고칠 글의 publicId */
+  publicId?: string;
 }) {
   // 검토 페이지에서 폼 여러 벌을 한 화면에 그려도 id 가 겹치지 않게 한다
   const prefix = useId();
@@ -103,11 +120,16 @@ function IntakeForm({
       label: doctorLabel(doctors, doctor.roomNumber),
     }));
   const selectedDoctor =
-    values?.preferredDoctor !== undefined
+    draft?.preferredDoctor ??
+    (values?.preferredDoctor !== undefined
       ? String(values.preferredDoctor)
-      : "any";
-  const passwordHint =
-    "내 글을 다시 보거나 고칠 때 씁니다. 회원가입은 없습니다. [글 비밀번호 규칙 — 확인 필요 12번]";
+      : "any");
+  // 다시 그릴 때 입력을 채운다: 오류 뒤 입력 > 수정 모드 기존 내용
+  const initial = (
+    field: Exclude<keyof IntakeDraft & keyof AuthorIntakeView, "isSecret">,
+  ) => draft?.[field] ?? (values?.[field] as string | undefined);
+  // 규칙 문구는 잠정(확인 필요 12번, 사용자 요청으로 작성 2026-11-06). 검증은 길이만 본다(validate.ts)
+  const passwordHint = `내 글을 다시 보거나 고칠 때 씁니다. 회원가입은 없습니다. ${PASSWORD_MIN_LENGTH}자 이상이면 숫자·글자·기호 모두 쓸 수 있습니다.`;
 
   return (
     <SiteCard className="max-w-3xl">
@@ -118,23 +140,60 @@ function IntakeForm({
       <form
         aria-label={isEdit ? "초진 접수 글 수정" : "초진 접수 글쓰기"}
         className="mt-6 flex flex-col gap-6"
+        action={action}
+        noValidate
       >
+        {publicId ? (
+          <input type="hidden" name="publicId" value={publicId} />
+        ) : null}
+        {/* 수정 모드: 열 때의 수정 횟수. 그 사이 다른 곳에서 저장됐으면 서버가 덮어쓰지 않는다 */}
+        {isEdit && values ? (
+          <input type="hidden" name="editCount" value={values.editCount} />
+        ) : null}
+        {submissionKey ? (
+          <>
+            <input type="hidden" name="submissionKey" value={submissionKey} />
+            {/* 남용 방지 함정 칸(new/actions.ts): 사람에게는 보이지 않고 읽히지도, 포커스되지도 않는다.
+                자동 제출 프로그램이 채우면 저장하지 않는다 */}
+            <div aria-hidden="true" className="sr-only">
+              <label>
+                website
+                <input
+                  type="text"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  defaultValue=""
+                />
+              </label>
+            </div>
+          </>
+        ) : null}
+        {formError ? (
+          <div role="alert">
+            <FieldError id={id("form-error")}>{formError}</FieldError>
+          </div>
+        ) : null}
         <FormField id={id("title")} label="제목" required error={errors.title}>
           <Input
             id={id("title")}
             name="title"
             required
-            defaultValue={values?.title}
+            defaultValue={initial("title")}
             placeholder="예: 초진 신청합니다"
             aria-invalid={errors.title ? true : undefined}
             aria-describedby={describedBy(id("title"), false, errors.title)}
           />
         </FormField>
 
-        {/* 비밀글은 기본 켜짐·끌 수 없음(잠정, 확인 필요 19번) */}
+        {/* 비밀글: 작성자가 고른다(기본 체크, 사용자 결정 확인 필요 19번). 체크하지 않으면 제목·기타 특이사항만
+            누구나 보고, 이름·주민번호·전화번호는 비밀글 여부와 관계없이 비밀번호로만 보인다 */}
         <label className="flex min-h-11 items-center gap-3 text-body text-foreground">
-          <Checkbox name="isSecret" checked disabled />
-          비밀글 (기본으로 켜져 있고 끌 수 없음)
+          <Checkbox
+            name="isSecret"
+            defaultChecked={draft?.isSecret ?? values?.isSecret ?? true}
+          />
+          비밀글
         </label>
 
         {isEdit ? null : (
@@ -171,7 +230,7 @@ function IntakeForm({
               name="name"
               required
               autoComplete="name"
-              defaultValue={values?.name}
+              defaultValue={initial("name")}
               placeholder="이름"
               aria-invalid={errors.name ? true : undefined}
               aria-describedby={describedBy(id("name"), false, errors.name)}
@@ -188,7 +247,7 @@ function IntakeForm({
               name="residentIdFront7"
               required
               autoComplete="off"
-              defaultValue={values?.residentIdFront7}
+              defaultValue={initial("residentIdFront7")}
               placeholder="예: 900101-1"
               aria-invalid={errors.residentIdFront7 ? true : undefined}
               aria-describedby={describedBy(
@@ -210,7 +269,7 @@ function IntakeForm({
               type="tel"
               required
               autoComplete="tel"
-              defaultValue={values?.phone}
+              defaultValue={initial("phone")}
               placeholder="010-0000-0000"
               aria-invalid={errors.phone ? true : undefined}
               aria-describedby={describedBy(id("phone"), false, errors.phone)}
@@ -234,7 +293,10 @@ function IntakeForm({
                     type="radio"
                     name="preferredDoctor"
                     value={option.value}
-                    defaultChecked={isEdit && option.value === selectedDoctor}
+                    defaultChecked={
+                      (isEdit || Boolean(draft)) &&
+                      option.value === selectedDoctor
+                    }
                     className="size-5 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring"
                   />
                   {option.label}
@@ -242,6 +304,11 @@ function IntakeForm({
               ),
             )}
           </div>
+          {errors.preferredDoctor ? (
+            <FieldError id={id("preferredDoctor-error")}>
+              {errors.preferredDoctor}
+            </FieldError>
+          ) : null}
         </fieldset>
 
         <FormField id={id("memo")} label="기타 특이 사항" error={errors.memo}>
@@ -250,7 +317,7 @@ function IntakeForm({
             name="memo"
             rows={4}
             maxLength={MEMO_MAX_LENGTH}
-            defaultValue={values?.memo}
+            defaultValue={initial("memo")}
             placeholder="예: 타원 전원 / 종합심리검사, ADHD 검사 희망 / 인지행동치료 / TMS 치료 등"
             aria-invalid={errors.memo ? true : undefined}
             aria-describedby={describedBy(id("memo"), false, errors.memo)}
@@ -276,7 +343,11 @@ function IntakeForm({
           </label>
           <Accordion>
             <AccordionItem value="consent" className="border-b-0">
-              <AccordionTrigger className="w-fit justify-start py-2 text-label font-medium md:text-label">
+              {/* 동의 전문 펼치기는 구역 제목이 아니라 제목 요소(h3) 대신 div 로 둔다 */}
+              <AccordionTrigger
+                headerRender={<div />}
+                className="w-fit justify-start py-2 text-label font-medium md:text-label"
+              >
                 전문 보기
               </AccordionTrigger>
               <AccordionContent className="pl-1 text-label">
@@ -293,7 +364,9 @@ function IntakeForm({
           <LinkButton href={cancelHref} variant="outline">
             취소
           </LinkButton>
-          <Button type="button">{isEdit ? "저장" : "신청 글 올리기"}</Button>
+          <Button type={action ? "submit" : "button"} disabled={pending}>
+            {isEdit ? "저장" : "신청 글 올리기"}
+          </Button>
         </div>
       </form>
     </SiteCard>

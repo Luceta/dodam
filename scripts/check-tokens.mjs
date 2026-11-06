@@ -1,4 +1,4 @@
-// 디자인 시스템 사양(docs/design-system/tokens.json)과 실제 테마(globals.css)가 어긋나지 않는지 검사한다.
+// 디자인 시스템 사양(docs/design-system/tokens.json)과 실제 테마(tokens.css, globals.css 가 불러옴)가 어긋나지 않는지 검사한다.
 // - tokens.json 색 토큰의 css 목록에 있는 변수는 :root 에서 oklch, 다크 미디어 쿼리에서 dark.oklch 값이어야 한다
 // - :root 의 색 변수는 전부 어떤 토큰엔가 연결돼 있어야 한다 (팔레트 밖 색 금지)
 import { readFileSync } from "node:fs";
@@ -10,14 +10,14 @@ const tokens = JSON.parse(
   ),
 );
 const css = readFileSync(
-  new URL("../src/app/(frontend)/globals.css", import.meta.url),
+  new URL("../src/app/(frontend)/tokens.css", import.meta.url),
   "utf8",
 );
 
 // 블록 본문에서 `--이름: 값;` 을 뽑는다. 주석은 먼저 지운다
 function readBlock(label, pattern) {
   const match = css.match(pattern);
-  if (!match) throw new Error(`globals.css 에 ${label} 블록이 없습니다.`);
+  if (!match) throw new Error(`tokens.css 에 ${label} 블록이 없습니다.`);
   const body = match[1].replace(/\/\*[\s\S]*?\*\//g, "");
   return Object.fromEntries(
     [...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [

@@ -1,0 +1,80 @@
+"use server";
+
+import { redirect } from "next/navigation";
+
+import { getDoctors, getIntakeCopy } from "@/lib/content/queries";
+import { createCounterStore, getIntakePayload } from "@/lib/intake/access";
+import { clientIp } from "@/lib/intake/client-ip";
+import { createIntakeRequest } from "@/lib/intake/requests";
+import { getIntakeIsOpen } from "@/lib/intake/settings";
+import { allowSubmit } from "@/lib/intake/submit-limit";
+import {
+  validateIntakeForm,
+  type IntakeDraft,
+  type IntakeFieldErrors,
+} from "@/lib/intake/validate";
+
+// 초진 접수 새 글 제출(PRD 13-1, 13-2). Server Action 은 누구나 직접 부를 수 있는 공개 입구라
+// 이 함수 안에서 마감 상태·입력을 모두 다시 검사한다. 입력값과 비밀번호는 로그에 남기지 않는다.
+// 남용 방지(확인 필요 18번 잠정): 사람에게 보이지 않는 함정 칸(website)이 차 있으면 저장하지 않고 성공처럼 목록으로 보낸다.
+// 같은 접속 IP 의 제출은 policy.ts SUBMIT_LIMITS 만큼만 받는다. 입력 검증 뒤(오류를 고쳐 다시 내는 것은 세지 않는다),
+// 비밀번호 해싱·DB 저장 전에 센다.
+
+export type NewIntakeState =
+  | { status: "idle" }
+  | { status: "invalid"; errors: IntakeFieldErrors; draft: IntakeDraft }
+  | { status: "closed" }
+  | { status: "limited"; draft: IntakeDraft }
+  | { status: "failed"; draft: IntakeDraft };
+
+export async function submitNewIntake(
+  _previous: NewIntakeState,
+  form: FormData,
+): Promise<NewIntakeState> {
+  // 글쓰기 주소를 직접 열거나 직접 제출해도 마감이면 저장하지 않는다
+  if (!(await getIntakeIsOpen())) return { status: "closed" };
+  // 자동 제출 프로그램만 채우는 칸. 저장하지 않고 정상 제출처럼 보낸다
+  if (String(form.get("website") ?? "") !== "") redirect("/intake");
+
+  const [doctors, copy] = await Promise.all([getDoctors(), getIntakeCopy()]);
+  const result = validateIntakeForm(form, {
+    mode: "new",
+    doctorRooms: doctors.flatMap((doctor) =>
+      doctor.roomNumber === undefined ? [] : [doctor.roomNumber],
+    ),
+    consentVersion: copy.consentVersion,
+  });
+  if (!result.ok) {
+    return { status: "invalid", errors: result.errors, draft: result.draft };
+  }
+
+  const { title, name, residentIdFront7, phone, memo, isSecret } = result.input;
+  const payload = await getIntakePayload();
+  if (
+    !(await allowSubmit(
+      createCounterStore(payload),
+      await clientIp(),
+      new Date(),
+    ))
+  ) {
+    return {
+      status: "limited",
+      draft: { title, name, residentIdFront7, phone, memo, isSecret },
+    };
+  }
+
+  try {
+    await createIntakeRequest(
+      { ...result.input, password: result.input.password ?? "" },
+      new Date(),
+    );
+  } catch {
+    // 원인은 서버 오류 로그에 남지만 입력값은 담지 않는다(createIntakeRequest 의 오류 문구)
+    return {
+      status: "failed",
+      draft: { title, name, residentIdFront7, phone, memo, isSecret },
+    };
+  }
+  // 성공(또는 같은 제출이 이미 저장됨)이면 목록으로 간다
+  redirect("/intake");
+}

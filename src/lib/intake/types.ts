@@ -131,6 +131,9 @@ export type AuthorIntakeLockedView = {
   publicId: PublicId
   title: string
   status: IntakeStatus
+  isSecret: boolean
+  /** 비밀글이 아닐 때만: 누구나 보는 기타 특이사항. 이름·주민번호·전화번호는 여기 없다 */
+  memo?: string
 }
 
 /** 글 보기 2단계(비밀번호 확인 후). 작성자 본인 글의 복호화한 내용. 캐시 금지 */
@@ -145,6 +148,9 @@ export type AuthorIntakeView = {
   preferredDoctor?: number
   memo?: string
   editedAt?: IsoDateTime
+  /** 수정 횟수. 수정 폼이 열 때의 값을 돌려보내 동시 수정 충돌을 알아낸다 */
+  editCount: number
+  isSecret: boolean
 }
 
 /** 1차 어드민 목록의 한 줄. 이름·전화번호는 마스킹 값(규칙은 확인 필요 10번) */

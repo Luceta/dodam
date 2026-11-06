@@ -202,7 +202,7 @@ export default Page
 
 ### 3.4 현재 시각이 필요한 컴포넌트 (규칙 5.4)
 
-진료 상태처럼 **접속 시점** 기준 계산은 `new Date()` 전에 `connection()` 또는 `io()`를 호출하고 `<Suspense>`로 감싼다. 이 프로젝트에서 어느 쪽을 쓸지는 **아직 정하지 않았다.** 그 전까지 아래는 문서상 패턴 예시다.
+공지 게시일·팝업 노출 기간처럼 **접속 시점** 기준 계산은 `new Date()` 전에 `connection()` 또는 `io()`를 호출하고 `<Suspense>`로 감싼다. 이 프로젝트에서 어느 쪽을 쓸지는 **아직 정하지 않았다.** 그 전까지 아래는 문서상 패턴 예시다.
 
 ```tsx
 import { connection } from "next/server"
@@ -241,7 +241,7 @@ export async function getHospitalInfo() {
 ### 3.6 데이터 공급 계층
 
 - 화면 컴포넌트는 Payload를 import하지 않는다. 데이터 공급 함수만 부른다.
-- Phase 2까지는 더미 구현, Task 015에서 내부만 Payload 조회로 바꾼다. 컴포넌트 코드는 그대로 둔다.
+- 1차 구현은 `src/lib/content/queries.ts`(코드 데이터 조회, Task 009)이고, 2차에 함수 안쪽만 Payload 조회로 바꾼다. 컴포넌트 코드는 그대로 둔다.
 - 전화번호·주소는 데이터를 못 읽어도 보여야 한다. 대체 값 순서는 데이터 공급 계층을 만들 때 정한다.
 
 ### 3.7 한 요청 안의 중복 조회 (규칙 6, 9)
@@ -500,7 +500,7 @@ import { StatusIndicator } from "@/components/site/status-indicator"
 
 // tone 은 상태 토큰 별칭 3개(tokens.json status-open·break·closed)를 기존 클래스로 그린다.
 //   open → bg-primary(main) · break → bg-brand-accent · closed → bg-muted-foreground(ink-muted)
-// 진료 상태 4종·접수 상태와 tone 의 매핑은 확인 필요 20번이라 호출하는 쪽에 잠정으로 둔다.
+// 접수 상태·진료 요일 표·관리자 중복 의심이 tone 을 고른다(호출하는 쪽에서 정한다).
 <StatusIndicator tone="closed">지금은 접수 마감</StatusIndicator>
 ```
 
@@ -531,7 +531,7 @@ import { StatusIndicator } from "@/components/site/status-indicator"
 - 장식용 아이콘은 `aria-hidden`. 아이콘만 있는 버튼에는 `aria-label`.
 - 상태 변화 안내는 `role="status"`.
 - 라벨·`aria-labelledby`·`aria-describedby`로 잇는 id는 컴포넌트 안에서 `useId()`로 만든다(서버 컴포넌트에서도 쓸 수 있다). 같은 컴포넌트를 한 화면에 여러 벌 그리는 검토 페이지(`/dev/screen-states`)에서 id가 겹치지 않는다. 예: `intake/_components/intake-form.tsx`·`intake-board.tsx`
-- 폭 360px에서 가로 스크롤이 없어야 한다. 360×640 첫 화면에 진료 상태와 접수 상태가 보여야 한다.
+- 폭 360px에서 가로 스크롤이 없어야 한다. 360×640 첫 화면에 접수 상태가 보여야 한다.
 - 링크는 색만으로 구분하지 않는다(밑줄 유지, `components/site/button.tsx`의 `link` 보정 참고).
 
 ---

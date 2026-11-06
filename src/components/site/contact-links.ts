@@ -7,7 +7,7 @@ import { SiInstagram, SiNaver } from "react-icons/si"
 import { KakaoBubbleIcon } from "@/components/site/brand-icons"
 import { InstagramColorIcon } from "@/components/site/instagram-color-icon"
 
-import { clinicInfo } from "@/lib/dummy/clinic-info"
+import type { ClinicInfo } from "@/lib/content/types"
 
 // 바로 연결 항목(F014). 모바일 메뉴와 데스크톱 고정 바가 같은 값을 읽는다.
 // 아이콘은 선 아이콘이 기본이고, 외부 서비스(카카오톡·네이버 블로그·인스타그램)만 브랜드 색 아이콘을 쓴다
@@ -40,107 +40,94 @@ export type ContactLink = {
 export const iconStroke = (link: Pick<ContactLink, "brand">) =>
   link.brand ? {} : { strokeWidth: 1.5 }
 
-const channel = (name: string) =>
-  clinicInfo.kakaoChannels.find((item) => item.name === name)?.url ?? ""
-const sns = (name: string) =>
-  clinicInfo.snsLinks.find((item) => item.name === name)?.url ?? ""
+// 병원 기본정보(getClinicInfo)에서 링크를 만든다. 부르는 쪽이 조회한 값을 넘긴다.
+export function getContactLinks(info: ClinicInfo) {
+  const channel = (name: string) =>
+    info.kakaoChannels.find((item) => item.name === name)?.url ?? ""
+  const sns = (name: string) =>
+    info.snsLinks.find((item) => item.name === name)?.url ?? ""
 
-const phone: ContactLink = {
-  key: "phone",
-  label: "전화",
-  href: `tel:${clinicInfo.phone.replaceAll("-", "")}`,
-  external: false,
-  icon: Phone,
-  brand: false,
-  barIcon: MdPhone,
-  monoIcon: MdPhone,
-}
-const location: ContactLink = {
-  key: "location",
-  label: "오시는 길",
-  href: "/location",
-  external: false,
-  icon: MapPin,
-  brand: false,
-  barIcon: MdLocationOn,
-  monoIcon: MdLocationOn,
-}
-const kakaoClinic: ContactLink = {
-  key: "kakao-clinic",
-  label: "카톡 의원",
-  href: channel("의원"),
-  external: true,
-  icon: KakaoBubbleIcon,
-  brand: true,
-  tile: "scale-110 rounded-full bg-kakao text-kakao-foreground",
-  shortLabel: "도담정신\n건강의학과",
-  compactLabel: "병원",
-  monoIcon: KakaoBubbleIcon,
-}
-const kakaoLab: ContactLink = {
-  key: "kakao-lab",
-  label: "카톡 연구소",
-  href: channel("연구소"),
-  external: true,
-  icon: KakaoBubbleIcon,
-  brand: true,
-  tile: "scale-110 rounded-full bg-kakao text-kakao-foreground",
-  shortLabel: "마음성장\n연구소",
-  compactLabel: "연구소",
-  monoIcon: KakaoBubbleIcon,
-}
-const blog: ContactLink = {
-  key: "blog",
-  label: "블로그",
-  href: sns("블로그"),
-  external: true,
-  icon: SiNaver,
-  brand: true,
-  tile: "bg-naver text-naver-foreground",
-  monoIcon: SiNaver,
-}
-const instagram: ContactLink = {
-  key: "instagram",
-  label: "인스타그램",
-  href: sns("인스타그램"),
-  external: true,
-  icon: InstagramColorIcon,
-  brand: true,
-  shortLabel: "인스타",
-  monoIcon: SiInstagram,
-}
-const writingRoom: ContactLink = {
-  key: "writing-room",
-  label: "글쓰는 진료실",
-  href: sns("글쓰는 진료실"),
-  external: true,
-  icon: PenLine,
-  brand: false,
-}
+  const phone: ContactLink = {
+    key: "phone",
+    label: "전화",
+    href: `tel:${info.phone.replaceAll("-", "")}`,
+    external: false,
+    icon: Phone,
+    brand: false,
+    barIcon: MdPhone,
+    monoIcon: MdPhone,
+  }
+  const location: ContactLink = {
+    key: "location",
+    label: "오시는 길",
+    href: "/location",
+    external: false,
+    icon: MapPin,
+    brand: false,
+    barIcon: MdLocationOn,
+    monoIcon: MdLocationOn,
+  }
+  const kakaoClinic: ContactLink = {
+    key: "kakao-clinic",
+    label: "카톡 의원",
+    href: channel("의원"),
+    external: true,
+    icon: KakaoBubbleIcon,
+    brand: true,
+    tile: "scale-110 rounded-full bg-kakao text-kakao-foreground",
+    shortLabel: "도담정신\n건강의학과",
+    compactLabel: "병원",
+    monoIcon: KakaoBubbleIcon,
+  }
+  const kakaoLab: ContactLink = {
+    key: "kakao-lab",
+    label: "카톡 연구소",
+    href: channel("연구소"),
+    external: true,
+    icon: KakaoBubbleIcon,
+    brand: true,
+    tile: "scale-110 rounded-full bg-kakao text-kakao-foreground",
+    shortLabel: "마음성장\n연구소",
+    compactLabel: "연구소",
+    monoIcon: KakaoBubbleIcon,
+  }
+  const blog: ContactLink = {
+    key: "blog",
+    label: "블로그",
+    href: sns("블로그"),
+    external: true,
+    icon: SiNaver,
+    brand: true,
+    tile: "bg-naver text-naver-foreground",
+    monoIcon: SiNaver,
+  }
+  const instagram: ContactLink = {
+    key: "instagram",
+    label: "인스타그램",
+    href: sns("인스타그램"),
+    external: true,
+    icon: InstagramColorIcon,
+    brand: true,
+    shortLabel: "인스타",
+    monoIcon: SiInstagram,
+  }
+  const writingRoom: ContactLink = {
+    key: "writing-room",
+    label: "글쓰는 진료실",
+    href: sns("글쓰는 진료실"),
+    external: true,
+    icon: PenLine,
+    brand: false,
+  }
 
-// 모바일 메뉴 "바로 연결" 6개
-export const quickLinks: readonly ContactLink[] = [
-  phone,
-  kakaoClinic,
-  kakaoLab,
-  blog,
-  instagram,
-  writingRoom,
-]
-
-// 데스크톱 오른쪽 고정 바 6개
-export const sideBarLinks: readonly ContactLink[] = [
-  location,
-  kakaoClinic,
-  kakaoLab,
-  blog,
-  instagram,
-  phone,
-]
-
-export {
-  kakaoClinic as kakaoClinicLink,
-  kakaoLab as kakaoLabLink,
-  location as locationLink,
-  phone as phoneLink,
+  return {
+    // 모바일 메뉴 "바로 연결" 6개
+    quickLinks: [phone, kakaoClinic, kakaoLab, blog, instagram, writingRoom],
+    // 데스크톱 오른쪽 고정 바 6개
+    sideBarLinks: [location, kakaoClinic, kakaoLab, blog, instagram, phone],
+    kakaoClinicLink: kakaoClinic,
+    kakaoLabLink: kakaoLab,
+    locationLink: location,
+    phoneLink: phone,
+  } satisfies Record<string, ContactLink | readonly ContactLink[]>
 }

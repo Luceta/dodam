@@ -5,6 +5,7 @@ src/components/ui/
 
 # 디자인 토큰 — oklch 값을 tokens.json 과 글자 그대로 맞춰 둔다(prettier 는 0.260 → 0.26 으로 줄인다)
 src/app/(frontend)/globals.css
+src/app/(frontend)/tokens.css
 
 # 잠금 파일·빌드 산출물
 pnpm-lock.yaml

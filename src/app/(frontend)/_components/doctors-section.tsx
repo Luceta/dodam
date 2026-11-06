@@ -2,13 +2,16 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 import { Photo } from "@/components/site/photo";
-import { homeDoctors } from "../_dummy";
+import { getStaffMembers } from "@/lib/content/queries";
 import { HomeSection } from "./home-section";
 
 // 의료진: 원장님 카드 3장(F003). 카드 전체가 상세 링크다.
 // 배치는 와이어프레임 HomeJFix: 카드는 사진·n진료실·이름 원장 + 화살표·소개. 위쪽 이름 버튼 3개는 사용자 요청으로 뺐다.
 // 모바일은 카드가 가로로 스크롤된다(PRD F003). 와이어프레임의 설명 한 줄도 사용자 요청으로 뺐다.
-export function DoctorsSection() {
+export async function DoctorsSection() {
+  const homeDoctors = (await getStaffMembers()).filter(
+    (member) => member.kind === "doctor",
+  );
   return (
     <>
       <HomeSection id="doctors" title="의료진">
@@ -16,7 +19,7 @@ export function DoctorsSection() {
           {homeDoctors.map((doctor) => (
             <li key={doctor.id} className="w-60 shrink-0 snap-start md:w-auto">
               <Link
-                href={`/doctors/${doctor.roomNumber}`}
+                href={`/doctors/${doctor.id}`}
                 className="group flex h-full flex-col gap-3 rounded-lg border border-border bg-card p-4 transition-colors hover:border-main-hover active:border-main-hover focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Photo

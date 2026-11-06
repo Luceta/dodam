@@ -1,20 +1,26 @@
 import Link from "next/link"
 
-import { doctorMembers } from "@/lib/dummy/staff"
+import { getStaffMembers } from "@/lib/content/queries"
 import { cn } from "@/lib/utils"
 
 // 의료진 상세·상담진이 같이 쓰는 탭(F005, F007). 탭마다 주소가 달라 링크이고,
 // 선택된 탭은 aria-current="page" 로 정적 표시한다. 전환 동작 없이 페이지 이동이다.
-const tabs = [
-  ...doctorMembers.map((doctor) => ({
-    key: String(doctor.roomNumber),
-    href: `/doctors/${doctor.roomNumber}`,
-    label: `${doctor.roomNumber}진료실 ${doctor.name}`,
-  })),
-  { key: "counselors", href: "/counselors", label: "상담진" },
-]
+async function getTabs() {
+  const doctors = (await getStaffMembers()).filter(
+    (member) => member.kind === "doctor",
+  )
+  return [
+    ...doctors.map((doctor) => ({
+      key: String(doctor.id),
+      href: `/doctors/${doctor.id}`,
+      label: `${doctor.roomNumber}진료실 ${doctor.name}`,
+    })),
+    { key: "counselors", href: "/counselors", label: "상담진" },
+  ]
+}
 
-function StaffTabs({ current }: { current: string }) {
+async function StaffTabs({ current }: { current: string }) {
+  const tabs = await getTabs()
   return (
     <nav aria-label="의료진·상담진" className="-mx-4 md:mx-0">
       <ul className="flex gap-2 overflow-x-auto px-4 pb-1 md:px-0">

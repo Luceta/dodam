@@ -3,8 +3,10 @@ import { cn } from "@/lib/utils"
 import type { Weekday, WeeklyScheduleStatus } from "@/lib/content/types"
 
 // 원장님 요일별 진료 표의 한 칸(의료진 상세·오시는 길이 같이 쓴다). 색 점 + 글자라 색만으로 구분하지 않는다.
-// 점 색은 임시 매핑이다: 진료 = open(main), 오전만 = break, 휴진 = closed. 상태 색 매핑 확정은 확인 필요 20번.
-// 칸이 좁은 모바일(360px)에서는 점이 글자 위로 올라간다.
+// 점: 진료 = open(main, 꽉 찬 초록), 오전만 = partial(반만 찬 호박색 점), 휴진 = closed(꽉 찬 녹슨 주황).
+// 오전만은 휴진과 색이 비슷해 구분이 어려워 모양(반만 찬 점)과 색(연한 호박색)을 바꿨다 [사용자 요청 2026-11-05].
+// 상태 색 매핑 확정은 확인 필요 20번.
+// 칸이 좁은 모바일(360px)에서는 점이 글자 위로 올라가고 글자도 작게 둔다(칸 폭 약 39px). 768px 부터는 진료시간 표와 같은 16px.
 export const scheduleWeekdays: readonly { key: Weekday; label: string }[] = [
   { key: "mon", label: "월" },
   { key: "tue", label: "화" },
@@ -16,10 +18,10 @@ export const scheduleWeekdays: readonly { key: Weekday; label: string }[] = [
 
 const statusView: Record<
   WeeklyScheduleStatus,
-  { label: string; tone: "open" | "break" | "closed" }
+  { label: string; tone: "open" | "partial" | "closed" }
 > = {
   open: { label: "진료", tone: "open" },
-  morningOnly: { label: "오전만", tone: "break" },
+  morningOnly: { label: "오전만", tone: "partial" },
   closed: { label: "휴진", tone: "closed" },
 }
 
@@ -38,7 +40,7 @@ function WeeklyScheduleCell({ status }: { status: WeeklyScheduleStatus }) {
       <StatusIndicator
         tone={tone}
         className={cn(
-          "flex-col justify-center gap-1 text-caption whitespace-nowrap md:flex-row md:gap-2 md:text-label",
+          "flex-col justify-center gap-1 text-caption whitespace-nowrap md:flex-row md:gap-2 md:text-body",
           isClosed && "font-semibold text-foreground",
         )}
       >

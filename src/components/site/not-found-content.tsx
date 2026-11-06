@@ -16,7 +16,7 @@ function NotFoundContent() {
   return (
     <main
       id="main"
-      className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-start gap-4 px-4 py-10 md:px-6 md:py-16"
+      className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-start gap-4 px-4 side-bar-gutter py-10 md:px-6 md:py-16"
     >
       <h1 className="font-heading text-display-2 break-keep text-foreground">
         찾으시는 페이지가 없습니다

@@ -25,7 +25,7 @@
 | --- | --- |
 | `src/app/(frontend)/` | 공개 사이트. 라우트·레이아웃·`globals.css` |
 | `src/app/(frontend)/theme-preview/` | 팔레트 비교용 임시 페이지. 배포 전 처리 여부 **미정**. 새 기능을 여기에 붙이지 않는다 |
-| `src/app/(payload)/` | Payload 생성 폴더. **`custom.scss` 외 수정 금지** |
+| `src/app/(payload)/` | Payload 생성 폴더. **`custom.scss` 외 수정 금지**. 예외: `admin/importMap.js`는 `payload.config.ts`의 `admin.components` 등록에 따라 Payload(개발 서버 자동 생성)가 다시 쓰는 생성 파일이라 그 변경은 커밋한다. 손으로 고치지 않는다(사용자 결정 2026-11-05) |
 | `src/components/ui/` | shadcn 원본. **수정 금지** (`shadcn add`가 덮어쓴다) |
 | `src/components/site/` | 사이트 공통 컴포넌트·shadcn 보정 래퍼 |
 | `src/collections/` | Payload 컬렉션 정의 (`Users.ts`, `Media.ts`) |
@@ -81,13 +81,13 @@
 - 컬렉션을 추가·수정하면 `src/payload.config.ts`의 `collections`에 등록하고, 작업을 마치기 전에 **`pnpm payload generate:types`와 `pnpm payload generate:importmap`을 실행**한다.
 - 접수(초진) 데이터는 REST·GraphQL 자동 경로로 노출되면 안 된다. 접근은 서버 코드(Server Action 포함)만 거치고, 입력 검증·마감 상태·권한을 함수 안에서 다시 검사한다. 삭제 경로를 만들지 않는다. 상세는 PRD 14장·ROADMAP Task 012(접수 보호 기반)·Task 014(접수 로직).
 - 입력값과 비밀번호를 로그에 남기지 않는다.
-- 관리자 스타일은 `src/app/(payload)/custom.scss`에서만 바꾼다.
+- Payload 기본 화면(로그인·계정 등) 스타일은 `src/app/(payload)/custom.scss`에서만 바꾼다. 우리가 만든 1차 어드민 화면(`src/components/admin/views/*`)은 `src/components/admin/admin.css`(토큰 + Tailwind 유틸리티, preflight 없음, 초기화는 `.dodam-admin` 안만)로 사이트 디자인을 쓴다(확인 필요 41번 결정 2026-11-05).
 
 ## 함께 수정해야 하는 파일
 
 | 바꾸는 것 | 같이 바꾼다 |
 | --- | --- |
-| 색 토큰 값 | `docs/design-system/tokens.json` ↔ `src/app/(frontend)/globals.css` ↔ `docs/design-system/accessibility.md`(대비 수치). 끝나면 `pnpm check:tokens` |
+| 색 토큰 값 | `docs/design-system/tokens.json` ↔ `src/app/(frontend)/tokens.css`(globals.css·admin.css 가 불러옴) ↔ `docs/design-system/accessibility.md`(대비 수치). 끝나면 `pnpm check:tokens` |
 | Payload 컬렉션·설정 | `src/payload.config.ts`, 생성 타입(`generate:types`), importMap(`generate:importmap`) |
 | 환경변수 추가 | `.env.example` |
 | PRD 변경 | `docs/ROADMAP.md`의 해당 Task, 의존성 표 |

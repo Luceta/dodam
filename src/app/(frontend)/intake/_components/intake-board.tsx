@@ -7,7 +7,6 @@ import { ListCell, ListRow, ListTable } from "@/components/site/list-table";
 import { Pagination } from "@/components/site/pagination";
 import { StatusIndicator } from "@/components/site/status-indicator";
 import type { IntakeCopy, Notice } from "@/lib/content/types";
-import { clinicInfo } from "@/lib/dummy/clinic-info";
 import type { PublicIntakeListItem } from "@/lib/intake/types";
 import { toKstDate } from "@/lib/kst";
 import { cn } from "@/lib/utils";
@@ -43,9 +42,10 @@ function NoticeBadge({ className }: { className?: string }) {
 // 접수 게시판(PRD 11-1): 고정 공지(구분 "초진접수") → 글 목록 → 페이지 번호 + 글쓰기.
 // PC 는 표(상태·제목·작성자·작성일), 모바일은 카드 두 줄(제목 / 상태·작성자·작성일).
 // 마감 중에도 목록과 기존 글은 그대로 보이고 열 수 있다. 공지·글은 펼치지 않고 각 화면으로 간다.
-// 0건 안내 문구는 원문이 없어 자리 표시다(확인 필요 30번). 쪽 이동·0건 판단은 Task 014.
+// 0건 안내 문구는 확인 필요 30번 반영 문구다. 쪽 이동·0건 판단은 Task 014.
 function IntakeBoard({
   isOpen,
+  noticeAuthor,
   copy,
   pinnedNotices,
   items,
@@ -53,6 +53,8 @@ function IntakeBoard({
   totalPages,
 }: {
   isOpen: boolean;
+  // 고정 공지 작성자 칸(기관명). 부르는 쪽이 병원 기본정보에서 넘긴다
+  noticeAuthor: string;
   copy: Pick<IntakeCopy, "nextOpenAt" | "closedNotice">;
   pinnedNotices: readonly Notice[];
   items: readonly PublicIntakeListItem[];
@@ -98,7 +100,7 @@ function IntakeBoard({
                   </Link>
                 </ListCell>
                 <ListCell className="inline-block text-label md:table-cell md:text-body">
-                  {clinicInfo.clinicNames[0]}
+                  {noticeAuthor}
                 </ListCell>
                 <ListCell className="inline-block text-label md:table-cell md:text-body">
                   <DateText value={notice.publishedAt} />
@@ -147,7 +149,7 @@ function IntakeBoard({
 
       {items.length === 0 ? (
         <EmptyState className="mt-4">
-          [접수 글 0건 안내 문구 — 확인 필요 30번]
+          아직 등록된 초진 신청 글이 없습니다.
         </EmptyState>
       ) : null}
 

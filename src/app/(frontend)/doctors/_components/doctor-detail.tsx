@@ -1,3 +1,4 @@
+import { AnchorButton } from "@/components/site/link-button";
 import { PhotoPlaceholder } from "@/components/site/photo-placeholder";
 import { Photo } from "@/components/site/photo";
 import {
@@ -5,9 +6,8 @@ import {
   WeeklyScheduleCell,
 } from "@/components/site/weekly-schedule-cell";
 import type { CareerCategory, StaffMember } from "@/lib/content/types";
-import { books } from "@/lib/dummy/books";
-import { hoursSummaryLine } from "@/lib/dummy/clinic-info";
-import { doctorMembers } from "@/lib/dummy/staff";
+import { hoursSummaryLine } from "@/lib/content/hours";
+import { getBooks, getClinicHours, getDoctors } from "@/lib/content/queries";
 import { DoctorCard } from "./doctor-card";
 
 // 의료진 상세(F005, F006). 탭은 페이지가 그리고 여기서는 본문만 그린다.
@@ -27,11 +27,16 @@ function SectionTitle({ id, children }: { id: string; children: string }) {
   );
 }
 
-export function DoctorDetail({ doctor }: { doctor: StaffMember }) {
+export async function DoctorDetail({ doctor }: { doctor: StaffMember }) {
+  const [books, doctors, clinicHours] = await Promise.all([
+    getBooks(),
+    getDoctors(),
+    getClinicHours(),
+  ]);
   const doctorBooks = books.filter((book) =>
     book.translators.includes(doctor.id),
   );
-  const others = doctorMembers.filter((member) => member.id !== doctor.id);
+  const others = doctors.filter((member) => member.id !== doctor.id);
   const careerGroups = (Object.keys(careerLabels) as CareerCategory[])
     .map((category) => ({
       category,
@@ -74,7 +79,7 @@ export function DoctorDetail({ doctor }: { doctor: StaffMember }) {
         <SectionTitle id="doctor-schedule">진료 요일</SectionTitle>
         <table className="w-full table-fixed border-collapse text-center text-body">
           <caption className="sr-only">{doctor.name} 원장 요일별 진료</caption>
-          <thead className="bg-secondary text-label">
+          <thead className="bg-secondary text-label md:text-body">
             <tr>
               {scheduleWeekdays.map((day) => (
                 <th
@@ -102,7 +107,8 @@ export function DoctorDetail({ doctor }: { doctor: StaffMember }) {
           </tbody>
         </table>
         <p className="text-label text-muted-foreground">
-          {hoursSummaryLine}. 임시 휴진은 진료 일정 안내에서 확인해 주세요.
+          {hoursSummaryLine(clinicHours)}. 임시 휴진은 진료 일정 안내에서 확인해
+          주세요.
         </p>
       </section>
 
@@ -136,6 +142,18 @@ export function DoctorDetail({ doctor }: { doctor: StaffMember }) {
                     출간 예정
                   </p>
                 ) : null}
+                {/* 판매처 링크가 있을 때만 외부 서점으로 보낸다(PRD F006). 버튼 문구는 원문이 없다(확인 필요 35번) */}
+                {book.purchaseUrl ? (
+                  <AnchorButton
+                    href={book.purchaseUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    variant="outline"
+                    className="self-start"
+                  >
+                    [판매처 보기 — 확인 필요 35번]
+                  </AnchorButton>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -151,7 +169,7 @@ export function DoctorDetail({ doctor }: { doctor: StaffMember }) {
               key={group.category}
               className="rounded-lg border border-border bg-card p-5"
             >
-              <h3 className="text-label font-medium text-brand-accent-text">
+              <h3 className="text-body font-semibold text-brand-accent-text">
                 {careerLabels[group.category]}
               </h3>
               <ul className="mt-2 flex flex-col gap-1 text-body text-foreground">

@@ -5,8 +5,13 @@ import { buildConfig } from 'payload'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { postgresAdapter } from '@payloadcms/db-postgres'
 
-import { Users } from './collections/Users'
+import { AuditLogs } from './collections/AuditLogs'
+import { IntakeRateLimits } from './collections/IntakeRateLimits'
+import { IntakeRequestRevisions } from './collections/IntakeRequestRevisions'
+import { IntakeRequests } from './collections/IntakeRequests'
 import { Media } from './collections/Media'
+import { Users } from './collections/Users'
+import { IntakeSettings } from './globals/IntakeSettings'
 import { getCoreEnv } from './lib/env'
 
 const filename = fileURLToPath(import.meta.url)
@@ -20,11 +25,35 @@ export default buildConfig({
     // 'all' 이면 직원이 직접 고르기 전까지 기기의 화면 설정(라이트/다크)을 자동으로 따른다.
     // 계정 화면에서 라이트·다크를 고르면 그 선택이 쿠키로 우선한다
     theme: 'all',
+    // 1차 어드민(PRD 11-2, 13-3): 첫 화면을 초진접수 조회로 바꾸고 상세를 /admin/intake/{publicId} 에 둔다.
+    // 커스텀 뷰는 권한 속성이 없어 각 뷰가 로그인·isActive 를 검사한다(src/components/admin/views/staff-view.tsx).
+    // 이 등록은 개발 서버가 (payload)/admin/importMap.js 를 자동 생성해 반영한다(사용자 결정 2026-11-05).
+    components: {
+      views: {
+        dashboard: {
+          Component: '/components/admin/views/intake-list-view#IntakeListView',
+        },
+        intakeDetail: {
+          Component:
+            '/components/admin/views/intake-detail-view#IntakeDetailView',
+          path: '/intake/:id',
+        },
+      },
+    },
     importMap: {
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Users, Media],
+  collections: [
+    Users,
+    Media,
+    // 초진 접수 데이터(PRD 12-1). 모두 access 전부 false·GraphQL 없음·메뉴 숨김이다(src/collections/intake-access.ts)
+    IntakeRequests,
+    IntakeRequestRevisions,
+    IntakeRateLimits,
+    AuditLogs,
+  ],
+  globals: [IntakeSettings],
   editor: lexicalEditor(),
   // 비어 있으면 빈 값으로 실행하지 않고 변수 이름을 알리는 오류로 멈춘다 (src/lib/env.ts)
   secret: payloadSecret,

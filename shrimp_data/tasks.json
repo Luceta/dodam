@@ -1568,6 +1568,556 @@
       "analysisResult": "Phase 2 마지막 Task. /intake 목록·마감 안내창, /intake/new 글쓰기(새 글·수정·마감), /intake/[id] 글 보기 1·2단계를 더미 데이터 서버 컴포넌트로 만들고, 1차 어드민은 screen-flow 7-2 확정 B안 범위(컴포넌트·더미만, 경로 없음)로 한다. 근거: docs/PRD.md 7-7·11-1(643-709행)·11-2(711-757행)·13-2·13-3, docs/screen-flow.md 3-2·6·7·8·11장, src/lib/intake/types.ts, src/lib/content/types.ts IntakeCopy, Fix 와이어프레임(IntakeGFix·IntakeClosedGFix·IntakeWriteG·IntakeViewGFix). 공통 컴포넌트(src/components/site)를 재사용하고 새 공통 컴포넌트는 만들지 않는다. 문구는 PRD 원문·Fix 와이어프레임만, 근거 없는 문구는 [대괄호]와 확인 필요 번호(4·10·12·19·30·41). 실제 개인정보 금지, new Date 금지, src/app/(payload) 수정 금지, 공개 화면에 어드민 링크 금지, 삭제 UI·문구 0건. 로직(마감 판단·검증·제출·비밀번호 확인·원문 보기·마감 스위치 저장)은 Task 012·014·016으로 넘기고 screen-flow 3-2 표에 연결. 작업마다 멈추고 지시를 기다리며, 브랜치 작업, 한국어 문서·주석·커밋. 사용자 결정 필요: (가) 수정 모드 주소(/intake/[id]/edit 후보), (나) 어드민 시각 검토 방식(B안 유지 vs 개발 전용 /dev 페이지), (다) 상태 칸 잠정 노출(19번).",
       "summary": "ROADMAP Task 008을 완료로 표시하고 6개 항목을 체크, 결과 줄을 달았다(screen-flow 13장 근거). 어드민 360px 카드형·목록→상세 흐름은 B안이라 화면 미확인이며 Task 016 테스트 체크리스트(이미 있음)로 넘긴다고 명시. (가) /intake/[id]/edit 결정은 route-table 15-1행·ROADMAP, (나) B안 유지는 screen-flow 7-3·ROADMAP에 기록. screen-flow 3-2 표의 초진·어드민 로직 항목 전부에 Task 011·012·014·015·016 번호가 있다. lint·format:check·check:tokens 통과, build는 코드 변경 뒤 통과(이후 문서만 변경).",
       "completedAt": "2026-11-02T21:10:29.187Z"
+    },
+    {
+      "id": "88d60f3d-13b8-47d2-b6a9-62bda724a9b9",
+      "name": "Task 009-1: 콘텐츠 코드 데이터 작성 (PRD 7장 원문)",
+      "description": "PRD 7장 원문으로 clinic-info, clinic-hours, closures, staff-members, books, notices, popups, banners, facility-gallery, intake-copy, faqs 코드 데이터를 src/lib/content/data/에 content/types.ts 타입 그대로 작성한다. U+200C 등 보이지 않는 문자 제거. 원문 대조 항목은 확인 필요 33·34번, 공휴일·임시휴진은 23번으로 남긴다.",
+      "status": "completed",
+      "dependencies": [],
+      "createdAt": "2026-11-03T06:43:32.185Z",
+      "updatedAt": "2026-11-03T06:53:04.968Z",
+      "relatedFiles": [
+        {
+          "path": "src/lib/content/types.ts",
+          "type": "REFERENCE",
+          "description": "데이터 타입"
+        },
+        {
+          "path": "src/lib/dummy",
+          "type": "REFERENCE",
+          "description": "Phase 2 더미"
+        },
+        {
+          "path": "src/lib/content/data",
+          "type": "CREATE",
+          "description": "코드 데이터"
+        }
+      ],
+      "implementationGuide": "PRD 7장과 12-2를 읽고 src/lib/dummy/*의 값과 비교해 원문으로 채운다. 날짜는 isoDateTime()/kstTime(). 원문 없는 값은 [대괄호]. 보이지 않는 문자는 grep -P '[\\x{200B}-\\x{200D}\\x{FEFF}]'로 0건 확인.",
+      "verificationCriteria": "11종 데이터가 타입 검사 통과, 보이지 않는 문자 0건, 원문과 다른 값은 확인 필요 번호가 붙어 있음. lint·format:check·tsc 통과.",
+      "analysisResult": "Phase 3(ROADMAP Task 009~016, 016-1): Phase 2 더미 화면에 실제 코드 데이터와 서버 로직을 연결한다. 화면 컴포넌트 props 계약은 유지하고 데이터 공급만 바꾼다. 콘텐츠는 ContentProvider(use cache + cacheLife max + contentTags), 현재 시각 비교는 Suspense 안 요청 시점. 접수·어드민 데이터는 캐시 금지. 보호 모듈(src/lib/intake/protect.ts, access.ts, server-only)을 먼저 정의하고 뒤 작업은 인터페이스만 쓴다. 개인정보는 가짜 데이터만. 확인 필요 값은 PRD 잠정값. (payload) 폴더 수정 금지, 삭제 경로 없음. 작업마다 멈추고 지시 대기, 브랜치 작업, 한국어 문서·주석·커밋.",
+      "summary": "src/lib/content/data/에 11종 코드 데이터 작성. 의료진·상담진·번역서·병원 정보·내부시설·FAQ는 PRD 7장 원문(Phase 2 더미에 이미 옮겨진 값) 그대로. 진료시간은 7-6을 ClinicHours 요일 표로, blogRssUrl은 jj_dodam RSS 주소, nextOpenAt은 고정 공지 원문 11/10(화) 11:00 KST. 원문 없는 일반 공지·휴진·팝업은 사용자 결정(2026-11-03)으로 빈 배열, 초진 고정 공지 3건은 id 1~3. 홈 사진은 내부시설 사진(27번). tsc·eslint·prettier 통과, 보이지 않는 문자 0. 화면 연결은 009-2.",
+      "completedAt": "2026-11-03T06:53:04.957Z"
+    },
+    {
+      "id": "633d4932-4c98-4c78-9931-b32cc14153ff",
+      "name": "Task 009-2: ContentProvider 구현과 화면 데이터 공급 교체",
+      "description": "src/lib/content/provider.ts 계약대로 코드 데이터 구현체를 만들고(모든 함수 async + use cache + cacheLife max + cacheTag) 공개 화면의 src/lib/dummy·경로 _dummy 콘텐츠 import를 provider 호출로 바꾼다. /dev 페이지 더미와 접수 더미(Task 014 전)는 남긴다.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "88d60f3d-13b8-47d2-b6a9-62bda724a9b9"
+        }
+      ],
+      "createdAt": "2026-11-03T06:43:32.185Z",
+      "updatedAt": "2026-11-03T07:02:41.246Z",
+      "relatedFiles": [
+        {
+          "path": "src/lib/content/provider.ts",
+          "type": "TO_MODIFY",
+          "description": "구현 추가"
+        },
+        {
+          "path": "src/lib/content/tags.ts",
+          "type": "REFERENCE",
+          "description": "캐시 태그"
+        }
+      ],
+      "implementationGuide": "node_modules/next/dist/docs의 use cache·cacheLife·cacheTag 문서를 먼저 읽는다. getNoticeById는 없으면 undefined. 함수 안 new Date·cookies·headers 금지. 화면은 서버 컴포넌트에서 await provider 함수. 교체 후 빌드 출력의 렌더링 방식(○/◐)이 Task 007과 같은지 비교.",
+      "verificationCriteria": "공개 화면 코드에서 src/lib/dummy 콘텐츠 import 0(접수·dev 제외), 빌드 통과, 렌더링 방식 회귀 없음, 화면 15개 HTTP 200.",
+      "analysisResult": "Phase 3(ROADMAP Task 009~016, 016-1): Phase 2 더미 화면에 실제 코드 데이터와 서버 로직을 연결한다. 화면 컴포넌트 props 계약은 유지하고 데이터 공급만 바꾼다. 콘텐츠는 ContentProvider(use cache + cacheLife max + contentTags), 현재 시각 비교는 Suspense 안 요청 시점. 접수·어드민 데이터는 캐시 금지. 보호 모듈(src/lib/intake/protect.ts, access.ts, server-only)을 먼저 정의하고 뒤 작업은 인터페이스만 쓴다. 개인정보는 가짜 데이터만. 확인 필요 값은 PRD 잠정값. (payload) 폴더 수정 금지, 삭제 경로 없음. 작업마다 멈추고 지시 대기, 브랜치 작업, 한국어 문서·주석·커밋.",
+      "summary": "src/lib/content/queries.ts에 ContentProvider 12개 함수(use cache + cacheLife max + contentTags)와 getDoctors·getCounselors, hours.ts에 진료시간 문구 함수 추가. contact-links를 getContactLinks(info)로 바꾸고 머리말·꼬리말·고정 바·모바일 메뉴·탭·일정 줄과 홈·의료진·상담진·진료 안내·프로그램·내부시설·오시는 길·공지·FAQ·초진 화면을 provider로 교체. src/lib/dummy·(frontend)/_dummy·doctors/_data 삭제, 코드 고정 programs·care-areas는 content/data로 이동. 남은 더미는 접수 글(intake/_dummy, Task 014)과 /dev 페이지뿐. 빌드 렌더링 방식 회귀 없음, 화면 15개 200, /doctors/9 404. 없는 공지 /notices/999는 notFound 본문이지만 200(첫 요청 404는 Task 011). tsc·lint·format·tokens 통과.",
+      "completedAt": "2026-11-03T07:02:41.239Z"
+    },
+    {
+      "id": "240ac43b-bf84-456e-9d72-ce2db4a7ba96",
+      "name": "Task 009-3: 진료 상태 계산 구현과 경계값 검증",
+      "description": "GetClinicStatus(now, hours, closures)를 KST 기준·시작 포함 종료 미포함으로 구현한다. 오시는 길·홈의 진료 상태 표시는 Suspense 안에서 connection() 뒤 요청 시점 now로 계산한다. 경계값: 진료 시작·점심 시작·점심 종료·진료 종료, KST 00:30 휴진 여부, 휴진 기간 시작·종료일, 토요일(점심 없음)·일요일.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "633d4932-4c98-4c78-9931-b32cc14153ff"
+        }
+      ],
+      "createdAt": "2026-11-03T06:43:32.185Z",
+      "updatedAt": "2026-11-03T07:05:52.683Z",
+      "relatedFiles": [
+        {
+          "path": "src/lib/clinic-status/types.ts",
+          "type": "REFERENCE",
+          "description": "시그니처"
+        },
+        {
+          "path": "src/lib/kst.ts",
+          "type": "REFERENCE",
+          "description": "KST 헬퍼"
+        }
+      ],
+      "implementationGuide": "src/lib/clinic-status/index.ts에 순수 함수. toKstDate 등 kst.ts 재사용. 검증은 테스트 러너 결정 전까지 node:test 스크립트(상대 경로 import) 또는 개발 전용 /dev/status-check 표로 하고, 러너 추가는 사용자에게 묻는다. 상태 색 매핑은 확인 필요 20번 임시 매핑 유지.",
+      "verificationCriteria": "ROADMAP 009 테스트 체크리스트 경계값 전부 기대값과 일치, use cache 함수 안 new Date 0, 빌드 통과. ROADMAP Task 009 체크 반영.",
+      "analysisResult": "Phase 3(ROADMAP Task 009~016, 016-1): Phase 2 더미 화면에 실제 코드 데이터와 서버 로직을 연결한다. 화면 컴포넌트 props 계약은 유지하고 데이터 공급만 바꾼다. 콘텐츠는 ContentProvider(use cache + cacheLife max + contentTags), 현재 시각 비교는 Suspense 안 요청 시점. 접수·어드민 데이터는 캐시 금지. 보호 모듈(src/lib/intake/protect.ts, access.ts, server-only)을 먼저 정의하고 뒤 작업은 인터페이스만 쓴다. 개인정보는 가짜 데이터만. 확인 필요 값은 PRD 잠정값. (payload) 폴더 수정 금지, 삭제 경로 없음. 작업마다 멈추고 지시 대기, 브랜치 작업, 한국어 문서·주석·커밋.",
+      "summary": "src/lib/clinic-status/index.ts에 getClinicStatus 구현(KST 요일·분은 Intl, 날짜는 toKstDate, 시작 포함·종료 미포함, 전체 휴진 → 휴진, 원장 휴진은 병원 상태 유지, 단축 진료는 시작·종료만 변경). 사용자 결정으로 vitest 추가(pnpm test, vitest.config.mts에 @ 별칭) 후 경계값 22건 통과: 평일 진료 시작·점심 시작·점심 종료·진료 종료, 토요일 점심 없음, 일요일, 휴진 시작일 KST 00:30·종료일 포함. queries.ts 안 new Date 0, tsc·lint·format·build 통과. 화면 표시(요청 시점 계산)는 Task 010-3. ROADMAP Task 009 완료와 data-model·screen-flow·component-patterns 반영.",
+      "completedAt": "2026-11-03T07:05:52.671Z"
+    },
+    {
+      "id": "d7e255f2-4c26-41ff-8c61-dcac91308718",
+      "name": "Task 010-1: 의료진·상담진·번역서 점검과 판매처 버튼",
+      "description": "Task 009-2에서 의료진 목록·상세, 상담진, 번역서는 이미 getStaffMembers·getBooks·getDoctors·getCounselors로 바뀌었다. 남은 일: (1) 번역서 판매처 버튼 — Book.purchaseUrl이 있으면 버튼, 비면 숨김(지금 값은 모두 비어 있어 버튼 0). (2) 공통 역서(「주의가 산만한 게 아니라…」)가 1·2진료실 상세 모두에 보이고, 출간 예정(「심상 다시 쓰기」)이 '출간 예정'으로 표시되는지 확인. (3) 의료진·상담진 사진 alt 전수 확인. (4) Playwright: /doctors/1~3 주소 직접 진입, 다른 원장님 카드 이동, 상담진 탭 /counselors → /counselors/5, /doctors/9·/counselors/9 404.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "633d4932-4c98-4c78-9931-b32cc14153ff"
+        }
+      ],
+      "createdAt": "2026-11-03T06:43:32.185Z",
+      "updatedAt": "2026-11-03T07:30:55.050Z",
+      "relatedFiles": [
+        {
+          "path": "src/app/(frontend)/doctors",
+          "type": "TO_MODIFY",
+          "description": "의료진"
+        },
+        {
+          "path": "src/app/(frontend)/counselors",
+          "type": "TO_MODIFY",
+          "description": "상담진"
+        }
+      ],
+      "implementationGuide": "doctor-detail.tsx 역서 목록에 purchaseUrl 조건부 AnchorButton(target _blank, rel noopener) 추가. alt는 staff-members.ts·books.ts 값 확인. Playwright MCP로 탭·카드 링크 클릭 이동을 실제로 확인하고 결과를 screen-flow에 남긴다.",
+      "verificationCriteria": "판매처 링크 없는 책에 버튼 0, 공통 역서 두 원장 모두 표시, 출간 예정 표시, img alt 빈 값 0, 탭·카드 이동 Playwright 통과, /doctors/9 404. tsc·lint·format·build 통과.",
+      "analysisResult": "Phase 3(ROADMAP Task 009~016, 016-1): Phase 2 더미 화면에 실제 코드 데이터와 서버 로직을 연결한다. 화면 컴포넌트 props 계약은 유지하고 데이터 공급만 바꾼다. 콘텐츠는 ContentProvider(use cache + cacheLife max + contentTags), 현재 시각 비교는 Suspense 안 요청 시점. 접수·어드민 데이터는 캐시 금지. 보호 모듈(src/lib/intake/protect.ts, access.ts, server-only)을 먼저 정의하고 뒤 작업은 인터페이스만 쓴다. 개인정보는 가짜 데이터만. 확인 필요 값은 PRD 잠정값. (payload) 폴더 수정 금지, 삭제 경로 없음. 작업마다 멈추고 지시 대기, 브랜치 작업, 한국어 문서·주석·커밋.",
+      "summary": "doctor-detail 역서에 purchaseUrl이 있을 때만 외부 서점 버튼(문구 자리 표시 35번) 추가, 현재 값이 없어 버튼 0. 개발 서버에서 공통 역서가 1·2진료실 모두 표시, 2진료실 '출간 예정' 표시, 의료진 화면 alt 빈 이미지 0(상담진 '다른 선생님' 카드 사진·로고는 옆 글자와 중복이라 alt=\"\" 장식 처리). Playwright 클릭: /doctors/1 → 2진료실 탭 → 3진료실 카드 → 상담진 탭 → /counselors/5 제목·주소 일치, /doctors/9·/counselors/9 404. tsc 통과, 빌드는 Task 010 끝에서.",
+      "completedAt": "2026-11-03T07:30:55.041Z"
+    },
+    {
+      "id": "135babd9-b27a-44ea-8034-c404f483d74e",
+      "name": "Task 010-2: 진료 안내·치료 프로그램·내부시설·FAQ 점검과 0장 처리",
+      "description": "Task 009-2에서 데이터 공급은 끝났고, 내부시설 구역 탭·크게 보기와 FAQ 펼침(shadcn Accordion)은 Task 007에서 동작까지 있다. 남은 일: (1) 내부시설 사진이 전체 0장이면 갤러리 영역을 숨긴다(지금은 visibleZones[0] 접근으로 깨질 수 있음). (2) 구역 탭 키보드(←→)·크게 보기 닫기(ESC·포커스 복귀)·n / 전체 표시를 Playwright로 확인. (3) FAQ 질문 7개 aria-expanded 전환 확인. (4) 진료 안내·치료 프로그램 문구가 PRD 7-4·7-5 원문과 같은지 대조(그룹 제목 미상·충동성 중복은 확인 필요 33번 유지). screen-flow 3-2 표의 해당 행을 '완료'로 고친다.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "633d4932-4c98-4c78-9931-b32cc14153ff"
+        }
+      ],
+      "createdAt": "2026-11-03T06:43:32.185Z",
+      "updatedAt": "2026-11-03T07:32:39.851Z",
+      "relatedFiles": [
+        {
+          "path": "src/app/(frontend)/facilities",
+          "type": "TO_MODIFY",
+          "description": "내부시설"
+        },
+        {
+          "path": "src/app/(frontend)/faq/page.tsx",
+          "type": "TO_MODIFY",
+          "description": "FAQ"
+        }
+      ],
+      "implementationGuide": "facilities/page.tsx에서 items.length === 0이면 FacilityGallery를 그리지 않는다(문구는 만들지 않음). Playwright MCP로 탭·확대·FAQ를 조작해 확인하고 360px에서도 본다.",
+      "verificationCriteria": "0장일 때 영역 없음(빈 배열로 개발 서버에서 확인 후 되돌림), 탭 키보드·확대 ESC·포커스 복귀·n/전체, FAQ aria-expanded 전환, 7-4·7-5 대조 누락 0. tsc·lint·format·build 통과.",
+      "analysisResult": "Phase 3(ROADMAP Task 009~016, 016-1): Phase 2 더미 화면에 실제 코드 데이터와 서버 로직을 연결한다. 화면 컴포넌트 props 계약은 유지하고 데이터 공급만 바꾼다. 콘텐츠는 ContentProvider(use cache + cacheLife max + contentTags), 현재 시각 비교는 Suspense 안 요청 시점. 접수·어드민 데이터는 캐시 금지. 보호 모듈(src/lib/intake/protect.ts, access.ts, server-only)을 먼저 정의하고 뒤 작업은 인터페이스만 쓴다. 개인정보는 가짜 데이터만. 확인 필요 값은 PRD 잠정값. (payload) 폴더 수정 금지, 삭제 경로 없음. 작업마다 멈추고 지시 대기, 브랜치 작업, 한국어 문서·주석·커밋.",
+      "summary": "facilities/page.tsx: 사진 0장이면 갤러리를 그리지 않음(개발 서버에서 빈 배열로 200·탭 0 확인 후 데이터 원복). Playwright: 구역 탭 → 키로 진료실 선택·포커스 이동, 카운터 1/5→1/3, 크게 보기 열림(포커스 안)·ESC 닫힘·트리거로 포커스 복귀, FAQ 7개 aria-expanded 전환. 360px에서 내부시설·FAQ·진료 안내·치료 프로그램·의료진·상담진 가로 스크롤 0, 콘솔 오류 0. 7-5 프로그램 원문 일치, 7-4 진료 안내는 G안처럼 '청소년 부모상담'을 셋째 그룹 제목으로 쓰며 PRD 확인 필요 33번 미결로 유지. screen-flow 3-2 해당 행 완료 표시.",
+      "completedAt": "2026-11-03T07:32:39.847Z"
+    },
+    {
+      "id": "71ca00e0-c618-4a56-8d3a-f585f8f45206",
+      "name": "Task 010-3: 오시는 길 주소 복사·지도 링크와 소개 페이지 원문 대조",
+      "description": "진료 상태 표시는 Task 009에서 끝났다(진료시간 제목 옆 Suspense). 남은 일: (1) 주소 복사 버튼 동작 — 작은 클라이언트 컴포넌트로 navigator.clipboard.writeText(address), 성공·실패를 글자로 알림(aria-live), 실패 시 주소를 선택할 수 있게 둔다. 문구는 근거가 없으면 [대괄호] 자리 표시. (2) 네이버 지도·카카오맵 버튼은 clinicInfo.mapLinks에 값이 있을 때만 링크로 그리고, 비면 숨긴다(지금은 값이 없어 0개). (3) PRD 7장 원문과 소개 화면 전체 대조표를 screen-flow에 남기고 누락·중복을 고친다. (4) 홈·머리말 메뉴·탭에서 소개 페이지로 이동 확인. (5) ROADMAP Task 010 체크 반영.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "d7e255f2-4c26-41ff-8c61-dcac91308718"
+        },
+        {
+          "taskId": "135babd9-b27a-44ea-8034-c404f483d74e"
+        }
+      ],
+      "createdAt": "2026-11-03T06:43:32.185Z",
+      "updatedAt": "2026-11-03T08:03:28.484Z",
+      "relatedFiles": [
+        {
+          "path": "src/app/(frontend)/location/page.tsx",
+          "type": "TO_MODIFY",
+          "description": "오시는 길"
+        }
+      ],
+      "implementationGuide": "location/_components/copy-address-button.tsx(\"use client\")에 주소를 props로 넘긴다. 서버에서 함수 props 금지. mapLinks는 이름(네이버 지도·카카오맵)으로 찾아 있을 때만 AnchorButton. Playwright MCP: 주소 복사 클릭 후 클립보드 값(권한 허용) 또는 알림 글자 확인, 진료 상태 표시 확인, 메뉴 이동. update-roadmap 규칙대로 확인한 항목만 체크.",
+      "verificationCriteria": "주소 복사 동작과 알림, 지도 링크 비면 버튼 0, 진료 상태 표시, 7장 대조 누락 0, 메뉴·탭 이동 Playwright 통과, ROADMAP 010 체크리스트 통과. tsc·lint·format·build 통과.",
+      "analysisResult": "Phase 3(ROADMAP Task 009~016, 016-1): Phase 2 더미 화면에 실제 코드 데이터와 서버 로직을 연결한다. 화면 컴포넌트 props 계약은 유지하고 데이터 공급만 바꾼다. 콘텐츠는 ContentProvider(use cache + cacheLife max + contentTags), 현재 시각 비교는 Suspense 안 요청 시점. 접수·어드민 데이터는 캐시 금지. 보호 모듈(src/lib/intake/protect.ts, access.ts, server-only)을 먼저 정의하고 뒤 작업은 인터페이스만 쓴다. 개인정보는 가짜 데이터만. 확인 필요 값은 PRD 잠정값. (payload) 폴더 수정 금지, 삭제 경로 없음. 작업마다 멈추고 지시 대기, 브랜치 작업, 한국어 문서·주석·커밋.",
+      "summary": "오시는 길: 주소 복사 클라이언트 버튼(navigator.clipboard, aria-live 안내 자리 표시 35번) — Playwright 클릭 후 시스템 클립보드에 주소 확인. 지도 앱 버튼은 mapLinks 값이 있을 때만(네이버 지도 주소 검색 링크 추가, 카카오맵 비어 숨김). 사용자 요청으로 네이버 지도 JavaScript API v3(ncpKeyId + geocoder로 주소→좌표, 지도·마커)를 NaverMap 클라이언트 컴포넌트로 연결, NEXT_PUBLIC_NAVER_MAP_KEY_ID 없으면 자리 표시(.env.example·environment.md·PRD 반영, 키는 아직 없어 실제 지도는 미확인). PRD 7장 대조 누락 0을 screen-flow 14장에 기록, 머리말 메뉴 6개·홈 FAQ 카드 이동 확인. 운영 빌드 소개 화면 13개 200, 없는 id 404. tsc·lint·format·tokens·test·build 통과. ROADMAP Task 010 완료, 우선순위 Task 011.",
+      "completedAt": "2026-11-03T08:03:28.477Z"
+    },
+    {
+      "id": "6c6c3944-29fd-404a-abd8-74d47ea2768d",
+      "name": "Task 011-1: 공지 목록·상세 실데이터와 게시일 필터·404",
+      "description": "공지 목록·상세를 provider 데이터로 바꾸고, 게시일이 지난 공지만 요청 시점(Suspense 안)에 걸러 보인다. 구분 general만 공지사항, intake는 초진 접수 게시판 위 고정. /notices/[id]는 isValidNoticeId 검증 후 없는 id·미래 게시일 공지는 notFound()로 첫 요청부터 404.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "633d4932-4c98-4c78-9931-b32cc14153ff"
+        }
+      ],
+      "createdAt": "2026-11-03T06:44:00.372Z",
+      "updatedAt": "2026-11-03T16:43:19.122Z",
+      "relatedFiles": [
+        {
+          "path": "src/app/(frontend)/notices",
+          "type": "TO_MODIFY",
+          "description": "공지"
+        },
+        {
+          "path": "src/lib/ids.ts",
+          "type": "REFERENCE",
+          "description": "isValidNoticeId"
+        }
+      ],
+      "implementationGuide": "provider.getNotices는 캐시, 현재 시각 비교는 connection() 뒤 페이지 쪽. 이전·다음 글은 같은 구분 안에서. 404 상태 코드는 운영 빌드에서 curl로 확인(스트리밍 시작 전 notFound 위치 확인, route-table 5장).",
+      "verificationCriteria": "목록→상세→이전/다음→목록, 미래 게시일 공지 목록 미노출·직접 접근 404, 없는 id·형식 틀린 id 첫 요청 404.",
+      "summary": "src/lib/content/notices.ts(isNoticeVisible: KST 날짜 비교, sortNotices, visibleNotices)와 vitest 5건 추가. /notices는 Suspense 안에서 connection 뒤 게시일 필터·?page= 쪽 이동(범위 밖은 가까운 쪽). /notices/[id]는 instant=false·요청 시점 검사로 미래·초안·없는 공지를 notFound, 이전·다음 글은 같은 구분의 보이는 공지끼리. Cache Components는 정적 셸이 먼저 나가 페이지 notFound가 200이라, next 문서 안내대로 src/proxy.ts(matcher /notices/:id)에서 id 형식·게시·게시일을 검사해 global-not-found로 rewrite. 임시 검증 데이터로 운영 빌드 확인: 정상 공지 200, 미래·초안·없는·형식 틀린 id(abc·01·0·초과값) 첫 요청 404 + 404 본문·제목, 목록에 미래·초안 없음, 1쪽 10건·2쪽 2건, Playwright로 목록→상세→다음 글→목록으로→2쪽. 검증 데이터 원복.",
+      "completedAt": "2026-11-03T16:43:19.098Z"
+    },
+    {
+      "id": "3d585791-c97c-44ee-b93d-b4a913c6d3c6",
+      "name": "Task 011-2: 네이버 블로그 RSS와 홈 도담 소식",
+      "description": "서버에서 clinic-info.blogRssUrl의 RSS를 가져와 캐시하고 공지와 합쳐 최신순 3개를 홈 도담 소식에 보인다. 실패·빈 결과면 블로그 항목만 숨긴다. 썸네일 없음(확인 필요 31번). ROADMAP Task 011 체크 반영.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "6c6c3944-29fd-404a-abd8-74d47ea2768d"
+        }
+      ],
+      "createdAt": "2026-11-03T06:44:00.372Z",
+      "updatedAt": "2026-11-03T16:48:21.998Z",
+      "relatedFiles": [
+        {
+          "path": "src/app/(frontend)/_components/news-section.tsx",
+          "type": "TO_MODIFY",
+          "description": "도담 소식"
+        }
+      ],
+      "implementationGuide": "use cache + cacheLife(시간 단위) + 태그로 fetch, 파싱은 의존성 추가 없이 가능한지 먼저 보고 필요하면 사용자에게 묻는다. 시간 초과·잘못된 XML은 예외를 잡아 빈 블로그 목록으로. 외부 링크는 rel noopener.",
+      "verificationCriteria": "RSS 정상·빈 결과·오류 세 경우 표시(오류 주입은 개발 환경에서 URL 바꿔 확인), 빌드 통과, ROADMAP 011 체크리스트 통과.",
+      "summary": "src/lib/content/blog.ts: 의존성 없이 RSS 2.0 item(title·link·pubDate)을 정규식으로 파싱, 추적 쿼리 제거, use cache + cacheLife(\"hours\") + blogRssTag, 5초 시간 초과·오류·비정상 응답은 빈 배열. vitest 3건(파싱·빠진 필드·RSS 아님). 홈 도담 소식은 Suspense 안에서 connection 뒤 보이는 일반 공지 + 블로그 글을 합쳐 최신순 3개, 둘 다 없으면 영역 숨김. 실제 RSS(50건)로 운영 빌드 홈에 블로그 3개(새 창·noopener) 확인, 개발 서버에서 빈 결과(data: URL)·오류(.invalid 호스트)일 때 도담 소식만 숨고 나머지 정상·콘솔 오류 0(Playwright). RSS 주소 원복. tsc·lint·format·tokens·test 30건·build 통과. ROADMAP Task 011 완료, 우선순위 Task 012, screen-flow·route-table 반영.",
+      "completedAt": "2026-11-03T16:48:21.993Z"
+    },
+    {
+      "id": "d2002b84-6a54-4828-8c6d-12deee0deed3",
+      "name": "Task 012-1: 초진 접수 Payload 컬렉션·Global (개발 중 push)",
+      "description": "PRD 12-1·13-1과 src/lib/intake/types.ts 저장 모델대로 컬렉션 intake-requests·intake-request-revisions·intake-rate-limits·audit-logs와 Global intake-settings(isOpen 하나)를 만든다. 네 컬렉션은 access read/create/update/delete 전부 false, graphQL: false, admin.hidden: true. publicId·submissionKey(intake-requests), key(intake-rate-limits)는 중복 불가. intake-settings는 read false(공개 화면은 서버 코드가 overrideAccess로 읽음), update는 로그인 사용자(isActive 검사는 Task 015). 스키마는 사용자 결정(2026-11-04)대로 개발 서버의 자동 동기화(push)로 로컬 DB에 반영하고, 마이그레이션 파일은 Phase 4 배포 전에 만든다(ROADMAP Phase 4에 메모). audit-logs는 원래 016-a 범위였으나 같은 접근 규칙이라 여기서 스키마만 만든다(쓰기는 016-a). 삭제 경로 없음.",
+      "status": "completed",
+      "dependencies": [],
+      "createdAt": "2026-11-03T06:44:00.372Z",
+      "updatedAt": "2026-11-03T17:42:48.754Z",
+      "relatedFiles": [
+        {
+          "path": "src/lib/intake/types.ts",
+          "type": "REFERENCE",
+          "description": "저장 모델"
+        },
+        {
+          "path": "src/payload.config.ts",
+          "type": "TO_MODIFY",
+          "description": "컬렉션·Global 등록"
+        },
+        {
+          "path": "src/collections",
+          "type": "CREATE",
+          "description": "접수 컬렉션 4개"
+        },
+        {
+          "path": "src/globals/IntakeSettings.ts",
+          "type": "CREATE",
+          "description": "마감 스위치 Global"
+        },
+        {
+          "path": "docs/ROADMAP.md",
+          "type": "TO_MODIFY",
+          "description": "Phase 4 마이그레이션 메모"
+        }
+      ],
+      "implementationGuide": "1. src/collections/에 IntakeRequests.ts·IntakeRequestRevisions.ts·IntakeRateLimits.ts·AuditLogs.ts, src/globals/IntakeSettings.ts. 기존 Users.ts 스타일(작은따옴표·세미콜론 없음)을 따른다. 필드는 types.ts와 이름 일치(EncryptedText는 text, 날짜는 date, 관계는 relationship). 2. payload.config.ts의 collections·globals에 등록, payload-types 생성(pnpm payload generate:types 확인). 3. 개발 서버를 다시 띄워 push로 테이블 생성. 데이터 삭제 확인 프롬프트가 뜨면 진행하지 말고 사용자에게 묻는다. drop·truncate·migrate:fresh/reset/down 금지. 4. 비로그인으로 /api/intake-requests·/api/intake-request-revisions·/api/intake-rate-limits·/api/audit-logs·/api/globals/intake-settings와 GraphQL 질의가 거부되는지 curl로 확인하고, /admin 메뉴에 안 보이는지 본다.",
+      "verificationCriteria": "로컬 DB에 테이블 생성(psql 또는 Payload 조회로 확인), REST·GraphQL 접근 거부(403/404), 관리자 메뉴 미노출, publicId·submissionKey·key 유니크 인덱스, tsc·lint·format·build 통과, ROADMAP Phase 4에 마이그레이션 파일 메모.",
+      "summary": "src/collections에 IntakeRequests·IntakeRequestRevisions·IntakeRateLimits·AuditLogs(공통 lockedCollection: access 전부 false, graphQL false, admin.hidden), src/globals/IntakeSettings(isOpen, read false, update 로그인 사용자)를 types.ts 저장 모델대로 만들고 payload.config에 등록. 개발 서버 push로 로컬 DB에 테이블 5개 생성(새 테이블만, 데이터 삭제 없음), publicId·submissionKey·key 유니크 인덱스 확인. 비로그인 REST GET·POST 모두 403, GraphQL에 접수 필드 없음. 관리자 메뉴 미노출은 계정 비밀번호가 없어 화면 확인 못 함(Task 015). payload generate:types/importmap은 기존 알려진 CLI 오류(undici Illegal constructor, Node 22에서도 동일)로 실행 불가를 environment.md에 기록. ROADMAP Task 019에 마이그레이션 파일 메모. tsc·lint·format·build 통과.",
+      "completedAt": "2026-11-03T17:42:48.747Z"
+    },
+    {
+      "id": "def503a9-83a9-45e2-89cd-84b9c7dc4e32",
+      "name": "Task 012-2: 접수 보호 모듈 (publicId·암호화·해시·비밀번호)",
+      "description": "로컬 .env에 INTAKE_ENCRYPTION_KEY·INTAKE_PHONE_HASH_KEY·INTAKE_VIEW_TOKEN_KEY·INTAKE_IP_HASH_KEY를 서로 다른 개발용 무작위 값(openssl rand)으로 추가한다(사용자 승인, 값은 출력·커밋 금지). server-only 모듈 src/lib/intake/protect.ts: createPublicId()(randomBytes(16) base64url 22자, PUBLIC_ID_PATTERN 통과), encryptField(plain)→EncryptedText / decryptField(EncryptedText)→string(AES-256-GCM, 값마다 새 12바이트 IV, 인증 태그 저장, 형식 'v1.iv.tag.ct' 고정), normalizePhone·hashPhone(phoneHashKey HMAC-SHA256), hashIp(ipHashKey HMAC), hashPassword(pw)→저장 문자열(scrypt + 글별 16바이트 salt, 'scrypt.salt.hash'), verifyPassword(pw, stored)→boolean(timingSafeEqual). 확인 필요 12번 잠정값은 src/lib/intake/policy.ts 상수로 둔다(PASSWORD_MIN_LENGTH 4, MAX_FAILURES 5, LOCK_MINUTES 15, VIEW_TOKEN_MINUTES 30, 저장은 토큰으로 허용).",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "d2002b84-6a54-4828-8c6d-12deee0deed3"
+        }
+      ],
+      "createdAt": "2026-11-03T06:44:00.372Z",
+      "updatedAt": "2026-11-03T17:44:40.400Z",
+      "relatedFiles": [
+        {
+          "path": "src/lib/env.ts",
+          "type": "REFERENCE",
+          "description": "getIntakeKeys"
+        },
+        {
+          "path": "src/lib/ids.ts",
+          "type": "REFERENCE",
+          "description": "PUBLIC_ID_PATTERN"
+        }
+      ],
+      "implementationGuide": "import 'server-only'. 키는 getIntakeKeys()에서만 읽고 32바이트로 디코딩(형식이 틀리면 키 이름만 담은 오류). 로그·오류 메시지에 평문·키 금지. vitest.config에 'server-only'를 빈 모듈로 별칭하고 테스트에서 가짜 키를 process.env에 넣는다. 테스트: 암복호 왕복, 같은 평문 두 번 결과 다름, 태그·암호문 변조 시 실패, 다른 키로 복호화 실패, publicId 형식·중복 없음(1만 개), 비밀번호 일치/불일치, 전화번호 정규화(010-1234-5678 = 01012345678). 클라이언트 번들에 protect가 없는지 빌드 산출물 grep.",
+      "verificationCriteria": ".env에 키 4개(서로 다름), vitest 보호 모듈 테스트 통과, 빌드 클라이언트 청크에 protect·키 이름 없음, tsc·lint·format·build 통과.",
+      "summary": "로컬 .env에 INTAKE_* 키 4개를 openssl rand -base64 32로 추가(값 미출력). server-only 패키지 설치. src/lib/intake/policy.ts에 12번 잠정값(최소 4자, 5회 실패, 15분 잠금, 토큰 30분, 토큰으로 저장 허용). src/lib/intake/protect.ts(server-only): createPublicId(16바이트 base64url 22자), encryptField/decryptField(AES-256-GCM, 새 12바이트 IV, 'v1.iv.tag.ct'), normalizePhone/hashPhone·hashIp(HMAC-SHA256, 별도 키), hashPassword/verifyPassword(scrypt 64바이트 + 16바이트 salt, timingSafeEqual), signViewToken/verifyViewToken(publicId·만료 HMAC). 키는 32바이트 base64 아니면 변수 이름만 담은 오류. vitest에 server-only 빈 모듈 별칭, 보호 모듈 테스트 9건(왕복·IV 무작위·태그/암호문 변조·다른 키·키 길이·전화번호 정규화·IP 해시·비밀번호·토큰 다른 글/만료/변조/다른 키) 포함 39건 통과. tsc·lint·format 통과. 클라이언트 번들 확인은 화면에서 쓰는 012-3 빌드 때.",
+      "completedAt": "2026-11-03T17:44:40.395Z"
+    },
+    {
+      "id": "8cbee89a-3b8c-4856-a495-178d146cb1ca",
+      "name": "Task 012-3: 글 비밀번호 확인·실패 제한·열람 토큰",
+      "description": "src/lib/intake/access.ts(server-only): verifyIntakePassword(publicId, password, ip) → {ok:true}|{ok:false, reason:'invalid'|'locked'}. 없는 publicId·형식이 틀린 publicId·틀린 비밀번호는 같은 'invalid'이고 처리 시간도 비슷하게(없는 글도 더미 해시로 verifyPassword). 실패는 (publicId, hashIp(ip)) 키로 intake-rate-limits에 기록, policy의 MAX_FAILURES 이상이면 LOCK_MINUTES 동안 'locked', 성공하면 그 키의 횟수를 0으로. 성공 시 issueViewToken(publicId): HMAC(viewTokenKey, publicId|만료) 서명 토큰을 httpOnly·Secure(운영)·SameSite=Strict·path=/intake 쿠키로 저장, hasViewToken(publicId): 쿠키 검증(다른 글 토큰·만료·변조 거부). 글 내용 응답은 캐시 금지. Payload Local API는 검사 뒤 overrideAccess: true. ROADMAP Task 012 체크 반영(Playwright 항목은 화면이 생기는 Task 014에서 확인할 수 있는 것은 사유를 적는다).",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "def503a9-83a9-45e2-89cd-84b9c7dc4e32"
+        }
+      ],
+      "createdAt": "2026-11-03T06:44:00.372Z",
+      "updatedAt": "2026-11-04T15:09:54.568Z",
+      "relatedFiles": [
+        {
+          "path": "src/lib/intake/protect.ts",
+          "type": "DEPENDENCY",
+          "description": "보호 모듈"
+        }
+      ],
+      "implementationGuide": "쿠키는 next/headers cookies()로 쓴다(Server Action·Route Handler 안에서만 쓰기 가능함을 문서로 확인). 토큰 서명·만료 로직은 순수 함수로 분리해 vitest로 검사. DB 경로는 로컬 DB에서 가짜 글 1건을 Local API로 만든 뒤(제목 '[테스트]' 접두, 삭제하지 않음) 맞는 비밀번호·틀린 비밀번호·없는 publicId·5회 실패 잠금·성공 시 초기화를 스크립트로 실행해 확인. 로그에 비밀번호·암호문·DB id가 없는지 서버 로그 grep.",
+      "verificationCriteria": "맞는 비밀번호 ok, 틀림·없는 publicId 같은 응답, 5회 실패 후 locked·15분 뒤 해제(시각 주입으로 확인), 성공 시 실패 횟수 0, 다른 글 토큰·만료·변조 토큰 거부, 로그에 민감값 없음, vitest·tsc·lint·format·build 통과, ROADMAP Task 012 체크(확인한 항목만).",
+      "summary": "password-check.ts(순수 판단: 형식 오류·없는 글·틀린 비밀번호 같은 invalid, 없는 글도 더미 scrypt, (publicId, IP HMAC) 키로 실패 집계, 5번째 실패에 15분 잠금, 잠금 중 locked, 해제 후 재집계, 성공 시 0) + vitest 5건. access.ts(server-only): Payload Local API 저장소(overrideAccess), verifyIntakePassword(성공 시 쿠키 발급), issueViewToken(httpOnly·SameSite=strict·path=/intake·30분·운영 Secure), hasViewToken. 개발 전용 /dev/intake-access-check(운영 404)로 로컬 DB 경로 확인: 같은 응답, 잠금, 잠금 중 거부, 해제 후 통과·횟수 0, 키에 IP 없음, 쿠키 같은 글 true·다른 글/만료 변조/지난 만료 false. Playwright로 잠금·API 403·GraphQL 차단 확인. 코드에 console 없음, 클라이언트 번들에 키 이름·암호 문자열 0. 테스트 44건·tsc·lint·format·build 통과. ROADMAP Task 012에서 확인한 7개 항목 체크, 화면이 필요한 3개는 Task 014로.",
+      "completedAt": "2026-11-04T15:09:54.523Z"
+    },
+    {
+      "id": "7c58f182-ed2c-41b8-b953-18bbd0055ccd",
+      "name": "Task 013-1: 진료 일정 팝업",
+      "description": "노출 기간 안의 팝업 중 우선순위 1위 하나만 띄운다. 내용은 이번 달 휴진 목록, 원장 개별 휴진(데이터가 있을 때), 초진 접수 한 줄(isOpen·nextOpenAt), 글자로만. 닫으면 첫 화면 아래 접힌 한 줄, 다시 보기. 오늘 하루 보지 않기·이 공지 다시 보지 않기는 (팝업 id, 내용 버전)으로 브라우저 저장(확인 필요 25·26번). 오시는 길 일정 보기로도 연다.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "240ac43b-bf84-456e-9d72-ce2db4a7ba96"
+        },
+        {
+          "taskId": "d2002b84-6a54-4828-8c6d-12deee0deed3"
+        }
+      ],
+      "createdAt": "2026-11-03T06:44:00.372Z",
+      "updatedAt": "2026-11-04T15:21:48.582Z",
+      "relatedFiles": [
+        {
+          "path": "src/components/site/dialog.tsx",
+          "type": "REFERENCE",
+          "description": "안내창"
+        }
+      ],
+      "implementationGuide": "노출 기간 비교는 요청 시점(Suspense). site/dialog 재사용, 저장소 읽기는 클라이언트에서만. isOpen은 intake-settings를 요청마다 읽는 함수(012-1 Global) 사용.",
+      "verificationCriteria": "표시→닫기→접힌 한 줄→다시 보기, ESC·포커스, 오늘 하루 보지 않기 후 재방문 미표시·내용 버전 변경 시 표시, 기간 밖 미표시, 접수 열림·마감 문구.",
+      "summary": "schedule.ts(activePopup: 켜진·기간 안 시작 포함/끝 미포함 중 우선순위 1위, scheduleLines: 이번 달 한국 날짜 휴진 \"날짜 · 사유 · 종류\"와 원장 휴진 분리, intakeLine: 마감일 때만 다음 접수 일시) + vitest 3건. intake/settings.ts getIntakeIsOpen(요청마다 Global 읽기). site/schedule-section(서버, connection 뒤 판단, 팝업 없으면 없음) + site/schedule-popup(클라이언트, site/dialog, 오버레이 없음, 모바일 아래·xl 오른쪽 위, ✕·오늘 하루 보지 않기·이 공지 다시 보지 않기(데이터로 켰을 때)·닫기, localStorage (id, 버전) 저장, 닫으면 접힌 줄로 포커스). 홈·오시는 길의 ScheduleLine 교체(schedule-line.tsx 삭제). 임시 데이터로 개발 서버 Playwright: 표시·기간 지난 팝업 제외·포커스 안·ESC→접힌 줄→다시 보기→오늘 하루 보지 않기 후 재방문 접힌 줄만→버전 2에서 다시 표시, 오시는 길 일정 보기로 열림. 데이터 원복(실제 팝업 0건이라 지금은 표시 없음). 테스트 47건·tsc·lint·format·build 통과, 운영 홈·오시는 길 200.",
+      "completedAt": "2026-11-04T15:21:48.576Z"
+    },
+    {
+      "id": "a825f900-d93e-4725-bc85-d1b06bfc44bb",
+      "name": "Task 013-2: 홈 사진 캐러셀과 홈 조립",
+      "description": "캐러셀: 페이드, 6~7초 간격(확인 필요 21번), 일시정지 버튼 없음, 사진 아래 점·위치 이름, 포커스·마우스 시 멈춤, prefers-reduced-motion이면 첫 장만, 0장이면 영역 숨김(WCAG 2.2.2 위험 22번). 홈 첫 화면 다음 접수 일시·치료 프로그램·의료진·처음 오시는 분께·문의 영역을 실데이터로 연결하고 J안 순서 확인(첫 화면 문구·사진 27번). ROADMAP Task 013 체크 반영.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "7c58f182-ed2c-41b8-b953-18bbd0055ccd"
+        },
+        {
+          "taskId": "d7e255f2-4c26-41ff-8c61-dcac91308718"
+        },
+        {
+          "taskId": "3d585791-c97c-44ee-b93d-b4a913c6d3c6"
+        }
+      ],
+      "createdAt": "2026-11-03T06:44:21.328Z",
+      "updatedAt": "2026-11-04T15:26:20.520Z",
+      "relatedFiles": [
+        {
+          "path": "src/app/(frontend)/_components/hero.tsx",
+          "type": "TO_MODIFY",
+          "description": "첫 화면"
+        }
+      ],
+      "implementationGuide": "hero.tsx 캐러셀만 작은 클라이언트 컴포넌트로 분리, 사진·alt는 provider.getBanners. 타이머는 visibilitychange·reduced-motion 처리.",
+      "verificationCriteria": "reduced-motion 에뮬레이션 시 정지, 점 클릭 이동, 포커스 시 멈춤, 홈 더미 import 0, ROADMAP 013 체크리스트 통과.",
+      "summary": "_components/photo-carousel.tsx(클라이언트): 페이드(700ms, motion-reduce 전환 없음), 6.5초 간격(21번 잠정), 일시정지 버튼 없음, 점 버튼(위치 이름 aria-label, 44px, aria-current), 마우스·포커스·탭 숨김 시 멈춤, prefers-reduced-motion이면 자동 넘김 없음, 0장이면 영역 없음. hero.tsx는 getBanners·getIntakeCopy로 캐러셀과 다음 접수 일시. 홈 순서는 J안(첫 화면 → 진료 일정 → 치료 프로그램 → 의료진 → 처음 오시는 분께 → 도담 소식 → 문의), 더미 import 0. Playwright: 7초 뒤 다음 장, 마우스 올림·포커스 시 유지, 점 클릭 이동, reduced-motion에서 첫 장 유지, 페이드 중간 불투명도 확인. 개발 LCP 안내 1건(동작 무관). 테스트 47건·tsc·lint·format·build 통과. ROADMAP Task 013은 마감 상태 팝업 문구 화면 확인 1항목만 남김(Task 016).",
+      "completedAt": "2026-11-04T15:26:20.510Z"
+    },
+    {
+      "id": "dfa255d9-75e7-477a-ba31-bd8759a0678b",
+      "name": "Task 014-1: 초진 접수 목록 실데이터와 새 글 제출",
+      "description": "목록을 DB 데이터(PublicIntakeListItem: 제목·가린 작성자·작성일·상태)와 isOpen(요청마다 읽기)으로 바꾸고 쪽 이동(?page=)·0건 판단을 붙인다. 글쓰기 Server Action: 입력 검증(필수·형식·메모 500자 잠정), 제출 시 마감 재확인(직접 입력·직접 제출 거절), submissionKey 멱등, 같은 전화번호는 저장 후 중복 의심(잠정), 암호화 저장 후 목록으로 이동. 실패는 같은 화면 오류(아이콘 + 글자). 버튼 type=button을 submit + action으로 바꾼다. 스팸 방지 수단은 확인 필요 18번.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "8cbee89a-3b8c-4856-a495-178d146cb1ca"
+        }
+      ],
+      "createdAt": "2026-11-03T06:44:21.328Z",
+      "updatedAt": "2026-11-04T15:36:33.640Z",
+      "relatedFiles": [
+        {
+          "path": "src/app/(frontend)/intake",
+          "type": "TO_MODIFY",
+          "description": "목록·글쓰기"
+        },
+        {
+          "path": "src/app/(frontend)/intake/_components/intake-form.tsx",
+          "type": "TO_MODIFY",
+          "description": "폼"
+        }
+      ],
+      "implementationGuide": "protect.ts만 호출(직접 crypto 금지). Server Action 안에서 검증·마감·권한을 다시 검사하고 overrideAccess:true. useActionState로 오류 상태 표시, 기존 IntakeForm errors props 재사용. 입력값·비밀번호를 로그에 남기지 않는다. 가짜 데이터로만 테스트.",
+      "verificationCriteria": "열림 상태 작성→목록 노출(가린 작성자만), 필수 누락·형식 오류 같은 화면 오류, 마감 상태 직접 제출 거절, 같은 제출 두 번 한 건, 마감 시 글쓰기→안내창.",
+      "summary": "validate.ts(입력 검증: 제목·비밀번호 4자·이름·주민번호 앞 7자리 YYMMDD-N 정규화·전화 9~11자리·희망 의사 진료실·메모 500자·동의·멱등 키 형식, 오류는 [대괄호] 자리 표시) + vitest 7건. requests.ts(server-only): createIntakeRequest(멱등 키 재사용 시 생성 안 함·유니크 충돌도 기존으로, 같은 phoneHash면 중복 의심, 필드 암호화·scrypt), listPublicIntakes(최신순 쪽 단위, 이름 복호화 후 첫 글자만, DB id·해시 미포함), maskName. new/actions.ts Server Action: 마감 재확인→검증→저장→/intake redirect, 실패 시 입력 유지(비밀번호 제외). IntakeNewForm(useActionState) + IntakeForm에 action·draft·멱등 키(서버가 화면마다 생성)·pending·submit. /intake·/intake/new는 Suspense 안 connection 뒤 isOpen·목록·게시일 지난 고정 공지·?page=. 개발 서버 Playwright: 빈 제출 시 6칸 오류(아이콘+글자, aria-invalid), 가짜 값 제출 후 목록 맨 위 '김***'·원문·DB id 없음, 같은 키 2회 1건·같은 전화번호 중복 의심(점검 주소), 마감 전환 후 직접 제출 거절(0건)·글쓰기 주소 마감 안내·목록 글쓰기→안내창, 스위치 원복. 테스트 54건·tsc·lint·format 통과.",
+      "completedAt": "2026-11-04T15:36:33.628Z"
+    },
+    {
+      "id": "bb242099-f0b1-4805-bf25-5455d1dcdfd3",
+      "name": "Task 014-2: 글 보기·수정 연결과 마감 즉시 반영",
+      "description": "/intake/[id]: publicId 형식이 틀리면 notFound(), 형식이 맞으면 1단계에서 verifyIntakePassword로 확인 후 2단계(복호화 본문, no-store). /intake/[id]/edit: 열람 토큰이 있어야 열리고, 저장은 마감 여부와 무관하게 토큰 재확인·등록과 같은 검증, 전화번호 바뀌면 phoneHash·중복 의심 재계산, 수정 전 내용은 암호화해 수정 이력에 저장. 마감 스위치 변경 후 첫 새로고침에서 공개 화면 반영. ROADMAP Task 014 체크 반영.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "dfa255d9-75e7-477a-ba31-bd8759a0678b"
+        }
+      ],
+      "createdAt": "2026-11-03T06:44:21.328Z",
+      "updatedAt": "2026-11-04T15:46:49.050Z",
+      "relatedFiles": [
+        {
+          "path": "src/app/(frontend)/intake/[id]",
+          "type": "TO_MODIFY",
+          "description": "글 보기·수정"
+        },
+        {
+          "path": "src/lib/intake/access.ts",
+          "type": "DEPENDENCY",
+          "description": "비밀번호·토큰"
+        }
+      ],
+      "implementationGuide": "없는 publicId와 틀린 비밀번호는 같은 응답(Task 012 규칙). 2단계 데이터는 캐시 금지(connection). 삭제 UI·API 없음 확인.",
+      "verificationCriteria": "작성→목록→본인 글 열람→수정, 다른 글 토큰 거부, 형식 틀린·없는 publicId 응답, 마감 중 기존 글 수정 허용, 360·390px 동작 동일, ROADMAP 014 체크리스트 통과.",
+      "summary": "requests.ts에 getLockedView·getAuthorView(복호화)·updateIntakeRequest(수정 전 내용 JSON 암호화 이력, phoneHash·중복 의심 재계산(다른 글 기준), editedAt·editCount) 추가. [id]/actions.ts: unlockIntake(verifyIntakePassword, 성공 시 토큰 쿠키+redirect, invalid/locked 같은 화면 문구), saveIntakeEdit(토큰 재확인·edit 검증·마감 무관). intake-author-forms.tsx(useActionState). /intake/[id]: connection 뒤 토큰 있으면 2단계·없으면 1단계, 없는 글 notFound. /edit: 토큰 없으면 글 보기로 redirect. proxy에 /intake/:id 형식 검사(형식 틀림 첫 요청 404). validate는 멱등 키를 새 글에서만 요구. Playwright: 목록→글→틀린 비밀번호 오류→맞는 비밀번호 2단계 복호화 본문·수정하기·삭제 UI 없음, 마감 상태에서 수정 저장 성공(이력 1행 암호화·editCount 1), 다른 글 토큰 거부, 토큰 없는 /edit → 1단계, 360·390 가로 스크롤 0·버튼 44px 이상, 360px 마감 안내창 포커스·ESC 복귀. 운영: 형식 틀린 주소 404, 글 응답 no-store, 목록 HTML에 원문·해시 0, 클라이언트 번들 비밀 0, 서버 로그 민감값 0. 테스트 54건·tsc·lint·format·tokens·build 통과. ROADMAP Task 012·014 완료, 우선순위 Task 015.",
+      "completedAt": "2026-11-04T15:46:49.035Z"
+    },
+    {
+      "id": "7cc1e2bb-47bc-457f-b673-e17c1b11ea02",
+      "name": "Task 015: 직원 로그인과 관리자 접근 경계",
+      "description": "users에 name·role(원장/관리자/직원)·isActive 추가, 모든 access 함수와 access.admin에서 isActive 검사(토큰 7200초 유효 주의). maxLoginAttempts·lockTime(확인 필요 2번 잠정값). 관리자 화면에서 users 생성·수정·삭제 차단, 계정은 서버 스크립트로 생성(실행자·첫 비밀번호 전달 2·13번). users·media 등 기본 컬렉션 메뉴 숨김과 접근 규칙 명시. 공개 화면 관리자 링크 없음. ROADMAP Task 015 체크 반영.",
+      "status": "completed",
+      "dependencies": [],
+      "createdAt": "2026-11-03T06:44:21.328Z",
+      "updatedAt": "2026-11-04T16:00:12.476Z",
+      "relatedFiles": [
+        {
+          "path": "src/collections/Users.ts",
+          "type": "TO_MODIFY",
+          "description": "직원 계정"
+        },
+        {
+          "path": "src/collections/Media.ts",
+          "type": "TO_MODIFY",
+          "description": "접근 규칙"
+        }
+      ],
+      "implementationGuide": "src/collections/Users.ts·Media.ts 수정, scripts/에 계정 생성 스크립트(로컬 DB만, 실제 비밀번호를 파일·로그에 남기지 않음). 첫 사용자 생성 화면이 열리지 않게 계정 먼저 생성(확인 필요 3번).",
+      "verificationCriteria": "로그인·로그아웃, 반복 실패 잠금, isActive=false 로그인·기존 세션 요청 거부, 비로그인 /admin·/api/users 거부, 계정 생성·수정 UI 없음.",
+      "summary": "Users.ts: name·role(기본 staff)·isActive(기본 true) 추가, auth maxLoginAttempts 5·lockTime 15분·tokenExpiration 7200(확인 필요 2번 잠정), access.admin·read(본인만)·update(본인만)에서 isActiveStaff, create·delete·unlock false, 이름·역할·활성 여부 필드 수정 불가, beforeLogin에서 비활성 거부, 메뉴 숨김. Media: 메뉴 숨김·읽기 활성 직원만·쓰기 금지. IntakeSettings update도 활성 직원. src/lib/staff.ts createStaffUser + scripts/create-staff-user.ts(Payload CLI 기존 오류로 실행 불가, environment.md 기록) + 개발 전용 /dev/staff-check. 확인(개발 서버, Playwright 및 API): 로그인·로그아웃, 5회 실패 후 맞는 비밀번호도 잠금, 비활성 로그인 403, 로그인 중 비활성화 시 /api/users 403·me 없음, 비로그인 /api/users 403·/admin 로그인 화면, 관리자 메뉴에 컬렉션 없음, 계정 화면 이름·역할·활성 읽기 전용·삭제 없음, /admin/collections/users/create Not Found, API 계정 생성 403·역할 변경 무시, 공개 홈 관리자 링크 0. 테스트 54건·lint·format·build 통과. 남은 것: 스크립트 실행 수단(Task 019 전), 이메일 변경·forgot 링크(확인 필요 2번).",
+      "completedAt": "2026-11-04T16:00:12.460Z"
+    },
+    {
+      "id": "e29a6c80-381c-4376-bc3d-d0c3ddc3f4f3",
+      "name": "Task 016-a: 초진접수 조회·상세 커스텀 뷰와 열람 기록",
+      "description": "Task 008-4 컴포넌트(src/components/admin)를 Payload 커스텀 뷰로 연결한다. 조회: 접수 일시 순, 마스킹 이름·전화번호, 희망 의사, 중복 의심, 작성자 수정 여부, 페이지 나누기, 행 선택→상세. 상세: 기본 마스킹, 원문 보기를 누를 때만 서버가 decryptField로 복호화해 그 응답에만 담음(캐시 금지), 전화번호 tel: 링크. 상세를 열 때마다 audit-logs(access 전부 false, graphQL false, 메뉴 숨김)에 (시각, 계정 id, 글 id) 한 행. 목록 보기는 기록하지 않음. 마스킹 규칙은 확인 필요 10번.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "bb242099-f0b1-4805-bf25-5455d1dcdfd3"
+        },
+        {
+          "taskId": "7cc1e2bb-47bc-457f-b673-e17c1b11ea02"
+        }
+      ],
+      "createdAt": "2026-11-03T06:44:37.394Z",
+      "updatedAt": "2026-11-04T16:29:26.681Z",
+      "relatedFiles": [
+        {
+          "path": "src/components/admin",
+          "type": "TO_MODIFY",
+          "description": "B안 컴포넌트"
+        },
+        {
+          "path": "src/payload.config.ts",
+          "type": "TO_MODIFY",
+          "description": "뷰·audit-logs 등록"
+        }
+      ],
+      "implementationGuide": "시작 전 확인: payload.config admin.components.views 등록과 importMap 재생성이 (payload) 폴더 수정 금지 규칙과 충돌하는지 node_modules/payload 문서로 보고, 충돌하면 사용자에게 묻는다. 각 뷰 서버 컴포넌트 안에서 payload.auth로 로그인·isActive 검사(URL 직접 입력도 차단). 디자인 적용은 확인 필요 41번 잠정. 가짜 데이터로만.",
+      "verificationCriteria": "로그인→목록(마스킹)→상세→원문 보기, 상세 열람 기록 한 행, 목록 보기 기록 없음, 비로그인·비활성 계정 뷰 URL 직접 접근 거부, 360px 목록 카드형.",
+      "notes": "audit-logs 컬렉션 스키마(access 전부 false, graphQL false, 메뉴 숨김)는 Task 012-1에서 만든다. 이 작업은 상세를 열 때 한 행을 쓰는 일만 한다.",
+      "summary": "payload.config admin.components.views에 dashboard(IntakeListView)·intakeDetail(/intake/:id, IntakeDetailView) 등록, importMap.js는 개발 서버 자동 생성(사용자 결정 1번, shrimp-rules 예외 기록). src/lib/intake/admin.ts: listAdminIntakes(접수 일시 순·쪽 나누기·마스킹), getAdminDetail, getAdminRaw(원문 보기 때만 복호화), recordIntakeView(시각·계정 id·글 id), maskAdminName/maskPhone vitest 3건. 상세 컴포넌트에 raw·rawHref·tel: 링크. 뷰마다 req.user로 활성 직원 확인. 확인: 로그인→목록(마스킹, 원문 노출 0)→상세(마스킹)→원문 보기(tel 링크), 상세 열 때 audit_logs 1행, 목록·스위치는 0행, 비로그인 상세 URL은 로그인으로 리다이렉트(데이터 0), 비활성 세션은 /admin/unauthorized, 잘못된 id Not Found. 기본 틀 중복(대시보드는 Payload가 감쌈)을 고침. 테스트 57·lint·format·tokens·build 통과. 남은 것: 360px 카드형은 관리자 안 디자인 적용(확인 필요 41번) 뒤.",
+      "completedAt": "2026-11-04T16:29:26.675Z"
+    },
+    {
+      "id": "2d2ae3a7-441f-4a25-ba59-ef9bb1656ff8",
+      "name": "Task 016-b: 마감 스위치 뷰와 관리자 메뉴 정리",
+      "description": "마감 스위치: 현재 상태(색 점 + 글자), 바꾸기 전 확인 질문, 로그인 직원 모두 가능, 저장 시 intake-settings.isOpen 변경. 바꾸면 공개 게시판 새 글 작성만 막히고 기존 글 열람·수정 유지, 첫 새로고침에 반영. 스위치 조작은 기록하지 않음. 관리자 메뉴는 초진접수 조회와 마감 스위치만, 수정·삭제·상태 변경·필터·검색·엑셀 없음. ROADMAP Task 016 체크 반영.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "e29a6c80-381c-4376-bc3d-d0c3ddc3f4f3"
+        }
+      ],
+      "createdAt": "2026-11-03T06:44:37.394Z",
+      "updatedAt": "2026-11-04T16:29:38.165Z",
+      "relatedFiles": [
+        {
+          "path": "src/components/admin/intake-list.tsx",
+          "type": "TO_MODIFY",
+          "description": "스위치 상자"
+        }
+      ],
+      "implementationGuide": "AdminIntakeList의 스위치 상자를 Server Action과 연결, 확인 질문은 site/dialog 또는 Payload 기본 모달 중 41번 결정에 맞는 것. 공개 화면이 isOpen을 요청마다 읽는지(014-2) 재확인.",
+      "verificationCriteria": "마감 전환 후 공개 화면 첫 새로고침에서 신규 작성만 막힘, 기존 글 열람·수정 유지, 스위치 조작 기록 없음, 메뉴 두 개뿐, ROADMAP 016 체크리스트 통과.",
+      "summary": "src/components/admin/intake-switch.tsx(클라이언트: 상태 표시, 끄기/켜기 → 확인 질문(취소에 focus, 닫으면 버튼으로 focus 복귀) → 저장 → router.refresh, 저장 뒤 버튼으로 focus 복귀) + actions.ts 서버 액션(payload.auth로 활성 직원 재확인, overrideAccess false로 IntakeSettings.update 규칙 적용). 정적 IntakeSwitchBox·showConfirm 제거. 확인: 관리자에서 끄기→DB is_open f, 공개 /intake 첫 요청에 마감 상자·글쓰기 링크 0·글쓰기 폼 0, 마감 중 기존 글 비밀번호 열람·작성자 수정 저장(edit_count 1), 켜기→원래대로, 스위치·목록 조작은 audit_logs 변화 없음, 비로그인 REST 스위치 403, 관리자 메뉴 컬렉션 없음·수정/삭제 UI 없음. Task 013 남은 팝업 마감 문구도 임시 팝업으로 화면 확인 뒤 되돌림. ROADMAP 013·016 반영(360px 카드형은 확인 필요 41번 뒤로 미체크). 로컬 스위치는 열림으로 복구.",
+      "completedAt": "2026-11-04T16:29:38.159Z"
+    },
+    {
+      "id": "00e871f3-1370-435e-aadd-9a9b285e885e",
+      "name": "Task 016-1: 1차 핵심 기능 통합 테스트",
+      "description": "방문자 여정(홈 → 소개·공지 → 초진 접수 → 작성 → 본인 글 수정)과 직원 여정(로그인 → 목록 → 상세 → 원문 보기 → 마감 전환 → 로그아웃)을 Playwright MCP로 실행한다. 엣지: RSS 실패, 공지 0건, 접수 0건, 사진 0장 구역, 미래 게시일 공지, KST 자정 경계, 마감 중 직접 제출, 잠금 상태 비밀번호 입력. 360·768·1280px × 라이트·다크 대표 화면. 실패 항목을 고치고 다시 통과시킨다. ROADMAP Task 016-1과 Phase 3 체크 반영.",
+      "status": "in_progress",
+      "dependencies": [
+        {
+          "taskId": "2d2ae3a7-441f-4a25-ba59-ef9bb1656ff8"
+        },
+        {
+          "taskId": "a825f900-d93e-4725-bc85-d1b06bfc44bb"
+        },
+        {
+          "taskId": "71ca00e0-c618-4a56-8d3a-f585f8f45206"
+        }
+      ],
+      "createdAt": "2026-11-03T06:44:37.394Z",
+      "updatedAt": "2026-11-04T16:38:27.442Z",
+      "relatedFiles": [
+        {
+          "path": "docs/ROADMAP.md",
+          "type": "TO_MODIFY",
+          "description": "Phase 3 체크"
+        }
+      ],
+      "implementationGuide": "로컬 운영 빌드 + 로컬 DB, 가짜 데이터만. 결과는 screen-flow(또는 새 테스트 기록 문서)에 표로 남기고, 확인하지 못한 항목은 사유를 적는다.",
+      "verificationCriteria": "방문자·직원 E2E 통과, 마감↔열림 즉시 반영, 엣지 케이스 전부 기대 동작, lint·format:check·check:tokens·build 통과, ROADMAP 체크는 확인한 항목만."
     }
   ]
 }

@@ -1,65 +1,127 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
+import { Suspense } from "react";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
-import { intakeCopy } from "@/lib/dummy/intake-copy";
+import { LoadingRows } from "@/components/site/loading-rows";
+import { visibleNotices } from "@/lib/content/notices";
+import {
+  getClinicInfo,
+  getIntakeCopy,
+  getNotices,
+} from "@/lib/content/queries";
+import { listPublicIntakes } from "@/lib/intake/requests";
+import { getIntakeIsOpen } from "@/lib/intake/settings";
 import { IntakeBoard } from "./_components/intake-board";
 import { IntakeStatusBox, IntakeSteps } from "./_components/intake-guide";
-import {
-  intakeItems,
-  intakeSettings,
-  PAGE_SIZE,
-  pinnedIntakeNotices,
-} from "./_dummy";
 
 export const metadata: Metadata = { title: "초진 접수" };
 
-// 초진 접수 목록(PRD 11-1, F013). 더미 값으로 1쪽 하나만 그린다.
-// 마감 스위치·접수 글 조회·쪽 이동은 Task 014 에서 연결한다(screen-flow 3-2).
-export default function Page() {
-  const rows = intakeItems.slice(0, PAGE_SIZE);
-  const totalPages = Math.max(1, Math.ceil(intakeItems.length / PAGE_SIZE));
+const PAGE_SIZE = 10;
 
+// 초진 접수 목록(PRD 11-1, F013). 마감 스위치·접수 글·게시일이 지난 고정 공지를 요청마다 읽는다(PRD 13-2).
+// 목록에는 제목·가린 작성자·작성일·상태만 담는다(PRD 13-1). 쪽은 ?page= 로 고른다.
+// 빨리 보이게 나눈다: 제목은 바로(캐시된 코드 데이터), 안내 4단계는 데이터 없이 바로, 마감 상자와 게시판만 DB 를 읽은 뒤 채운다.
+// 게시판 자리는 기다리는 동안 회색 줄로 채운다. 마감 스위치는 두 영역이 함께 써도 요청마다 한 번만 읽는다(settings.ts).
+export default function Page({ searchParams }: PageProps<"/intake">) {
   return (
     <main
       id="main"
-      className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-6 md:py-10"
+      className="mx-auto w-full max-w-5xl flex-1 px-4 side-bar-gutter py-6 md:px-6 md:py-10"
     >
-      <div
-        className={
-          intakeSettings.isOpen
-            ? undefined
-            : "grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end lg:gap-10"
-        }
-      >
-        <div>
-          <Breadcrumb items={[{ label: "초진 접수" }]} />
-          <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">
-            초진 접수
-          </h1>
-          <p className="mt-3 text-body text-muted-foreground">
-            초진은 이 게시판에 신청 글을 남기면 순서대로 연락드려 예약합니다.
-            편안하고 만족스러운 방문이 되시도록 최선을 다하겠습니다.
-          </p>
-        </div>
-        {!intakeSettings.isOpen && (
-          <IntakeStatusBox nextOpenAt={intakeCopy.nextOpenAt} />
-        )}
-      </div>
+      <Suspense fallback={<IntakeHeading />}>
+        <IntakeHeader />
+      </Suspense>
 
       <div className="mt-8">
-        <IntakeSteps nextOpenAt={intakeCopy.nextOpenAt} />
+        <IntakeSteps />
       </div>
 
       <div className="mt-10">
-        <IntakeBoard
-          isOpen={intakeSettings.isOpen}
-          copy={intakeCopy}
-          pinnedNotices={pinnedIntakeNotices}
-          items={rows}
-          currentPage={1}
-          totalPages={totalPages}
-        />
+        <Suspense fallback={<LoadingRows rows={5} label="초진 접수 목록" />}>
+          <IntakeList searchParams={searchParams} />
+        </Suspense>
       </div>
     </main>
+  );
+}
+
+// 제목과, 마감일 때만 옆에 붙는 접수 상태 상자
+async function IntakeHeader() {
+  await connection();
+  const [intakeCopy, isOpen] = await Promise.all([
+    getIntakeCopy(),
+    getIntakeIsOpen(),
+  ]);
+  return (
+    <div
+      className={
+        isOpen
+          ? undefined
+          : "grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end lg:gap-10"
+      }
+    >
+      <IntakeHeading />
+      {!isOpen && <IntakeStatusBox nextOpenAt={intakeCopy.nextOpenAt} />}
+    </div>
+  );
+}
+
+function IntakeHeading() {
+  return (
+    <div>
+      <Breadcrumb items={[{ label: "초진 접수" }]} />
+      <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">
+        초진 접수
+      </h1>
+      <p className="mt-3 text-body text-muted-foreground">
+        초진은 이 게시판에 신청 글을 남기면 순서대로 연락드려 예약합니다.
+        편안하고 만족스러운 방문이 되시도록 최선을 다하겠습니다.
+      </p>
+    </div>
+  );
+}
+
+// ?page= 는 1 이상의 정수만 받는다. 마지막 쪽보다 크면 마지막 쪽을 보인다
+function pageOf(value: string | string[] | undefined) {
+  const page = Number(Array.isArray(value) ? value[0] : value);
+  return Number.isInteger(page) && page >= 1 ? page : 1;
+}
+
+async function IntakeList({
+  searchParams,
+}: Pick<PageProps<"/intake">, "searchParams">) {
+  await connection();
+  const now = new Date();
+  const requested = pageOf((await searchParams).page);
+  // 마감 스위치와 글 목록을 동시에 읽는다
+  const [intakeCopy, notices, clinicInfo, isOpen, firstList] =
+    await Promise.all([
+      getIntakeCopy(),
+      getNotices(),
+      getClinicInfo(),
+      getIntakeIsOpen(),
+      listPublicIntakes(requested, PAGE_SIZE),
+    ]);
+  let list = firstList;
+  if (requested > list.totalPages) {
+    list = await listPublicIntakes(list.totalPages, PAGE_SIZE);
+  }
+  const current = Math.min(requested, list.totalPages);
+  // 게시판 위 고정 공지(구분 "초진접수", 게시일이 지난 것)
+  const pinned = visibleNotices(notices, now, "intake").filter(
+    (notice) => notice.isPinned,
+  );
+
+  return (
+    <IntakeBoard
+      isOpen={isOpen}
+      noticeAuthor={clinicInfo.clinicNames[0]}
+      copy={intakeCopy}
+      pinnedNotices={pinned}
+      items={list.items}
+      currentPage={current}
+      totalPages={list.totalPages}
+    />
   );
 }

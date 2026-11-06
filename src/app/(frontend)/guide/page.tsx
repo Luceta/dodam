@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
-import { careAreas } from "@/lib/dummy/care-areas";
+import { careAreas } from "@/lib/content/data/care-areas";
 
 export const metadata: Metadata = { title: "진료 안내" };
 
@@ -15,10 +15,10 @@ export default function Page() {
   return (
     <main
       id="main"
-      className="mx-auto w-full max-w-[1760px] flex-1 px-4 py-5 md:px-6 xl:pl-11 xl:pr-28"
+      className="mx-auto w-full max-w-5xl flex-1 px-4 side-bar-gutter py-6 md:px-6 md:py-10"
     >
       <Breadcrumb items={[{ label: "진료 안내" }]} />
-      <h1 className="mt-2 font-heading text-display-2 font-bold text-foreground">
+      <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">
         정신건강의학과는 어떤 때 방문할까요?
       </h1>
 

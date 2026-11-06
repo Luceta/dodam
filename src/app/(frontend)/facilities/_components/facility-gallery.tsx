@@ -2,11 +2,9 @@
 
 import { useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import Image from "next/image";
 
-import { Photo } from "@/components/site/photo";
-import { facilityItems, facilityZones } from "@/lib/dummy/facilities";
 import {
   Dialog,
   DialogClose,
@@ -14,26 +12,50 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import type { FacilityZone } from "@/lib/content/types";
+import type { FacilityGalleryItem, FacilityZone } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 
-const visibleZones = facilityZones.filter(({ zone }) =>
-  facilityItems.some((item) => item.zone === zone),
-);
+// 구역 탭 이름과 순서. 구역 설명은 확인 필요 35번이다
+const facilityZones: readonly { zone: FacilityZone; label: string }[] = [
+  { zone: "reception", label: "접수·대기실" },
+  { zone: "clinicRoom", label: "진료실" },
+  { zone: "testingRoom", label: "검사실" },
+  { zone: "therapyRoom", label: "치료실" },
+  { zone: "counselingRoom", label: "상담실" },
+];
 
-function FacilityGallery() {
+// 사진은 서버 페이지가 getFacilityGallery 로 읽어 넘긴다. 사진이 0장인 구역은 탭째 숨긴다(PRD F010)
+function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
+  const visibleZones = facilityZones.filter(({ zone }) =>
+    items.some((item) => item.zone === zone),
+  );
   const [selectedZone, setSelectedZone] = useState<FacilityZone>(
     visibleZones[0].zone,
   );
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const selected = visibleZones.find(({ zone }) => zone === selectedZone)!;
-  const photos = facilityItems.filter((item) => item.zone === selectedZone);
+  const photos = items.filter((item) => item.zone === selectedZone);
   const photo = photos[selectedPhotoIndex];
 
   function selectZone(zone: FacilityZone) {
     setSelectedZone(zone);
     setSelectedPhotoIndex(0);
+  }
+
+  // 크게 보기에서 넘기기. 끝에서 처음으로 돌아가고, 닫으면 아래 썸네일도 같은 사진이다
+  function showPhoto(step: 1 | -1) {
+    setSelectedPhotoIndex(
+      (index) => (index + step + photos.length) % photos.length,
+    );
+  }
+
+  function handleViewerKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (photos.length < 2) return;
+    if (event.key === "ArrowRight") showPhoto(1);
+    else if (event.key === "ArrowLeft") showPhoto(-1);
+    else return;
+    event.preventDefault();
   }
 
   function handleTabKeyDown(
@@ -123,29 +145,58 @@ function FacilityGallery() {
               className="object-cover"
             />
           </DialogTrigger>
+          {/* 크게 보기: 카드 팝업이 아니라 화면 전체를 어둡게 덮고 사진만 잘리지 않게 띄운다 */}
           <DialogContent
             showCloseButton={false}
-            className="relative max-w-5xl border-border bg-background p-3 sm:p-5"
+            onKeyDown={handleViewerKeyDown}
+            className="inset-0 top-0 left-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col items-center justify-center gap-3 rounded-none bg-photo-viewer/90 p-0 text-photo-viewer-foreground ring-0 sm:max-w-none"
           >
             <DialogTitle className="sr-only">
-              {selected.label} 사진 크게 보기
+              {selected.label} 사진 크게 보기: {photo.caption}
             </DialogTitle>
             <DialogClose
               render={
                 <button
                   type="button"
                   aria-label="사진 크게 보기 닫기"
-                  className="absolute top-3 right-3 z-10 inline-flex size-11 items-center justify-center rounded-full border border-border bg-background text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="absolute top-3 right-3 z-10 inline-flex size-11 items-center justify-center rounded-full bg-photo-viewer/60 text-photo-viewer-foreground focus-visible:ring-2 focus-visible:ring-photo-viewer-foreground"
                 />
               }
             >
-              <X aria-hidden className="size-5" />
+              <X aria-hidden className="size-6" />
             </DialogClose>
-            <Photo
-              image={photo.photo}
-              sizes="(min-width: 1024px) 960px, 100vw"
-              className="mx-auto aspect-square w-full max-w-4xl"
-            />
+            <div className="relative h-[78dvh] w-[92vw]">
+              <Image
+                src={photo.photo.src}
+                alt={photo.photo.alt}
+                fill
+                sizes="100vw"
+                className="object-contain"
+              />
+            </div>
+            <p className="px-4 text-center text-label" aria-live="polite">
+              {photo.caption} · {selectedPhotoIndex + 1} / {photos.length}
+            </p>
+            {photos.length > 1 ? (
+              <>
+                <button
+                  type="button"
+                  aria-label="이전 사진"
+                  onClick={() => showPhoto(-1)}
+                  className="absolute top-1/2 left-2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-photo-viewer/60 text-photo-viewer-foreground focus-visible:ring-2 focus-visible:ring-photo-viewer-foreground md:left-4"
+                >
+                  <ChevronLeft aria-hidden className="size-6" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="다음 사진"
+                  onClick={() => showPhoto(1)}
+                  className="absolute top-1/2 right-2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-photo-viewer/60 text-photo-viewer-foreground focus-visible:ring-2 focus-visible:ring-photo-viewer-foreground md:right-4"
+                >
+                  <ChevronRight aria-hidden className="size-6" />
+                </button>
+              </>
+            ) : null}
           </DialogContent>
         </Dialog>
 

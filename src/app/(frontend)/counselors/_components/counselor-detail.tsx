@@ -4,12 +4,8 @@ import Link from "next/link";
 import { AnchorButton } from "@/components/site/link-button";
 import { Photo } from "@/components/site/photo";
 import type { StaffMember } from "@/lib/content/types";
-import { clinicInfo } from "@/lib/dummy/clinic-info";
-import {
-  counselingMatrix,
-  counselingWeekdays,
-  counselorMembers,
-} from "@/lib/dummy/staff";
+import { getClinicInfo, getCounselors } from "@/lib/content/queries";
+import { counselingMatrix, counselingWeekdays } from "./counseling-schedule";
 import { cn } from "@/lib/utils";
 
 // 상담진 2안(와이어프레임 CounselorE2*) 본문 조각. 모두 서버 컴포넌트다.
@@ -17,10 +13,6 @@ import { cn } from "@/lib/utils";
 
 type Weekday = (typeof counselingWeekdays)[number];
 type ScheduleRow = (typeof counselingMatrix)[number];
-
-const labKakao = clinicInfo.kakaoChannels.find(
-  (channel) => channel.name === "연구소",
-);
 
 function scheduleOf(memberId: number): ScheduleRow | undefined {
   return counselingMatrix.find((row) => row.memberId === memberId);
@@ -30,7 +22,7 @@ function noteOf(row: ScheduleRow | undefined, day: Weekday) {
   return (row?.days as Partial<Record<Weekday, string>> | undefined)?.[day];
 }
 
-// 좁은 화면에서 "검사·" / "상담" 두 줄로 나뉘게 줄바꿈 자리를 둔다(셀에 break-keep 을 함께 줘야 음절 중간에서 끊기지 않는다)
+// 칸이 좁으면(360px, 1280px 의 옆 열 표) "검사·" / "상담" 두 줄로 나뉘게 줄바꿈 자리를 둔다(셀에 break-keep 을 함께 줘야 음절 중간에서 끊기지 않는다)
 function breakable(note: string) {
   return note.replace("·", "·​");
 }
@@ -48,21 +40,26 @@ function EmptyCell() {
   );
 }
 
-// 요일별 상담 일정 표: 상담사 × 월~토
-export function CounselingMatrixTable() {
+// 요일별 상담 일정 표: 상담사 × 월~토. 표 틀(머리 행 배경·칸 테두리·768px 부터 16px·가운데 정렬)은 의료진 진료 요일 표와 같게 둔다.
+export async function CounselingMatrixTable() {
+  const counselorMembers = await getCounselors();
   return (
-    <table className="w-full table-fixed border-collapse border border-border bg-card text-label">
+    <table className="w-full table-fixed border-collapse text-center text-label md:text-body">
       <caption className="sr-only">상담사별 요일 상담 일정</caption>
-      <thead>
-        <tr className="border-b border-input">
+      <thead className="bg-secondary">
+        <tr>
           <th
             scope="col"
-            className="w-[28%] px-2 py-2.5 text-left font-semibold"
+            className="w-[28%] border border-border px-2 py-3 font-medium"
           >
             상담사
           </th>
           {counselingWeekdays.map((day) => (
-            <th key={day} scope="col" className="px-1 py-2.5 font-semibold">
+            <th
+              key={day}
+              scope="col"
+              className="border border-border px-1 py-3 font-medium"
+            >
               {day}
             </th>
           ))}
@@ -72,8 +69,11 @@ export function CounselingMatrixTable() {
         {counselorMembers.map((member) => {
           const row = scheduleOf(member.id);
           return (
-            <tr key={member.id} className="border-t border-border">
-              <th scope="row" className="px-2 py-2.5 text-left font-medium">
+            <tr key={member.id}>
+              <th
+                scope="row"
+                className="border border-border bg-card px-2 py-3 font-medium"
+              >
                 <span className="block text-caption text-muted-foreground">
                   {member.title}
                 </span>
@@ -84,14 +84,14 @@ export function CounselingMatrixTable() {
                 return note ? (
                   <td
                     key={day}
-                    className="bg-secondary px-0 py-2.5 text-center text-caption font-semibold text-secondary-foreground break-keep md:whitespace-nowrap"
+                    className="border border-border bg-secondary px-1 py-3 text-caption font-semibold text-secondary-foreground break-keep md:text-label"
                   >
                     {breakable(note)}
                   </td>
                 ) : (
                   <td
                     key={day}
-                    className="px-1 py-2.5 text-center text-muted-foreground"
+                    className="border border-border bg-card px-1 py-3 text-muted-foreground"
                   >
                     <EmptyCell />
                   </td>
@@ -106,7 +106,8 @@ export function CounselingMatrixTable() {
 }
 
 // 선생님 선택 탭. 2안 보드처럼 직함 위, 이름 아래 두 줄이고 선택된 탭은 밑줄로 표시한다.
-export function CounselorTabs({ current }: { current: StaffMember }) {
+export async function CounselorTabs({ current }: { current: StaffMember }) {
+  const counselorMembers = await getCounselors();
   return (
     <nav aria-label="상담 선생님 선택" className="-mx-4 md:mx-0">
       <ul className="flex gap-1 overflow-x-auto border-b border-border px-4 md:px-0">
@@ -144,7 +145,11 @@ export function CounselorTabs({ current }: { current: StaffMember }) {
 }
 
 // 선생님 한 분: 사진 + 직함·이름·담당·상담 요일 표·문의 버튼
-export function CounselorProfile({ member }: { member: StaffMember }) {
+export async function CounselorProfile({ member }: { member: StaffMember }) {
+  const clinicInfo = await getClinicInfo();
+  const labKakao = clinicInfo.kakaoChannels.find(
+    (channel) => channel.name === "연구소",
+  );
   const row = scheduleOf(member.id);
 
   return (
@@ -165,7 +170,7 @@ export function CounselorProfile({ member }: { member: StaffMember }) {
         </p>
         <h2
           id="counselor-name"
-          className="font-heading text-display-2 font-bold text-foreground"
+          className="font-heading text-heading font-bold text-foreground"
         >
           {member.name} 선생님
         </h2>
@@ -174,20 +179,20 @@ export function CounselorProfile({ member }: { member: StaffMember }) {
         </p>
 
         <div className="mt-1 flex w-full flex-col gap-1.5">
-          <h3 className="text-label font-semibold text-brand-accent-text">
+          <h3 className="text-body font-semibold text-brand-accent-text">
             상담 요일
           </h3>
-          <table className="w-full table-fixed border-collapse border border-border bg-card text-label">
+          <table className="w-full table-fixed border-collapse text-center text-label md:text-body">
             <caption className="sr-only">
               {member.name} {member.title} 요일별 상담
             </caption>
-            <thead>
-              <tr className="border-b border-input">
+            <thead className="bg-secondary">
+              <tr>
                 {counselingWeekdays.map((day) => (
                   <th
                     key={day}
                     scope="col"
-                    className="px-1 py-2.5 font-semibold"
+                    className="border border-border px-1 py-3 font-medium"
                   >
                     {day}
                   </th>
@@ -201,7 +206,7 @@ export function CounselorProfile({ member }: { member: StaffMember }) {
                   return note ? (
                     <td
                       key={day}
-                      className="px-0 py-3 text-center text-caption font-semibold text-foreground break-keep md:whitespace-nowrap"
+                      className="border border-border bg-card px-1 py-3 text-caption font-semibold text-foreground break-keep md:text-body"
                     >
                       <span
                         aria-hidden
@@ -212,7 +217,7 @@ export function CounselorProfile({ member }: { member: StaffMember }) {
                   ) : (
                     <td
                       key={day}
-                      className="px-1 py-3 text-center text-muted-foreground"
+                      className="border border-border bg-card px-1 py-3 text-muted-foreground"
                     >
                       <EmptyCell />
                     </td>
@@ -289,8 +294,10 @@ export function CounselorCareers({ member }: { member: StaffMember }) {
 }
 
 // 다른 상담 선생님 카드. 누르면 해당 선생님 상세(위쪽 사진·요일 영역)로 이동한다.
-export function OtherCounselors({ current }: { current: StaffMember }) {
-  const others = counselorMembers.filter((member) => member.id !== current.id);
+export async function OtherCounselors({ current }: { current: StaffMember }) {
+  const others = (await getCounselors()).filter(
+    (member) => member.id !== current.id,
+  );
 
   return (
     <section aria-labelledby="counselor-others" className="flex flex-col gap-3">
