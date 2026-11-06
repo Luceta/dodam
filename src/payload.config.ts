@@ -57,7 +57,9 @@ export default buildConfig({
   editor: lexicalEditor(),
   // 비어 있으면 빈 값으로 실행하지 않고 변수 이름을 알리는 오류로 멈춘다 (src/lib/env.ts)
   secret: payloadSecret,
+  // 생성 타입(payload-types.ts)은 아직 쓰지 않는다. CLI(마이그레이션)를 돌릴 때마다 만들어져 타입 검사를 깨므로 자동 생성을 끈다
   typescript: {
+    autoGenerate: false,
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
   // Postgres 어댑터는 Mongo 와 달리 pool 객체로 감싸야 한다 (pool 은 필수 필드)
