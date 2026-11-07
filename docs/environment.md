@@ -12,7 +12,7 @@
 | `INTAKE_PHONE_HASH_KEY` | `phoneHash` HMAC 키(암호화 키와 다른 값) | `getIntakeKeys()` 호출 시 | 이름 확정 전 |
 | `INTAKE_VIEW_TOKEN_KEY` | 내 글 보기 토큰 서명 키 | `getIntakeKeys()` 호출 시 | 이름 확정 전 |
 | `INTAKE_IP_HASH_KEY` | 접속 IP HMAC 키 | `getIntakeKeys()` 호출 시 | 이름 확정 전 |
-| `NEXT_PUBLIC_KAKAO_MAP_APP_KEY` | 오시는 길 카카오맵(JavaScript API + services 주소 검색) JavaScript 키. 공개 값이며 카카오 개발자 콘솔 플랫폼 > Web 에 사이트 도메인 등록 필요 | 빌드 시 값이 들어감. 비면 지도 자리 표시 면 | 선택 |
+| `NAVER_MAP_KEY` | 오시는 길 네이버 지도(JavaScript API v3 + geocoder 주소 검색) Client ID(`ncpKeyId`). 서버 컴포넌트가 읽어 넘기므로 `NEXT_PUBLIC_` 접두사 없음, Vercel 에는 Config 로 등록(사용자 결정 2026-11-07). 지도 스크립트 주소에 실려 브라우저에 보이는 공개 값이며 네이버 클라우드 플랫폼 Maps Application 에서 Dynamic Map·Geocoding 사용 설정과 Web 서비스 URL 에 사이트 도메인 등록 필요 | 빌드 시 값이 들어감. 비면 지도 자리 표시 면 | 선택 |
 
 - 비밀키 4종은 접수 기능(Task 012·014)에서 처음 쓰이므로 지금은 `payload.config.ts`가 검사하지 않는다.
 - 키의 길이·형식 규칙, 보관 위치, 교체 절차는 정해지지 않았다(확인 필요 10번).
