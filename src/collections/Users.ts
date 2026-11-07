@@ -1,10 +1,13 @@
 import { APIError, type CollectionConfig } from 'payload'
 
+import { initialAccountFields } from '../lib/staff'
 import { isActiveStaff } from './staff-access'
 
-// 직원 계정(PRD 12-1 users, F020 1차 부분). 1차에는 계정 관리 화면이 없다.
-// - 계정은 서버 스크립트(scripts/create-staff-user.ts)로 미리 만든다. 관리자 화면에서는 만들거나 지울 수 없다.
-// - 본인 계정 화면에서 비밀번호만 바꿀 수 있다. 이름·역할·활성 여부는 화면에서 바꿀 수 없다.
+// 직원 계정(PRD 12-1 users, F020 1차 부분).
+// - 첫 계정은 Payload 가입 화면에서 만들고, 항상 활성 원장이 된다(사용자 결정 2026-11-07).
+// - 그 뒤 계정은 원장 전용 "관리자 계정" 화면(/admin/staff)이나 서버 스크립트(scripts/create-staff-user.ts)로 만든다.
+//   원장이 관리자를 정해 계정을 만들고, 그만두면 계정을 지운다(열람 기록에는 이름·이메일이 남는다). 컬렉션 접근 규칙은 그대로 막아 두고, 그 화면의 서버 액션이 원장인지 확인한 뒤 만들고 지운다.
+// - 역할·활성 여부는 가입 화면과 본인 계정 화면에 보이지 않는다. 본인 계정 화면에서는 비밀번호만 바꿀 수 있다.
 // - 비활성 계정은 로그인할 수 없고, 이미 받은 토큰으로도 관리자 화면·API 를 쓸 수 없다(staff-access.ts).
 // - 로그인 실패 잠금 값은 확인 필요 2번의 이전PRD 잠정값(5번 실패 15분 잠금)이다.
 const readOnlyInAdmin = { create: () => false, update: () => false }
@@ -33,6 +36,18 @@ export const Users: CollectionConfig = {
     unlock: () => false,
   },
   hooks: {
+    // 만들 때 활성으로 고정하고, 첫 계정이면 원장으로 만든다(가입 화면에는 역할·활성 칸이 없다)
+    beforeChange: [
+      async ({ data, operation, req }) => {
+        if (operation !== 'create') return data
+        const { totalDocs } = await req.payload.count({
+          collection: 'users',
+          overrideAccess: true,
+          req,
+        })
+        return { ...data, ...initialAccountFields(totalDocs) }
+      },
+    ],
     beforeLogin: [
       ({ user }) => {
         if (user?.isActive === false) {
@@ -56,6 +71,7 @@ export const Users: CollectionConfig = {
         { label: '직원', value: 'staff' },
       ],
       access: readOnlyInAdmin,
+      admin: { hidden: true },
     },
     {
       name: 'isActive',
@@ -63,6 +79,7 @@ export const Users: CollectionConfig = {
       required: true,
       defaultValue: true,
       access: readOnlyInAdmin,
+      admin: { hidden: true },
     },
   ],
 }

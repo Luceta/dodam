@@ -102,8 +102,11 @@ export type StaffUserExtraFields = {
 export type AuditLogStored = {
   id: number
   occurredAt: IsoDateTime
-  /** 계정의 users.id */
-  actor: number
+  /** 계정의 users.id. 계정을 지우면 비어 있다 */
+  actor: number | null
+  /** 볼 때의 계정 이름·이메일(계정을 지워도 남는다) */
+  actorName?: string
+  actorEmail?: string
   /** 글의 intake-requests.id */
   request: number
 }

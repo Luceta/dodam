@@ -18,10 +18,12 @@ import {
   getDoctors,
 } from "@/lib/content/queries";
 import { CopyAddressButton } from "./_components/copy-address-button";
-import { KakaoMap } from "./_components/kakao-map";
+import { NaverMap } from "./_components/naver-map";
 
-// 카카오맵 JavaScript 키. 빌드 때 값이 들어간다. 없으면 지도 자리 표시 면만 보인다
-const kakaoMapAppKey = process.env.NEXT_PUBLIC_KAKAO_MAP_APP_KEY ?? "";
+// 네이버 지도 Client ID(ncpKeyId). 서버 컴포넌트가 읽어 지도에 넘기므로 NEXT_PUBLIC_ 접두사가 없다
+// (Vercel 에는 Config 로 등록, 사용자 결정 2026-11-07). 값은 지도 스크립트 주소에 실려 브라우저에 보이는 공개 값이다.
+// 페이지를 만들 때 값이 들어간다. 없으면 지도 자리 표시 면만 보인다
+const naverMapKeyId = process.env.NAVER_MAP_KEY ?? "";
 
 export const metadata: Metadata = { title: "오시는 길" };
 
@@ -61,9 +63,9 @@ export default async function Page() {
           <h2 id="loc-map" className="sr-only">
             지도와 주소
           </h2>
-          {/* 카카오맵 키가 있으면 지도를, 없으면 자리 표시 면을 그린다(지도 표시 방식: 사용자 결정, 카카오맵 API) */}
-          {kakaoMapAppKey ? (
-            <KakaoMap appKey={kakaoMapAppKey} address={clinicInfo.address} />
+          {/* 네이버 지도 키가 있으면 지도를, 없으면 자리 표시 면을 그린다(지도 표시 방식: 사용자 결정, 네이버 지도 API) */}
+          {naverMapKeyId ? (
+            <NaverMap keyId={naverMapKeyId} address={clinicInfo.address} />
           ) : (
             <PhotoPlaceholder
               alt="병원 위치 지도 자리"

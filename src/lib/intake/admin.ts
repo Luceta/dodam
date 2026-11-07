@@ -127,7 +127,7 @@ export async function getAdminRaw(
 /** 상세 열람 한 줄 기록(PRD 13-3, F032 1차): 시각·계정 id·글 id 만. 글 내용·전화번호 해시는 넣지 않는다 */
 export async function recordIntakeView(
   payload: Payload,
-  actorId: number,
+  actor: { id: number; name?: string | null; email?: string | null },
   requestId: number,
 ) {
   await payload.create({
@@ -136,7 +136,9 @@ export async function recordIntakeView(
     depth: 0,
     data: {
       occurredAt: new Date().toISOString(),
-      actor: actorId,
+      actor: actor.id,
+      actorName: actor.name ?? "",
+      actorEmail: actor.email ?? "",
       request: requestId,
     },
   })

@@ -21,7 +21,15 @@ export async function IntakeDetailView(props: AdminViewServerProps) {
 
   const found = await getAdminDetail(payload, publicId)
   if (!found) notFound()
-  await recordIntakeView(payload, Number(user.id), found.requestId)
+  await recordIntakeView(
+    payload,
+    {
+      id: Number(user.id),
+      name: typeof user.name === "string" ? user.name : null,
+      email: user.email,
+    },
+    found.requestId,
+  )
 
   const showRaw = props.searchParams?.view === "raw"
   const [doctors, raw] = await Promise.all([
