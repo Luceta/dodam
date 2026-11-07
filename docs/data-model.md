@@ -66,7 +66,7 @@ PRD 12장 데이터 모델의 타입 계약이다. 필드 이름은 PRD 표와 �
 | intake-rate-limits | `IntakeRateLimitStored` | IP 평문은 저장하지 않는다. 키 종류: `{publicId}.{IP HMAC}`(IP별 비밀번호 실패), `post.{publicId}`(글 전체 실패), `submit-{분}m.{IP HMAC}`(새 글 제출 창). 늘리기는 `src/lib/intake/access.ts`의 SQL 한 문장(원자적) |
 | intake-settings (Global) | `IntakeSettingsStored` | 1차에는 `isOpen` 하나 |
 | users 추가 필드 | `StaffUserExtraFields` | `name`, `role`, `isActive` |
-| audit-logs | `AuditLogStored` | 글 내용과 전화번호 해시는 넣지 않는다 |
+| audit-logs | `AuditLogStored` | 글 내용과 전화번호 해시는 넣지 않는다. 볼 때의 계정 이름·이메일(`actorName`·`actorEmail`)을 함께 남겨 계정을 지워도 기록이 남는다(사용자 결정 2026-11-07) |
 
 - 암호화 대상(`name`, `residentIdFront7`, `phone`, `memo`, `previousContent`)은 `EncryptedText` 브랜드 타입이다. 평문 `string`을 그대로 대입하면 타입 오류가 난다.
 - `PublicId`도 브랜드 타입이다. `isValidPublicId`를 거친 값만 `PublicId`가 된다.

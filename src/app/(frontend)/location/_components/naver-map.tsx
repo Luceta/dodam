@@ -8,7 +8,7 @@ import { PhotoPlaceholder } from "@/components/site/photo-placeholder";
 // 네이버 지도 JavaScript API v3 (오시는 길 지도, PRD 11-1, 사용자 결정 2026-11-05).
 // 키는 네이버 클라우드 플랫폼 > Maps > Application 의 Client ID 이고 URL 파라미터 이름은 ncpKeyId 다.
 // Application 에서 Dynamic Map 과 Geocoding 을 켜고, Web 서비스 URL 에 사이트 도메인을 등록해야 한다.
-// 브라우저에 노출되는 공개 값이라 NEXT_PUBLIC_ 이다. 좌표는 코드에 적지 않고 geocoder 서브 모듈의
+// 키는 서버 페이지가 NAVER_MAP_KEY 를 읽어 넘기고, 지도 스크립트 주소에 실려 브라우저에 보이는 공개 값이다. 좌표는 코드에 적지 않고 geocoder 서브 모듈의
 // 주소 검색으로 찾는다. 지도를 못 그리면 자리 표시 면이 그대로 남는다.
 
 type NaverLatLng = unknown;

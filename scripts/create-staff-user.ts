@@ -1,9 +1,9 @@
-// 직원 계정 만들기(PRD 13-3: 1차에는 계정 관리 화면이 없어 서버 스크립트로 미리 만든다).
+// 직원 계정 만들기(서버 스크립트). 평소에는 원장 전용 "직원 계정" 화면(/admin/staff)에서 만들고,
+// 이 스크립트는 첫 원장 계정을 화면 없이 미리 만들거나 화면을 쓸 수 없을 때 쓴다.
 // 실행: STAFF_EMAIL=… STAFF_NAME=… STAFF_ROLE=staff STAFF_PASSWORD=… pnpm payload run scripts/create-staff-user.ts
 // - 비밀번호는 환경변수로만 받고 출력·파일에 남기지 않는다. 셸 기록에 남지 않게 입력 방법은 실행하는 사람이 정한다.
-// - 누가 실행하고 첫 비밀번호를 어떻게 전달할지는 확인 필요 2·13번이다. 첫 로그인 뒤 본인 계정 화면에서 바꾸게 안내한다.
-// - 알려진 문제: 이 저장소의 Payload CLI(`payload run`)는 설정을 불러올 때 undici "Illegal constructor"로 실패한다
-//   (docs/environment.md). 배포(Task 019) 전에 실행 방법을 다시 확인한다. 로컬 개발에서는 /dev/staff-check 로 만든다.
+// - 첫 비밀번호를 어떻게 전달할지는 확인 필요 2·13번이다. 첫 로그인 뒤 본인 계정 화면에서 바꾸게 안내한다.
+// - Payload CLI 의 undici "Illegal constructor" 문제는 package.json "type": "module" 로 해결했다(docs/environment.md).
 import config from "@payload-config";
 import { getPayload } from "payload";
 
@@ -26,4 +26,5 @@ async function main() {
   process.exit(result === "created" ? 0 : 1);
 }
 
-void main();
+// payload run 은 모듈을 불러온 뒤 끝나므로 작업이 끝날 때까지 기다린다
+await main();

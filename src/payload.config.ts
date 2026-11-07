@@ -38,7 +38,14 @@ export default buildConfig({
             '/components/admin/views/intake-detail-view#IntakeDetailView',
           path: '/intake/:id',
         },
+        // 원장 전용 관리자 계정 화면(사용자 결정 2026-11-07). 뷰가 원장인지 다시 확인한다
+        staffAccounts: {
+          Component:
+            '/components/admin/views/staff-accounts-view#StaffAccountsView',
+          path: '/staff',
+        },
       },
+      afterNavLinks: ['/components/admin/staff-nav-link#StaffNavLink'],
     },
     importMap: {
       baseDir: path.resolve(dirname),

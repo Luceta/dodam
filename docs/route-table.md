@@ -57,6 +57,7 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 | `/admin/*` | `src/app/(payload)/admin/[[...segments]]` | Payload 관리자 |
 | `/admin` (첫 화면) | `payload.config.ts` `admin.components.views.dashboard` → `src/components/admin/views/intake-list-view.tsx` | 1차 어드민 초진접수 조회(마스킹 목록 + 접수 마감 스위치, `?page=`). 활성 직원만(Task 016) |
 | `/admin/intake/{publicId}` | `admin.components.views.intakeDetail` → `src/components/admin/views/intake-detail-view.tsx` | 초진접수 상세(마스킹, `?view=raw`일 때만 원문). 열 때마다 `audit-logs` 한 행. 잘못된 id는 Payload Not Found. 주소는 잠정(확인 필요 3번) |
+| `/admin/staff` | `admin.components.views.staffAccounts` → `src/components/admin/views/staff-accounts-view.tsx` | 원장 전용 관리자 계정(목록·관리자/원장 추가·삭제). 관리자가 어드민을 운영하고 그만두면 원장이 계정을 지운다. 열람 기록에는 이름·이메일이 남는다. 원장이 아니면 `/admin`으로. 메뉴 링크는 `afterNavLinks`(`staff-nav-link.tsx`)로 원장에게만 [사용자 결정 2026-11-07] |
 | `/api/*`, `/api/graphql`, `/api/graphql-playground` | `src/app/(payload)/api/...` | Payload REST·GraphQL |
 
 ## 4. 경로 점검
