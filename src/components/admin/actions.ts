@@ -1,19 +1,16 @@
 "use server"
 
 import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
-import { updateTag } from "next/cache"
 import { headers } from "next/headers"
 
 import { isActiveStaff } from "@/collections/staff-access"
 import { getIntakePayload } from "@/lib/intake/access"
-import { siteSettingsTag } from "@/lib/site-settings"
 import {
   checkDeleteAccount,
   createStaffUser,
   type DeleteRefusal,
   type StaffRole,
 } from "@/lib/staff"
-import { parseVerificationCode } from "@/lib/verification-code"
 
 // 접수 마감 스위치 저장(PRD 11-2, 13-2). 로그인한 활성 직원만 바꿀 수 있다(IntakeSettings.access.update 도 같은 규칙).
 // 공개 화면은 스위치를 요청마다 읽어(settings.ts, 캐시 없음) 다음 새로고침에 바로 반영된다. 바꾼 기록은 남기지 않는다(PRD 13-3).
@@ -136,41 +133,6 @@ export async function deleteStaffAccount(
     return { ok: true }
   } catch {
     await payload.db.rollbackTransaction(transactionID).catch(() => {})
-    return { ok: false }
-  }
-}
-
-// 원장 전용 검색 등록 화면(/admin/search)의 저장. 로그인한 활성 원장만 쓸 수 있다(SiteSettings.access.update 도 같은 규칙).
-// 태그 전체를 붙여 넣어도 content 값만 저장하고, 형식이 틀린 칸이 있으면 아무것도 저장하지 않는다.
-// 저장 뒤 updateTag 로 공개 화면 캐시(getSiteVerification)를 바로 만료시켜 다음 요청 head 에 반영한다.
-export async function saveSiteVerification(input: {
-  google: string
-  naver: string
-}): Promise<{
-  ok: boolean
-  invalid?: ("google" | "naver")[]
-  saved?: { google: string; naver: string }
-}> {
-  try {
-    const auth = await requireDirector()
-    if (!auth) return { ok: false }
-    const google = parseVerificationCode(String(input.google ?? ""))
-    const naver = parseVerificationCode(String(input.naver ?? ""))
-    const invalid = [
-      ...(google === null ? (["google"] as const) : []),
-      ...(naver === null ? (["naver"] as const) : []),
-    ]
-    if (google === null || naver === null) return { ok: true, invalid }
-    await auth.payload.updateGlobal({
-      slug: "site-settings",
-      data: { googleVerification: google, naverVerification: naver },
-      user: auth.user,
-      overrideAccess: false,
-      depth: 0,
-    })
-    updateTag(siteSettingsTag)
-    return { ok: true, saved: { google, naver } }
-  } catch {
     return { ok: false }
   }
 }

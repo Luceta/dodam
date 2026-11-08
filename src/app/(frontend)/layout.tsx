@@ -2,27 +2,26 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { DynamicMarker } from "@/components/site/dynamic-marker";
 import { SiteShell } from "@/components/site/site-shell";
+import { searchVerification } from "@/lib/content/data/search-verification";
 import { getClinicHours, getClinicInfo } from "@/lib/content/queries";
 import { fontVariables } from "@/lib/fonts";
 import { SITE_NAME, baseOpenGraph, clinicDescription } from "@/lib/metadata";
 import { getSiteUrl } from "@/lib/site";
-import { getSiteVerification } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 import tokens from "../../../docs/design-system/tokens.json";
 
 // 잠정 사이트명. 의원·연구소 중 무엇을 강조할지는 아직 정하지 않았다.
 // 페이지별 제목·설명·canonical 은 각 페이지가 pageMetadata() 로 정한다(PRD F015). 여기는 공통 기본값이다.
 // - metadataBase: 요청 Host 로 만든 사이트 주소(src/lib/site.ts). 도메인을 붙이면 다시 배포하지 않고 그 주소가 된다
-// - 소유 확인 코드: 원장이 /admin/search 에서 저장한 값(site-settings, 캐시 + 저장 때 만료). 값이 있을 때만 나간다
+// - 소유 확인 코드: src/lib/content/data/search-verification.ts 의 값. 값이 있을 때만 나간다
 // headers() 를 읽어 요청 시점에 돌므로 body 에 DynamicMarker 를 둔다(Cache Components 규칙)
 export async function generateMetadata(): Promise<Metadata> {
-  // 요청 Host 를 먼저 읽는다. 빌드(프리렌더) 중에는 여기서 멈춰 아래 DB 조회(소유 확인 코드)가 빌드 때 돌지 않는다
   const siteUrl = await getSiteUrl();
-  const [clinicInfo, clinicHours, verification] = await Promise.all([
+  const [clinicInfo, clinicHours] = await Promise.all([
     getClinicInfo(),
     getClinicHours(),
-    getSiteVerification(),
   ]);
+  const verification = searchVerification;
   const description = clinicDescription(clinicInfo, clinicHours);
   return {
     metadataBase: new URL(siteUrl),
