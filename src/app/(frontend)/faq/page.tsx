@@ -8,8 +8,14 @@ import {
   AccordionTrigger,
 } from "@/components/site/accordion";
 import { getFaqs } from "@/lib/content/queries";
+import { pageMetadata } from "@/lib/metadata";
 
-export const metadata: Metadata = { title: "자주 묻는 질문" };
+// 설명은 페이지 소개 문장이다. 질문 문구는 임시(확인 필요 35번)라 쓰지 않는다
+export const metadata: Metadata = pageMetadata({
+  title: "자주 묻는 질문",
+  description: "더 궁금한 점은 전화나 카카오톡으로 물어봐 주세요.",
+  path: "/faq",
+});
 
 // 자주 묻는 질문(F017). 메뉴·꼬리말 링크 없이 홈 카드에서만 들어온다.
 // 와이어프레임 FaqG*: 설명 → 질문 목록만 있다(와이어프레임에 아래 버튼 줄은 없다. 초진 접수·전화·카카오톡은 머리말과 고정 바가 맡는다).

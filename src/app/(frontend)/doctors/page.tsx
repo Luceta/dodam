@@ -3,9 +3,22 @@ import type { Metadata } from "next";
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { StaffTabs } from "@/components/site/staff-tabs";
 import { getDoctors } from "@/lib/content/queries";
+import { pageMetadata } from "@/lib/metadata";
 import { DoctorCard } from "./_components/doctor-card";
 
-export const metadata: Metadata = { title: "의료진" };
+// 설명은 의료진 데이터의 진료실·이름이다. 예: "1진료실 임미정 원장 · 2진료실 …"
+export async function generateMetadata(): Promise<Metadata> {
+  const doctorMembers = await getDoctors();
+  return pageMetadata({
+    title: "의료진",
+    description: doctorMembers
+      .map(
+        (doctor) => `${doctor.roomNumber}진료실 ${doctor.name} ${doctor.title}`,
+      )
+      .join(" · "),
+    path: "/doctors",
+  });
+}
 
 // 의료진 전체 목록. REST 관례대로 /doctors 는 목록, /doctors/[id](직원 id)는 한 명이다.
 // 머리말 "의료진" 메뉴는 PRD 11-1 대로 1진료실 원장 상세(/doctors/1, 1 은 직원 id)로 연결한다.

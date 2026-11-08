@@ -12,6 +12,7 @@ import { IntakeRequests } from './collections/IntakeRequests'
 import { Media } from './collections/Media'
 import { Users } from './collections/Users'
 import { IntakeSettings } from './globals/IntakeSettings'
+import { SiteSettings } from './globals/SiteSettings'
 import { getCoreEnv } from './lib/env'
 
 const filename = fileURLToPath(import.meta.url)
@@ -44,6 +45,11 @@ export default buildConfig({
             '/components/admin/views/staff-accounts-view#StaffAccountsView',
           path: '/staff',
         },
+        // 원장 전용 검색 등록 화면(구글·네이버 소유 확인 코드). 뷰가 원장인지 다시 확인한다
+        siteSearch: {
+          Component: '/components/admin/views/site-search-view#SiteSearchView',
+          path: '/search',
+        },
       },
       afterNavLinks: ['/components/admin/staff-nav-link#StaffNavLink'],
     },
@@ -60,7 +66,8 @@ export default buildConfig({
     IntakeRateLimits,
     AuditLogs,
   ],
-  globals: [IntakeSettings],
+  // 검색 등록(소유 확인 코드). 원장 전용 화면 /admin/search 에서 저장한다
+  globals: [IntakeSettings, SiteSettings],
   editor: lexicalEditor(),
   // 비어 있으면 빈 값으로 실행하지 않고 변수 이름을 알리는 오류로 멈춘다 (src/lib/env.ts)
   secret: payloadSecret,
