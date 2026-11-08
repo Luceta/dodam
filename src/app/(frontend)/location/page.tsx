@@ -11,12 +11,13 @@ import {
   scheduleWeekdays,
   WeeklyScheduleCell,
 } from "@/components/site/weekly-schedule-cell";
-import { hoursTable } from "@/lib/content/hours";
+import { hoursSummaryLine, hoursTable } from "@/lib/content/hours";
 import {
   getClinicHours,
   getClinicInfo,
   getDoctors,
 } from "@/lib/content/queries";
+import { pageMetadata } from "@/lib/metadata";
 import { CopyAddressButton } from "./_components/copy-address-button";
 import { NaverMap } from "./_components/naver-map";
 
@@ -25,7 +26,18 @@ import { NaverMap } from "./_components/naver-map";
 // 페이지를 만들 때 값이 들어간다. 없으면 지도 자리 표시 면만 보인다
 const naverMapKeyId = process.env.NAVER_MAP_KEY ?? "";
 
-export const metadata: Metadata = { title: "오시는 길" };
+// 설명은 주소·교통·진료시간(코드 데이터)이다
+export async function generateMetadata(): Promise<Metadata> {
+  const [clinicInfo, clinicHours] = await Promise.all([
+    getClinicInfo(),
+    getClinicHours(),
+  ]);
+  return pageMetadata({
+    title: "오시는 길",
+    description: `${clinicInfo.address} · ${clinicInfo.transit} · ${hoursSummaryLine(clinicHours)}`,
+    path: "/location",
+  });
+}
 
 function SectionTitle({ id, children }: { id: string; children: string }) {
   return (

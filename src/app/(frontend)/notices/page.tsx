@@ -10,8 +10,14 @@ import { Pagination } from "@/components/site/pagination";
 import { toKstDate } from "@/lib/kst";
 import { visibleNotices } from "@/lib/content/notices";
 import { getNotices } from "@/lib/content/queries";
+import { noticesDescription, pageMetadata } from "@/lib/metadata";
 
-export const metadata: Metadata = { title: "공지사항" };
+// 설명은 페이지 소개 문장이다
+export const metadata: Metadata = pageMetadata({
+  title: "공지사항",
+  description: noticesDescription,
+  path: "/notices",
+});
 
 const PAGE_SIZE = 10;
 const columns = [

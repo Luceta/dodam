@@ -2,8 +2,9 @@ import type { Metadata } from "next"
 
 // 두 404(global-not-found, (frontend)/not-found)와 notFound() 를 부르는 상세 페이지의 generateMetadata 가 같은 제목을 쓰도록 한곳에 둔다.
 // noindex meta 는 Next 가 404 응답에 자동으로 붙인다.
+// absolute: 레이아웃 title.template(" — 도담정신건강의학과")이 붙어 병원명이 두 번 나오지 않게 한다
 const notFoundMetadata: Metadata = {
-  title: "찾으시는 페이지가 없습니다 — 도담정신건강의학과",
+  title: { absolute: "찾으시는 페이지가 없습니다 — 도담정신건강의학과" },
 }
 
 // 404 본문은 세 줄만 둔다(사용자 확정 2026-11-02).

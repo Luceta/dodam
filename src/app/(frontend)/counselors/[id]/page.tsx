@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { getCounselors } from "@/lib/content/queries";
+import { getClinicInfo, getCounselors } from "@/lib/content/queries";
+import { counselorDescription, pageMetadata } from "@/lib/metadata";
 import { CounselorScreen } from "../_components/counselor-screen";
 
 // /counselors/[id]: 상담진 한 명. id 는 상담진 id(4~6, src/lib/content/data/staff-members.ts)다.
@@ -19,8 +20,16 @@ export async function generateMetadata({
   params,
 }: PageProps<"/counselors/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const counselor = await findCounselor(id);
-  return { title: counselor ? `${counselor.name} 선생님 · 상담진` : "상담진" };
+  const [counselor, clinicInfo] = await Promise.all([
+    findCounselor(id),
+    getClinicInfo(),
+  ]);
+  if (!counselor) return { title: "상담진" };
+  return pageMetadata({
+    title: `${counselor.name} 선생님 · 상담진`,
+    description: counselorDescription(counselor, clinicInfo),
+    path: `/counselors/${counselor.id}`,
+  });
 }
 
 export default async function Page({ params }: PageProps<"/counselors/[id]">) {

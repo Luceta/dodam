@@ -12,10 +12,17 @@ import {
 } from "@/lib/content/queries";
 import { listPublicIntakes } from "@/lib/intake/requests";
 import { getIntakeIsOpen } from "@/lib/intake/settings";
+import { pageMetadata } from "@/lib/metadata";
 import { IntakeBoard } from "./_components/intake-board";
 import { IntakeStatusBox, IntakeSteps } from "./_components/intake-guide";
 
-export const metadata: Metadata = { title: "초진 접수" };
+// 설명은 페이지 소개 문장(IntakeHeading)의 첫 문장이다
+export const metadata: Metadata = pageMetadata({
+  title: "초진 접수",
+  description:
+    "초진은 이 게시판에 신청 글을 남기면 순서대로 연락드려 예약합니다.",
+  path: "/intake",
+});
 
 const PAGE_SIZE = 10;
 

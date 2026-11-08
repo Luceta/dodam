@@ -2,9 +2,15 @@ import type { Metadata } from "next";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { getFacilityGallery } from "@/lib/content/queries";
+import { pageMetadata } from "@/lib/metadata";
 import { FacilityGallery } from "./_components/facility-gallery";
 
-export const metadata: Metadata = { title: "내부시설" };
+// 설명은 페이지 소개 문장이다
+export const metadata: Metadata = pageMetadata({
+  title: "내부시설",
+  description: "처음 오시는 분도 병원 내부 공간을 미리 둘러보실 수 있습니다.",
+  path: "/facilities",
+});
 
 // 내부시설(F010). 구역 탭과 썸네일로 사진을 선택하고 큰 사진을 누르면 확대해서 본다.
 // 본문 폭·여백은 다른 하위 페이지와 같은 틀(max-w-5xl)이다. 1280px 에서 본문 오른쪽 끝(1128px)이 오른쪽 고정 바보다 안쪽이라 가리지 않는다.

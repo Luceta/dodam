@@ -28,6 +28,12 @@ const nextConfig: NextConfig = {
     return [
       { source: "/admin", headers: clientHints },
       { source: "/admin/:path*", headers: clientHints },
+      // Vercel 기본 주소(*.vercel.app)는 검색에서 뺀다. 병원 도메인만 검색에 나오게 한다(사용자 결정, robots.ts 와 같은 기준)
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "(?<sub>.*)\\.vercel\\.app" }],
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      },
     ];
   },
   turbopack: {

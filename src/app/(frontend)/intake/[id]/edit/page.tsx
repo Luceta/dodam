@@ -9,8 +9,13 @@ import { getDoctors, getIntakeCopy } from "@/lib/content/queries";
 import { isValidPublicId } from "@/lib/ids";
 import { hasViewToken } from "@/lib/intake/access";
 import { getAuthorView } from "@/lib/intake/requests";
+import { noIndexRobots } from "@/lib/metadata";
 
-export const metadata: Metadata = { title: "초진 접수 글쓰기" };
+// 개인 신청 글 수정 화면이라 검색 결과에 올리지 않는다
+export const metadata: Metadata = {
+  title: "초진 접수 글쓰기",
+  robots: noIndexRobots,
+};
 
 // 초진 접수 글쓰기 — 수정 모드(PRD 11-1, 주소는 사용자 결정 2026-11-03). 마감 여부와 관계없이 열린다.
 // 열람 토큰이 없으면 글 보기(1단계 비밀번호 입력)로 보낸다. 저장할 때 Server Action 이 토큰을 다시 확인한다.

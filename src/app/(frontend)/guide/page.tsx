@@ -3,8 +3,14 @@ import Link from "next/link";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { careAreas } from "@/lib/content/data/care-areas";
+import { pageMetadata } from "@/lib/metadata";
 
-export const metadata: Metadata = { title: "진료 안내" };
+// 설명은 페이지 제목 문장 + 진료 영역 이름(care-areas.ts)이다
+export const metadata: Metadata = pageMetadata({
+  title: "진료 안내",
+  description: `정신건강의학과는 어떤 때 방문할까요? ${careAreas.map((area) => area.title).join(", ")}`,
+  path: "/guide",
+});
 
 // 진료 안내(F008). 제목 → 영역 바로가기 → 영역별 증상 목록(PRD 11-1 진료 안내).
 // 아래 "치료 프로그램 보기"·"초진 접수 안내" 버튼은 두지 않는다(2026-11-03 사용자 지시. 머리말 메뉴·초진 접수 버튼과 겹친다).
