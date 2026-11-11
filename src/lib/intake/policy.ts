@@ -25,5 +25,12 @@ export const SUBMIT_LIMITS = [
   { limit: 10, minutes: 24 * 60 },
 ] as const
 
+/**
+ * 시도 횟수 행(intake-rate-limits)의 보존 시간(분). 마지막 갱신 뒤 이 시간이 지나고 잠금도 끝난 행은 지운다.
+ * 가장 긴 창(SUBMIT_LIMITS 의 하루)보다 길어야 창 안의 횟수가 지워지지 않는다. 하루 + 1시간 여유.
+ * 시도 기록은 보관할 정보가 아니라 잠금을 돌리기 위한 임시 카운터다(사용자 결정 2026-11-12).
+ */
+export const COUNTER_RETENTION_MINUTES = 25 * 60
+
 /** 수정 저장을 열람 토큰으로 허용한다(저장 때 비밀번호를 다시 받지 않는다) */
 export const SAVE_WITH_VIEW_TOKEN = true

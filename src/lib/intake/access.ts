@@ -11,7 +11,7 @@ import {
   type PasswordCheckResult,
   type PasswordCheckStore,
 } from "./password-check"
-import { VIEW_TOKEN_MINUTES } from "./policy"
+import { COUNTER_RETENTION_MINUTES, VIEW_TOKEN_MINUTES } from "./policy"
 import { signViewToken, verifyViewToken } from "./protect"
 import type { CounterRow, CounterStore } from "./rate-limit"
 import type { PublicId } from "./types"
@@ -88,6 +88,24 @@ export function createCounterStore(payload: Payload): CounterStore {
   }
 }
 
+/**
+ * 지난 시도 횟수 행을 지운다. 잠금이 끝났고(또는 없고) 마지막 갱신 뒤 COUNTER_RETENTION_MINUTES 가 지난 행만 지우므로
+ * 아직 세는 중인 창·잠금에는 영향이 없다. 비밀번호 확인과 새 글 제출 때마다 한 문장으로 돌려 표가 쌓이지 않게 한다
+ * (별도 예약 작업 없음, updated_at 인덱스 사용). 실패해도 본 작업을 막지 않는다.
+ */
+export async function pruneExpiredCounters(payload: Payload, now: Date) {
+  const db = (payload.db as unknown as PostgresAdapter).drizzle
+  const at = now.toISOString()
+  try {
+    await db.execute(sql`
+      DELETE FROM intake_rate_limits
+      WHERE (locked_until IS NULL OR locked_until <= ${at}::timestamptz)
+        AND updated_at <= ${at}::timestamptz - make_interval(mins => ${COUNTER_RETENTION_MINUTES})`)
+  } catch (error) {
+    console.error("[intake] 시도 횟수 행 정리 실패", error)
+  }
+}
+
 /** Payload Local API 로 만든 글 비밀번호 저장소 */
 export function createIntakePasswordStore(
   payload: Payload,
@@ -122,13 +140,15 @@ export async function verifyIntakePassword(input: {
   ip: string
 }): Promise<PasswordCheckResult> {
   const payload = await getIntakePayload()
+  const now = new Date()
   const result = await checkIntakePassword(createIntakePasswordStore(payload), {
     ...input,
-    now: new Date(),
+    now,
   })
   if (result.ok && isValidPublicId(input.publicId)) {
     await issueViewToken(input.publicId)
   }
+  await pruneExpiredCounters(payload, now)
   return result
 }
 
