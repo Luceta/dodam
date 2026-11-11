@@ -3,7 +3,11 @@
 import { redirect } from "next/navigation";
 
 import { getDoctors, getIntakeCopy } from "@/lib/content/queries";
-import { createCounterStore, getIntakePayload } from "@/lib/intake/access";
+import {
+  createCounterStore,
+  getIntakePayload,
+  pruneExpiredCounters,
+} from "@/lib/intake/access";
 import { clientIp } from "@/lib/intake/client-ip";
 import { createIntakeRequest } from "@/lib/intake/requests";
 import { getIntakeIsOpen } from "@/lib/intake/settings";
@@ -50,12 +54,11 @@ export async function submitNewIntake(
 
   const { title, name, residentIdFront7, phone, memo, isSecret } = result.input;
   const payload = await getIntakePayload();
+  const now = new Date();
+  // 지난 시도 횟수 행 정리(보존 시간은 policy.ts). 제출마다 한 문장이라 따로 예약 작업이 없다
+  await pruneExpiredCounters(payload, now);
   if (
-    !(await allowSubmit(
-      createCounterStore(payload),
-      await clientIp(),
-      new Date(),
-    ))
+    !(await allowSubmit(createCounterStore(payload), await clientIp(), now))
   ) {
     return {
       status: "limited",
