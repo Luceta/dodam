@@ -3,7 +3,3 @@
 export function naverMapsScriptUrl(keyId: string) {
   return `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(keyId)}`;
 }
-
-// 주소 검색(geocoder) 서브 모듈. maps.js 의 submodules 파라미터로 받지 않고 따로 불러온다(naver-map.tsx 설명)
-export const naverGeocoderScriptUrl =
-  "https://oapi.map.naver.com/openapi/v3/maps-geocoder.js";
