@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Phone } from "lucide-react";
 import { Suspense } from "react";
+import { preconnect, preload } from "react-dom";
 
 import { getContactLinks } from "@/components/site/contact-links";
 import { Breadcrumb } from "@/components/site/breadcrumb";
@@ -20,6 +21,7 @@ import {
 import { pageMetadata } from "@/lib/metadata";
 import { CopyAddressButton } from "./_components/copy-address-button";
 import { NaverMap } from "./_components/naver-map";
+import { naverGeocoderScriptUrl } from "./_components/naver-map-urls";
 
 // 네이버 지도 Client ID(ncpKeyId). 서버 컴포넌트가 읽어 지도에 넘기므로 NEXT_PUBLIC_ 접두사가 없다
 // (Vercel 에는 Config 로 등록, 사용자 결정 2026-11-07). 값은 지도 스크립트 주소에 실려 브라우저에 보이는 공개 값이다.
@@ -58,6 +60,14 @@ export default async function Page() {
     getDoctors(),
   ]);
   const { phoneLink } = getContactLinks(clinicInfo);
+
+  // 지도 빨리 띄우기: 지도 본체(maps.js)가 실행된 뒤에야 받기 시작하던 주소 검색 모듈을 페이지와 함께 미리 받고,
+  // 지도 타일·스타일 서버와는 미리 연결해 둔다. 모바일 회선에서 차례로 기다리던 왕복을 줄인다
+  if (naverMapKeyId) {
+    preload(naverGeocoderScriptUrl, { as: "script" });
+    preconnect("https://nrbe.pstatic.net");
+    preconnect("https://ssl.pstatic.net");
+  }
   const transit = clinicInfo.transit.split(" / ");
 
   return (
