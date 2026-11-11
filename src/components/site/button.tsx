@@ -13,9 +13,10 @@ import { cn } from "@/lib/utils"
 // - link: 평상시에도 밑줄. 링크 색 main 과 본문 ink 의 대비가 3.01 이라 색만으로는 구분되지 않는다(WCAG 1.4.1)
 const variantFixes = {
   default: "hover:bg-main-hover active:bg-main-hover",
-  // outline: 주 버튼과 겹치지 않게 흰 바탕 + 러스트 테두리·글자(link-button 과 같다)
+  // outline: 평소에도 흰 바탕(bg-card). shadcn 원본은 bg-background(페이지 바탕)라 베이지 위에서 묻혔다(2026-11-12 사용자 확인).
+  // hover·press 는 주 버튼과 겹치지 않게 러스트 테두리·글자(link-button 과 같다)
   outline:
-    "hover:border-brand-accent-text hover:bg-card hover:text-brand-accent-text active:border-brand-accent-text active:bg-card active:text-brand-accent-text",
+    "bg-card hover:border-brand-accent-text hover:bg-card hover:text-brand-accent-text active:border-brand-accent-text active:bg-card active:text-brand-accent-text",
   link: "underline underline-offset-4",
 } as const
 
