@@ -4,9 +4,15 @@ import Link from "next/link";
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { Photo } from "@/components/site/photo";
 import { programs } from "@/lib/content/data/programs";
+import { pageMetadata } from "@/lib/metadata";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "치료 프로그램" };
+// 설명은 프로그램 이름(programs.ts, PRD 7-5 원문)이다
+export const metadata: Metadata = pageMetadata({
+  title: "치료 프로그램",
+  description: programs.map((program) => program.name).join(", "),
+  path: "/programs",
+});
 
 // 치료 프로그램(F009). 데스크톱은 사진·글이 좌우로 번갈아 나오고 모바일은 한 열이다. 사진 비율은 4:3 으로 통일한다.
 // 부제는 원문에 없어 자리 표시이고, 01 은 "이런 분께"가 명시되지 않아 줄을 두지 않는다.

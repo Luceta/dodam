@@ -5,6 +5,7 @@ import { Breadcrumb } from "@/components/site/breadcrumb";
 import { notFoundMetadata } from "@/components/site/not-found-content";
 import { StaffTabs } from "@/components/site/staff-tabs";
 import { getDoctors } from "@/lib/content/queries";
+import { pageMetadata } from "@/lib/metadata";
 import { DoctorDetail } from "../_components/doctor-detail";
 
 // /doctors/[id]: 의료진 한 명. id 는 직원 id 다(상담진 /counselors/[id] 와 같은 기준, 사용자 결정 2026-11-06).
@@ -25,7 +26,13 @@ export async function generateMetadata({
 }: PageProps<"/doctors/[id]">): Promise<Metadata> {
   const { id } = await params;
   const doctor = await findDoctor(id);
-  return doctor ? { title: `${doctor.name} 원장` } : notFoundMetadata;
+  if (!doctor) return notFoundMetadata;
+  // 설명은 진료실·이름 + 한 줄 약력(staff-members.ts summary)이다
+  return pageMetadata({
+    title: `${doctor.name} 원장`,
+    description: `${doctor.roomNumber}진료실 ${doctor.name} ${doctor.title}. ${doctor.summary}`,
+    path: `/doctors/${doctor.id}`,
+  });
 }
 
 export default async function Page({ params }: PageProps<"/doctors/[id]">) {

@@ -6,11 +6,16 @@ import { LoadingRows } from "@/components/site/loading-rows";
 import { getDoctors, getIntakeCopy } from "@/lib/content/queries";
 import { createPublicId } from "@/lib/intake/protect";
 import { getIntakeIsOpen } from "@/lib/intake/settings";
+import { noIndexRobots } from "@/lib/metadata";
 import { IntakeForm } from "../_components/intake-form";
 import { IntakeNewForm } from "../_components/intake-new-form";
 import { IntakePageHeader } from "../_components/intake-page-header";
 
-export const metadata: Metadata = { title: "초진 접수 글쓰기" };
+// 글쓰기 화면은 검색 결과에 올리지 않는다(초진 접수 목록 /intake 가 대표 주소)
+export const metadata: Metadata = {
+  title: "초진 접수 글쓰기",
+  robots: noIndexRobots,
+};
 
 // 초진 접수 글쓰기 — 새 글(PRD 11-1, 13-2). 마감 스위치를 요청마다 읽는다.
 // 마감 중에 주소를 직접 열면 항목 없이 마감 안내만 보이고, 직접 제출해도 Server Action 이 다시 막는다.

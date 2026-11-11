@@ -14,6 +14,7 @@ import {
 } from "@/lib/content/queries";
 import { isValidNoticeId } from "@/lib/ids";
 import { toKstDate } from "@/lib/kst";
+import { excerpt, noticesDescription, pageMetadata } from "@/lib/metadata";
 
 // 공지 상세(F012). 이전 글은 같은 목록에서 바로 위(더 최신), 다음 글은 바로 아래(더 오래된) 공지다.
 // 없는 id·형식이 틀린 id·게시 전(미래 게시일) 공지는 첫 요청부터 404 다. 게시일은 요청 시점에 비교해야 해서
@@ -35,7 +36,15 @@ export async function generateMetadata({
   params,
 }: PageProps<"/notices/[id]">): Promise<Metadata> {
   const found = await findVisibleNotice((await params).id);
-  return found ? { title: found.notice.title } : notFoundMetadata;
+  if (!found) return notFoundMetadata;
+  const { notice } = found;
+  // 설명은 본문 앞부분이다. 본문이 없는 공지(제목만)는 공지 목록 소개 문장을 쓴다
+  return pageMetadata({
+    title: notice.title,
+    description: notice.body.trim() ? excerpt(notice.body) : noticesDescription,
+    path: `/notices/${notice.id}`,
+    openGraph: { type: "article", publishedTime: notice.publishedAt },
+  });
 }
 
 export default async function Page({ params }: PageProps<"/notices/[id]">) {

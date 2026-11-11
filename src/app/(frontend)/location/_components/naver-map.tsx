@@ -84,8 +84,10 @@ function NaverMap({ keyId, address }: { keyId: string; address: string }) {
     else maps.onJSContentLoaded = draw;
   }
 
+  // isolate: 네이버 지도가 저작권·축척 표시에 매기는 높은 z-index 를 이 틀 안에 가둔다.
+  // 없으면 모바일 메뉴(머리말 z-40)보다 위에 그려져 메뉴를 열어도 "© NAVER Corp." 줄이 보인다
   return (
-    <div className="relative aspect-[4/3] w-full overflow-hidden md:aspect-[16/9] lg:aspect-[4/3] rounded-lg border border-border">
+    <div className="relative isolate aspect-[4/3] w-full overflow-hidden md:aspect-[16/9] lg:aspect-[4/3] rounded-lg border border-border">
       <Script
         src={`https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(keyId)}&submodules=geocoder`}
         strategy="afterInteractive"

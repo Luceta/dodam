@@ -10,8 +10,13 @@ import { getClinicInfo, getDoctors } from "@/lib/content/queries";
 import { isValidPublicId } from "@/lib/ids";
 import { hasViewToken } from "@/lib/intake/access";
 import { getAuthorView, getLockedView } from "@/lib/intake/requests";
+import { noIndexRobots } from "@/lib/metadata";
 
-export const metadata: Metadata = { title: "초진 접수 글 보기" };
+// 개인 신청 글이라 검색 결과에 올리지 않는다
+export const metadata: Metadata = {
+  title: "초진 접수 글 보기",
+  robots: noIndexRobots,
+};
 
 // 초진 접수 글 보기(PRD 11-1). 주소에는 publicId 만 쓴다. 형식이 틀린 주소는 Proxy 가 첫 요청부터 404 로 보낸다.
 // 열람 토큰(비밀번호 확인 뒤 30분, 그 글 하나)이 있으면 2단계(본문), 없으면 1단계(비밀번호 입력)다.

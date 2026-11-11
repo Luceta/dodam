@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 
+import { noIndexRobots } from "@/lib/metadata";
+
 export const metadata: Metadata = {
-  title: "팔레트 비교 — 도담",
+  // absolute: 레이아웃 제목 템플릿을 붙이지 않고 기존 제목을 그대로 둔다
+  title: { absolute: "팔레트 비교 — 도담" },
   description:
     "제안서 B안 · 추천 팔레트 · 하이브리드 세 팔레트를 같은 화면으로 비교",
+  // 개발용 비교 화면이라 검색 결과에 올리지 않는다(robots.txt 에서도 막는다)
+  robots: noIndexRobots,
 };
 
 // 팔레트 비교 전용 페이지다. 세 후보를 나란히 놓고 보는 것이 목적이라
