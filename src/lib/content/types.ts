@@ -223,6 +223,8 @@ export type ClinicInfo = {
   clinicNames: readonly string[]
   phone: string
   address: string
+  /** 지도 중심 좌표(위도·경도). 주소를 바꾸면 같이 바꾼다. 좌표를 미리 두면 브라우저에서 주소 검색을 하지 않아 지도가 바로 뜬다 */
+  mapPosition: { lat: number; lng: number }
   transit: string
   parking: string
   kakaoChannels: readonly NamedLink[]

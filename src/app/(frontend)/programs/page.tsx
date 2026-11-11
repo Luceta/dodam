@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { Photo } from "@/components/site/photo";
+import { ProgramName } from "@/components/site/program-name";
 import { programs } from "@/lib/content/data/programs";
 import { pageMetadata } from "@/lib/metadata";
 import { cn } from "@/lib/utils";
@@ -43,7 +44,7 @@ export default function Page() {
                 {program.number}
               </p>
               <h2 className="font-heading text-heading font-bold text-foreground">
-                {program.name}
+                <ProgramName name={program.name} />
               </h2>
               <p className="text-body text-foreground">{program.description}</p>
               {program.target ? (
