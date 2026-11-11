@@ -1,17 +1,12 @@
 import Link from "next/link";
 
 import { Photo } from "@/components/site/photo";
+import { ProgramName } from "@/components/site/program-name";
 import { programs } from "@/lib/content/data/programs";
 import { HomeSection } from "./home-section";
 
 const textLink =
   "inline-flex min-h-11 items-center text-body text-foreground underline underline-offset-4 hover:text-main-hover";
-
-// "약자 (풀이)" 꼴이면 [약자, (풀이)] 두 줄로, 아니면 이름 한 줄로 나눈다
-function splitName(name: string) {
-  const match = name.match(/^(.+?)\s+(\(.+\))$/);
-  return match ? [match[1], match[2]] : [name];
-}
 
 // 치료 프로그램 카드 4장(같은 크기) + 자세히 + 진료 안내 링크. 배치는 와이어프레임 HomeJFix:
 // "치료 프로그램 자세히"는 제목 줄 오른쪽 글자 링크, 카드 전체가 치료 프로그램 페이지 링크, 모바일도 2열.
@@ -38,14 +33,9 @@ export function ProgramsSection() {
                 sizes="(min-width: 1024px) 240px, 50vw"
                 className="aspect-[4/3] w-full"
               />
-              {/* "rTMS (경두개자기자극술)"처럼 괄호 풀이가 붙은 이름은 화면 폭과 관계없이 괄호 앞에서 줄을 바꾼다.
-                  그래도 한 줄보다 긴 단어는 카드 밖으로 넘치지 않게 그 안에서 끊는다(wrap-anywhere) */}
+              {/* 괄호 풀이는 모바일에서만 다음 줄로 내린다(ProgramName). 그래도 한 줄보다 긴 단어는 카드 밖으로 넘치지 않게 그 안에서 끊는다(wrap-anywhere) */}
               <h3 className="text-body font-bold break-keep wrap-anywhere text-foreground md:text-body-lg">
-                {splitName(program.name).map((line) => (
-                  <span key={line} className="block">
-                    {line}
-                  </span>
-                ))}
+                <ProgramName name={program.name} />
               </h3>
               <p className="line-clamp-4 text-label text-muted-foreground">
                 {program.description}
