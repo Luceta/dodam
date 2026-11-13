@@ -20,6 +20,7 @@ import {
 } from "@/lib/content/queries";
 import { pageMetadata } from "@/lib/metadata";
 import { CopyAddressButton } from "./_components/copy-address-button";
+import { MapReadyGate } from "./_components/map-ready-gate";
 import { NaverMap } from "./_components/naver-map";
 import { naverMapsScriptUrl } from "./_components/naver-map-urls";
 
@@ -75,146 +76,152 @@ export default async function Page() {
       id="main"
       className="mx-auto w-full max-w-5xl flex-1 px-4 side-bar-gutter py-6 md:px-6 md:py-10"
     >
-      <Breadcrumb items={[{ label: "오시는 길" }]} />
-      <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">
-        오시는 길
-      </h1>
+      {/* 지도와 본문을 한 번에 보여 준다(지도 키가 없으면 기다리지 않는다) */}
+      <MapReadyGate wait={Boolean(naverMapKeyId)}>
+        <Breadcrumb items={[{ label: "오시는 길" }]} />
+        <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">
+          오시는 길
+        </h1>
 
-      <div className="mt-8 grid gap-10 lg:grid-cols-2 lg:gap-12">
-        <section aria-labelledby="loc-map" className="flex flex-col gap-4">
-          <h2 id="loc-map" className="sr-only">
-            지도와 주소
-          </h2>
-          {/* 네이버 지도 키가 있으면 지도를, 없으면 자리 표시 면을 그린다(지도 표시 방식: 사용자 결정, 네이버 지도 API) */}
-          {naverMapKeyId ? (
-            <NaverMap
-              keyId={naverMapKeyId}
-              address={clinicInfo.address}
-              position={clinicInfo.mapPosition}
-            />
-          ) : (
-            <PhotoPlaceholder
-              alt="병원 위치 지도 자리"
-              className="aspect-[4/3] w-full md:aspect-[16/9] lg:aspect-[4/3]"
-            />
-          )}
-          {/* 주소와 바로 쓰는 동작(복사·전화)을 지도 바로 아래 한 묶음으로 둔다 */}
-          <div className="flex flex-col gap-3">
-            <address className="text-body-lg text-foreground not-italic">
-              {clinicInfo.address}
-            </address>
-            {/* relative: 주소 복사 결과 알림이 이 줄 바로 아래에 붙는다(copy-address-button.tsx) */}
-            <div className="relative flex flex-wrap gap-3">
-              <CopyAddressButton address={clinicInfo.address} />
-              <AnchorButton href={phoneLink.href}>
-                <Phone className="size-4" aria-hidden />
-                전화하기
-              </AnchorButton>
-            </div>
-          </div>
-        </section>
-
-        <div className="flex flex-col gap-10">
-          <section
-            aria-labelledby="loc-transit"
-            className="flex flex-col gap-4"
-          >
-            <SectionTitle id="loc-transit">오시는 법</SectionTitle>
-            <ul className="flex flex-col gap-2 text-body text-foreground">
-              {transit.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-              <li>{clinicInfo.parking}</li>
-            </ul>
-          </section>
-
-          <section aria-labelledby="loc-hours" className="flex flex-col gap-4">
-            <SectionTitle id="loc-hours">진료시간</SectionTitle>
-            <div className="side-bar-gutter-escape">
-              <table className="w-full border-collapse text-body">
-                <caption className="sr-only">진료시간표</caption>
-                <tbody>
-                  {hoursTable(clinicHours).map((row) => (
-                    <tr key={row.label}>
-                      <th
-                        scope="row"
-                        className="w-24 border border-border bg-secondary px-3 py-3 text-left font-medium"
-                      >
-                        {row.label}
-                      </th>
-                      <td className="border border-border bg-card px-3 py-3">
-                        {row.value}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <div className="mt-8 grid gap-10 lg:grid-cols-2 lg:gap-12">
+          <section aria-labelledby="loc-map" className="flex flex-col gap-4">
+            <h2 id="loc-map" className="sr-only">
+              지도와 주소
+            </h2>
+            {/* 네이버 지도 키가 있으면 지도를, 없으면 자리 표시 면을 그린다(지도 표시 방식: 사용자 결정, 네이버 지도 API) */}
+            {naverMapKeyId ? (
+              <NaverMap
+                keyId={naverMapKeyId}
+                address={clinicInfo.address}
+                position={clinicInfo.mapPosition}
+              />
+            ) : (
+              <PhotoPlaceholder
+                alt="병원 위치 지도 자리"
+                className="aspect-[4/3] w-full md:aspect-[16/9] lg:aspect-[4/3]"
+              />
+            )}
+            {/* 주소와 바로 쓰는 동작(복사·전화)을 지도 바로 아래 한 묶음으로 둔다 */}
+            <div className="flex flex-col gap-3">
+              <address className="text-body-lg text-foreground not-italic">
+                {clinicInfo.address}
+              </address>
+              {/* relative: 주소 복사 결과 알림이 이 줄 바로 아래에 붙는다(copy-address-button.tsx) */}
+              <div className="relative flex flex-wrap gap-3">
+                <CopyAddressButton address={clinicInfo.address} />
+                <AnchorButton href={phoneLink.href}>
+                  <Phone className="size-4" aria-hidden />
+                  전화하기
+                </AnchorButton>
+              </div>
             </div>
           </section>
-        </div>
-      </div>
 
-      <div className="-mx-4 mt-12 md:mx-0">
-        <Suspense fallback={null}>
-          <ScheduleSection mode="line" />
-        </Suspense>
-      </div>
-
-      <section
-        aria-labelledby="loc-doctors"
-        className="mt-12 flex flex-col gap-4"
-      >
-        <SectionTitle id="loc-doctors">원장님별 진료 요일</SectionTitle>
-        <div className="side-bar-gutter-escape">
-          <table className="w-full table-fixed border-collapse text-center text-body">
-            <caption className="sr-only">원장님별 요일 진료</caption>
-            <thead className="bg-secondary text-label md:text-body">
-              <tr>
-                <th
-                  scope="col"
-                  className="w-24 border border-border px-2 py-3 font-medium"
-                >
-                  진료실
-                </th>
-                {scheduleWeekdays.map((day) => (
-                  <th
-                    key={day.key}
-                    scope="col"
-                    className="border border-border px-1 py-3 font-medium"
-                  >
-                    {day.label}
-                  </th>
+          <div className="flex flex-col gap-10">
+            <section
+              aria-labelledby="loc-transit"
+              className="flex flex-col gap-4"
+            >
+              <SectionTitle id="loc-transit">오시는 법</SectionTitle>
+              <ul className="flex flex-col gap-2 text-body text-foreground">
+                {transit.map((line) => (
+                  <li key={line}>{line}</li>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {doctorMembers.map((doctor) => (
-                <tr key={doctor.id}>
+                <li>{clinicInfo.parking}</li>
+              </ul>
+            </section>
+
+            <section
+              aria-labelledby="loc-hours"
+              className="flex flex-col gap-4"
+            >
+              <SectionTitle id="loc-hours">진료시간</SectionTitle>
+              <div className="side-bar-gutter-escape">
+                <table className="w-full border-collapse text-body">
+                  <caption className="sr-only">진료시간표</caption>
+                  <tbody>
+                    {hoursTable(clinicHours).map((row) => (
+                      <tr key={row.label}>
+                        <th
+                          scope="row"
+                          className="w-24 border border-border bg-secondary px-3 py-3 text-left font-medium"
+                        >
+                          {row.label}
+                        </th>
+                        <td className="border border-border bg-card px-3 py-3">
+                          {row.value}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <div className="-mx-4 mt-12 md:mx-0">
+          <Suspense fallback={null}>
+            <ScheduleSection mode="line" />
+          </Suspense>
+        </div>
+
+        <section
+          aria-labelledby="loc-doctors"
+          className="mt-12 flex flex-col gap-4"
+        >
+          <SectionTitle id="loc-doctors">원장님별 진료 요일</SectionTitle>
+          <div className="side-bar-gutter-escape">
+            <table className="w-full table-fixed border-collapse text-center text-body">
+              <caption className="sr-only">원장님별 요일 진료</caption>
+              <thead className="bg-secondary text-label md:text-body">
+                <tr>
                   <th
-                    scope="row"
-                    className="border border-border bg-card px-2 py-3 text-label font-medium md:text-body"
+                    scope="col"
+                    className="w-24 border border-border px-2 py-3 font-medium"
                   >
-                    {doctor.roomNumber}진료실
-                    <span className="block font-normal text-muted-foreground">
-                      {doctor.name}
-                    </span>
+                    진료실
                   </th>
                   {scheduleWeekdays.map((day) => (
-                    <WeeklyScheduleCell
+                    <th
                       key={day.key}
-                      status={
-                        doctor.weeklySchedule?.find(
-                          (item) => item.day === day.key,
-                        )?.status ?? "open"
-                      }
-                    />
+                      scope="col"
+                      className="border border-border px-1 py-3 font-medium"
+                    >
+                      {day.label}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              </thead>
+              <tbody>
+                {doctorMembers.map((doctor) => (
+                  <tr key={doctor.id}>
+                    <th
+                      scope="row"
+                      className="border border-border bg-card px-2 py-3 text-label font-medium md:text-body"
+                    >
+                      {doctor.roomNumber}진료실
+                      <span className="block font-normal text-muted-foreground">
+                        {doctor.name}
+                      </span>
+                    </th>
+                    {scheduleWeekdays.map((day) => (
+                      <WeeklyScheduleCell
+                        key={day.key}
+                        status={
+                          doctor.weeklySchedule?.find(
+                            (item) => item.day === day.key,
+                          )?.status ?? "open"
+                        }
+                      />
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </MapReadyGate>
     </main>
   );
 }
