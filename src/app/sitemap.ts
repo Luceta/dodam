@@ -17,7 +17,6 @@ const staticPaths = [
   "/programs",
   "/facilities",
   "/location",
-  "/notices",
   "/faq",
   "/intake",
 ];

@@ -67,11 +67,12 @@ export default async function Page({ params }: PageProps<"/notices/[id]">) {
   const next = sorted[index + 1];
   const date = toKstDate(notice.publishedAt);
   const category = notice.category;
-  // 초진접수 공지는 초진 접수 게시판에서 들어오므로 위치 표시·목록 버튼도 그쪽으로 돌려보낸다
+  // 초진접수 공지는 초진 접수 게시판에서 들어오므로 위치 표시·목록 버튼도 그쪽으로 돌려보낸다.
+  // 공지사항 목록 페이지는 없으므로 일반 공지는 홈으로 돌려보낸다
   const list =
     category === "intake"
       ? { label: "초진 접수", href: "/intake" }
-      : { label: "공지사항", href: "/notices" };
+      : { label: "홈", href: "/" };
 
   return (
     <main
