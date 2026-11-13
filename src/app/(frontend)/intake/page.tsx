@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { cacheLife, cacheTag } from "next/cache";
+import { cacheLife } from "next/cache";
 import { Suspense } from "react";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { LoadingSpinner } from "@/components/site/loading-spinner";
 import { getClinicInfo, getIntakeCopy } from "@/lib/content/queries";
-import { INTAKE_BOARD_TAG, readIntakeBoard } from "@/lib/intake/board";
+import { readIntakeBoard } from "@/lib/intake/board";
 import { pageMetadata } from "@/lib/metadata";
 import { FreshIntakeBoard } from "./_components/fresh-intake-board";
 import { IntakeStatusBox, IntakeSteps } from "./_components/intake-guide";
@@ -72,11 +72,10 @@ function pageOf(value: string | string[] | undefined) {
 // 요청마다 바뀌는 게시판 내용과 그린 시각을 읽는다.
 // "use cache: private" 는 서버에는 저장하지 않고(요청마다 DB 를 읽는다), 그린 결과를 브라우저가 stale 시간 동안 기억하게 한다
 // (next 문서 use-cache-private.md "Configuring the client stale time", cacheLife.md "Client cache behavior").
-// 태그는 글 쓰기·수정·마감 스위치 Server Action 이 updateTag 로 만료해 기억한 게시판을 지우는 데 쓴다.
+// 글을 쓰거나 고친 뒤에도 기억은 지우지 않는다. 기억한 화면이 뜨자마자 내용을 새로 받기 때문이다(fresh-intake-board.tsx).
 async function loadBoard(requested: number) {
   "use cache: private";
   cacheLife({ stale: BOARD_STALE_SECONDS });
-  cacheTag(INTAKE_BOARD_TAG);
   return { board: await readIntakeBoard(requested), renderedAt: Date.now() };
 }
 

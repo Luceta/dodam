@@ -1,12 +1,10 @@
 "use server"
 
 import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
-import { updateTag } from "next/cache"
 import { headers } from "next/headers"
 
 import { isActiveStaff } from "@/collections/staff-access"
 import { getIntakePayload } from "@/lib/intake/access"
-import { INTAKE_BOARD_TAG } from "@/lib/intake/board"
 import {
   checkDeleteAccount,
   createStaffUser,
@@ -15,7 +13,7 @@ import {
 } from "@/lib/staff"
 
 // 접수 마감 스위치 저장(PRD 11-2, 13-2). 로그인한 활성 직원만 바꿀 수 있다(IntakeSettings.access.update 도 같은 규칙).
-// 공개 화면은 스위치를 서버에서 요청마다 읽는다(settings.ts, 서버 캐시 없음). 게시판을 이미 본 방문자의 브라우저는 최대 5분 동안 이전 상태를 기억하지만(intake/page.tsx), 글쓰기를 누르면 서버에 다시 묻는다. 바꾼 기록은 남기지 않는다(PRD 13-3).
+// 공개 화면은 스위치를 서버에서 요청마다 읽는다(settings.ts, 서버 캐시 없음). 게시판을 이미 본 방문자의 브라우저는 이전 화면을 기억하지만(intake/page.tsx), 다시 들어올 때 내용을 새로 받고 글쓰기를 누를 때도 서버에 다시 묻는다. 바꾼 기록은 남기지 않는다(PRD 13-3).
 export async function setIntakeOpen(
   isOpen: boolean,
 ): Promise<{ ok: boolean; isOpen?: boolean }> {
@@ -29,8 +27,6 @@ export async function setIntakeOpen(
     overrideAccess: false,
     depth: 0,
   })
-  // 이 브라우저가 기억해 둔 공개 게시판을 지워, 직원이 바로 확인할 때 바뀐 상태가 보이게 한다
-  updateTag(INTAKE_BOARD_TAG)
   return { ok: true, isOpen: saved.isOpen !== false }
 }
 

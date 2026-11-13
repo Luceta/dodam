@@ -8,9 +8,6 @@ import type { PublicIntakeListItem } from "@/lib/intake/types"
 /** 초진 접수 게시판 한 쪽의 글 수 */
 export const INTAKE_PAGE_SIZE = 10
 
-/** 초진 접수 게시판 화면의 캐시 태그. 글을 쓰거나 고치면 만료해 브라우저가 기억한 게시판을 지운다 */
-export const INTAKE_BOARD_TAG = "intake:board"
-
 /** 요청마다 바뀌는 게시판 내용. 화면(intake/page.tsx)과 새로 받기(intake/actions.ts)가 같은 모양을 쓴다 */
 export type IntakeBoardData = {
   isOpen: boolean
