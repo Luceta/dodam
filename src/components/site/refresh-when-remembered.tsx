@@ -4,13 +4,14 @@ import { useRouter } from "next/navigation"
 import { useLayoutEffect, useRef } from "react"
 import type { ReactNode } from "react"
 
-// 요청마다 새로 읽는 화면을 "기억한 화면 먼저, 뒤에서 새로 받기"로 보여 준다(사용자 결정 2026-11-14).
-// 브라우저는 이런 화면을 한동안 기억한다(next.config.ts 의 staleTimes.dynamic). 다시 들어오면 기억한 화면이 로딩 없이 바로 뜨고,
-// 이 컴포넌트가 서버에 새 내용을 요청해 받는 대로 조용히 바꾼다. 그래서 오래 기억해도 옛 내용이 남지 않는다.
-// - stamp: 서버가 이 화면을 만든 시각. 이미 본 stamp 가 다시 보이면 기억한 화면이라는 뜻이라 새로 받는다.
+// 브라우저 뒤로·앞으로 가기로 이전 화면이 다시 뜨면 서버에서 새로 받아 바꾼다.
+// 뒤로·앞으로 가기는 캐시 설정과 상관없이 이전 화면을 그대로 다시 보여 준다(next 문서 preserving-ui-state.md, glossary "Client Cache").
+// - stamp: 서버가 이 화면을 만든 시각. 이미 본 stamp 가 다시 보이면 다시 뜬 화면이라는 뜻이라 새로 받는다.
 //   새로 받은 화면은 stamp 가 달라 다시 받지 않는다(처음 들어올 때도 받지 않는다).
-// - hideUntilFresh: 개인정보·관리자 화면용. 기억한 내용은 보여 주지 않고 새로 받은 뒤에 보여 준다
-//   (열람 권한이 끝난 글의 원문이나 옛 접수 목록이 잠깐이라도 보이지 않게). 화면이 그려지기 전에 가린다.
+// - hideUntilFresh: 개인정보·관리자 화면용. 다시 뜬 내용은 보여 주지 않고 새로 받은 뒤에 보여 준다
+//   (열람 권한이 끝난 글의 원문이나 옛 접수 목록이 뒤로 가기로 다시 보이지 않게). 화면이 그려지기 전에 가린다.
+// 초진 접수 게시판에는 쓰지 않는다. router.refresh 는 브라우저가 기억한 게시판을 지워 다음 방문에 다시 기다리게 한다(2026-11-14 실측).
+// 게시판은 내용만 다시 받는 fresh-intake-board.tsx 를 쓴다.
 const seenStamps = new Set<string>()
 
 function RefreshWhenRemembered({

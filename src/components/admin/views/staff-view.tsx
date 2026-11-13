@@ -24,7 +24,7 @@ export function StaffViewBody({ children }: { children: ReactNode }) {
     // 사이트 글꼴 변수(next/font)는 관리자 <html> 에 없어서 이 바깥 상자에 붙인다
     <div className={cn("dodam-admin min-h-full", ...fontVariables)}>
       <div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-6 md:py-10">
-        {/* 브라우저가 기억한 관리자 화면(next.config.ts 의 staleTimes)은 보여 주지 않고 새로 받은 뒤 보여 준다 */}
+        {/* 브라우저 뒤로 가기로 다시 뜬 관리자 화면은 옛 내용을 보여 주지 않고 새로 받은 뒤 보여 준다 */}
         <RefreshWhenRemembered id="admin" stamp={renderStamp()} hideUntilFresh>
           {children}
         </RefreshWhenRemembered>

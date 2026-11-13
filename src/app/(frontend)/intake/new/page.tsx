@@ -49,7 +49,7 @@ async function NewIntake() {
     getDoctors(),
     getIntakeIsOpen(),
   ]);
-  // 브라우저가 기억한 화면이 다시 뜨면 새로 받아 마감 여부와 멱등 키를 새로 한다(같은 키로 두 번 제출되지 않게)
+  // 뒤로 가기로 이 화면이 다시 뜨면 새로 받아 마감 여부와 멱등 키를 새로 한다(같은 키로 두 번 제출되지 않게)
   const refresh = (
     <RefreshWhenRemembered id="intake-new" stamp={renderStamp()} />
   );

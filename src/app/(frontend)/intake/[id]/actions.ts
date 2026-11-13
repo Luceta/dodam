@@ -1,10 +1,12 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { getDoctors, getIntakeCopy } from "@/lib/content/queries";
 import { isValidPublicId } from "@/lib/ids";
 import { hasViewToken, verifyIntakePassword } from "@/lib/intake/access";
+import { INTAKE_BOARD_TAG } from "@/lib/intake/board";
 import { clientIp } from "@/lib/intake/client-ip";
 import { updateIntakeRequest } from "@/lib/intake/requests";
 import {
@@ -75,5 +77,7 @@ export async function saveIntakeEdit(
   );
   if (saved === "missing") return { status: "expired" };
   if (saved === "conflict") return { status: "conflict" };
+  // 제목이 바뀌었을 수 있으니 브라우저가 기억해 둔 게시판을 지운다
+  updateTag(INTAKE_BOARD_TAG);
   redirect(`/intake/${publicId}`);
 }

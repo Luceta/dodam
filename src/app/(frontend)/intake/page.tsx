@@ -1,20 +1,13 @@
 import type { Metadata } from "next";
-import { connection } from "next/server";
+import { cacheLife, cacheTag } from "next/cache";
 import { Suspense } from "react";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { LoadingSpinner } from "@/components/site/loading-spinner";
-import { RefreshWhenRemembered } from "@/components/site/refresh-when-remembered";
-import { visibleNotices } from "@/lib/content/notices";
-import {
-  getClinicInfo,
-  getIntakeCopy,
-  getNotices,
-} from "@/lib/content/queries";
-import { listPublicIntakes } from "@/lib/intake/requests";
-import { getIntakeIsOpen } from "@/lib/intake/settings";
+import { getClinicInfo, getIntakeCopy } from "@/lib/content/queries";
+import { INTAKE_BOARD_TAG, readIntakeBoard } from "@/lib/intake/board";
 import { pageMetadata } from "@/lib/metadata";
-import { IntakeBoard } from "./_components/intake-board";
+import { FreshIntakeBoard } from "./_components/fresh-intake-board";
 import { IntakeStatusBox, IntakeSteps } from "./_components/intake-guide";
 
 // 설명은 페이지 소개 문장(IntakeHeading)의 첫 문장이다
@@ -25,13 +18,17 @@ export const metadata: Metadata = pageMetadata({
   path: "/intake",
 });
 
-const PAGE_SIZE = 10;
+/** 브라우저가 게시판을 기억하는 시간(초) */
+const BOARD_STALE_SECONDS = 300;
 
-// 초진 접수 목록(PRD 11-1, F013). 마감 스위치·접수 글·게시일이 지난 고정 공지를 요청마다 읽는다(PRD 13-2).
+// 이 화면의 링크는 App Shell 을 미리 받는다(next 문서 route-segment-config/prefetch.md "partial").
+// 아래 loadBoard 의 stale 시간과 함께, 이 화면만 브라우저가 기억하게 한다.
+export const prefetch = "partial";
+
+// 초진 접수 목록(PRD 11-1, F013). 마감 스위치·접수 글·게시일이 지난 고정 공지를 서버에서 요청마다 읽는다(PRD 13-2, src/lib/intake/board.ts).
 // 목록에는 제목·가린 작성자·작성일·상태만 담는다(PRD 13-1). 쪽은 ?page= 로 고른다.
 // 제목·안내 4단계·마감 상자·게시판을 한 번에 그린다. 나눠서 그리면 게시판만 늦게 채워져 어색했다(사용자 결정 2026-11-13).
-// 제목·안내 4단계·마감 상자·게시판을 한 경계에서 함께 그리고, 기다리는 동안 로딩 표시를 둔다.
-// 마감 스위치와 글 목록은 동시에 읽고, 마감 스위치는 요청마다 한 번만 읽는다(settings.ts).
+// 브라우저는 이 화면만 5분 동안 기억하고, 다시 들어오면 기억한 화면을 바로 보여 준 뒤 내용만 새로 받는다(fresh-intake-board.tsx).
 export default function Page({ searchParams }: PageProps<"/intake">) {
   return (
     <main
@@ -72,61 +69,42 @@ function pageOf(value: string | string[] | undefined) {
   return Number.isInteger(page) && page >= 1 ? page : 1;
 }
 
+// 요청마다 바뀌는 게시판 내용과 그린 시각을 읽는다.
+// "use cache: private" 는 서버에는 저장하지 않고(요청마다 DB 를 읽는다), 그린 결과를 브라우저가 stale 시간 동안 기억하게 한다
+// (next 문서 use-cache-private.md "Configuring the client stale time", cacheLife.md "Client cache behavior").
+// 태그는 글 쓰기·수정·마감 스위치 Server Action 이 updateTag 로 만료해 기억한 게시판을 지우는 데 쓴다.
+async function loadBoard(requested: number) {
+  "use cache: private";
+  cacheLife({ stale: BOARD_STALE_SECONDS });
+  cacheTag(INTAKE_BOARD_TAG);
+  return { board: await readIntakeBoard(requested), renderedAt: Date.now() };
+}
+
 async function IntakeContent({
   searchParams,
 }: Pick<PageProps<"/intake">, "searchParams">) {
-  await connection();
-  const now = new Date();
   const requested = pageOf((await searchParams).page);
-  // 마감 스위치와 글 목록을 동시에 읽는다
-  const [intakeCopy, notices, clinicInfo, isOpen, firstList] =
-    await Promise.all([
-      getIntakeCopy(),
-      getNotices(),
-      getClinicInfo(),
-      getIntakeIsOpen(),
-      listPublicIntakes(requested, PAGE_SIZE),
-    ]);
-  let list = firstList;
-  if (requested > list.totalPages) {
-    list = await listPublicIntakes(list.totalPages, PAGE_SIZE);
-  }
-  const current = Math.min(requested, list.totalPages);
-  // 게시판 위 고정 공지(구분 "초진접수", 게시일이 지난 것)
-  const pinned = visibleNotices(notices, now, "intake").filter(
-    (notice) => notice.isPinned,
-  );
+  const [intakeCopy, clinicInfo, { board, renderedAt }] = await Promise.all([
+    getIntakeCopy(),
+    getClinicInfo(),
+    loadBoard(requested),
+  ]);
 
+  // 기억한 화면이 다시 뜨면 FreshIntakeBoard 가 게시판 내용만 새로 받아 바꾼다
   return (
-    <>
-      <RefreshWhenRemembered id="intake" stamp={now.getTime()} />
-      {/* 마감일 때만 제목 옆(모바일은 아래)에 접수 상태 상자가 붙는다 */}
-      <div
-        className={
-          isOpen
-            ? undefined
-            : "grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end lg:gap-10"
-        }
-      >
-        <IntakeHeading />
-        {!isOpen && <IntakeStatusBox nextOpenAt={intakeCopy.nextOpenAt} />}
-      </div>
-
-      <div className="mt-8">
-        <IntakeSteps />
-      </div>
-
-      <div className="mt-10">
-        <IntakeBoard
-          isOpen={isOpen}
-          noticeAuthor={clinicInfo.clinicNames[0]}
-          copy={intakeCopy}
-          pinnedNotices={pinned}
-          items={list.items}
-          currentPage={current}
-          totalPages={list.totalPages}
-        />
-      </div>
-    </>
+    <FreshIntakeBoard
+      key={`${requested}:${renderedAt}`}
+      page={requested}
+      stamp={renderedAt}
+      initial={board}
+      noticeAuthor={clinicInfo.clinicNames[0]}
+      copy={{
+        nextOpenAt: intakeCopy.nextOpenAt,
+        closedNotice: intakeCopy.closedNotice,
+      }}
+      heading={<IntakeHeading />}
+      statusBox={<IntakeStatusBox nextOpenAt={intakeCopy.nextOpenAt} />}
+      steps={<IntakeSteps />}
+    />
   );
 }

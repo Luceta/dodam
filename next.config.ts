@@ -15,9 +15,6 @@ const nextConfig: NextConfig = {
     instantInsights: {
       validationLevel: "manual-warning",
     },
-    // 요청마다 새로 읽는 화면(초진 접수 등)을 브라우저가 5분 동안 기억한다. 다시 들어오면 로딩 없이 바로 뜬다.
-    // 기억한 화면이 뜬 뒤 새 내용으로 바꾸는 일은 RefreshWhenRemembered 가 맡는다(사용자 결정 2026-11-14)
-    staleTimes: { dynamic: 300 },
   },
   cacheComponents: true,
   partialPrefetching: false,

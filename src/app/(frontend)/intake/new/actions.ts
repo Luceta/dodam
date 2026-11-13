@@ -1,5 +1,6 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { getDoctors, getIntakeCopy } from "@/lib/content/queries";
@@ -8,6 +9,7 @@ import {
   getIntakePayload,
   pruneExpiredCounters,
 } from "@/lib/intake/access";
+import { INTAKE_BOARD_TAG } from "@/lib/intake/board";
 import { clientIp } from "@/lib/intake/client-ip";
 import { createIntakeRequest } from "@/lib/intake/requests";
 import { getIntakeIsOpen } from "@/lib/intake/settings";
@@ -78,6 +80,8 @@ export async function submitNewIntake(
       draft: { title, name, residentIdFront7, phone, memo, isSecret },
     };
   }
-  // 성공(또는 같은 제출이 이미 저장됨)이면 목록으로 간다
+  // 성공(또는 같은 제출이 이미 저장됨)이면 목록으로 간다.
+  // 브라우저가 기억해 둔 게시판을 지워 방금 쓴 글이 바로 보이게 한다(next 문서 updateTag.md, cacheLife.md "Client cache behavior")
+  updateTag(INTAKE_BOARD_TAG);
   redirect("/intake");
 }
