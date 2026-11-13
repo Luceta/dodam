@@ -1,6 +1,6 @@
 import { connection } from "next/server"
 
-import { SchedulePopup } from "@/components/site/schedule-popup"
+import { SchedulePopup } from "@/components/site/schedule-popup-lazy"
 import { getKstMonthDay } from "@/lib/kst"
 import { activePopup, intakeLine, scheduleLines } from "@/lib/content/schedule"
 import {
