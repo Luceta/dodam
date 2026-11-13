@@ -3,6 +3,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { LoadingRows } from "@/components/site/loading-rows";
+import { RefreshWhenRemembered } from "@/components/site/refresh-when-remembered";
+import { renderStamp } from "@/lib/render-stamp";
 import { getDoctors, getIntakeCopy } from "@/lib/content/queries";
 import { createPublicId } from "@/lib/intake/protect";
 import { getIntakeIsOpen } from "@/lib/intake/settings";
@@ -47,15 +49,27 @@ async function NewIntake() {
     getDoctors(),
     getIntakeIsOpen(),
   ]);
+  // 뒤로 가기로 이 화면이 다시 뜨면 새로 받아 마감 여부와 멱등 키를 새로 한다(같은 키로 두 번 제출되지 않게)
+  const refresh = (
+    <RefreshWhenRemembered id="intake-new" stamp={renderStamp()} />
+  );
   if (!isOpen) {
-    return <IntakeForm mode="closed" copy={intakeCopy} doctors={doctors} />;
+    return (
+      <>
+        {refresh}
+        <IntakeForm mode="closed" copy={intakeCopy} doctors={doctors} />
+      </>
+    );
   }
   // 멱등 키는 화면을 그릴 때마다 새로 만든다(publicId 와 같은 128비트 무작위 형식)
   return (
-    <IntakeNewForm
-      copy={intakeCopy}
-      doctors={doctors}
-      submissionKey={createPublicId()}
-    />
+    <>
+      {refresh}
+      <IntakeNewForm
+        copy={intakeCopy}
+        doctors={doctors}
+        submissionKey={createPublicId()}
+      />
+    </>
   );
 }

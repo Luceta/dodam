@@ -571,6 +571,8 @@ import { StatusIndicator } from "@/components/site/status-indicator"
 - [ ] 레이아웃에서 읽는 데이터는 따로 `<Suspense>`로 감쌌는가
 - [ ] `params`·`searchParams`를 `await`/`use()`로 읽는가
 - [ ] 화면은 데이터 공급 함수만 호출하는가
+- [ ] 개인정보를 보여 주는 화면과 관리자 커스텀 뷰를 `RefreshWhenRemembered`(`hideUntilFresh`)로 감쌌는가. 브라우저 뒤로 가기는 이전 화면을 그대로 다시 보여 주므로, 감싸지 않으면 권한이 끝난 뒤에도 옛 내용이 보인다(`src/components/site/refresh-when-remembered.tsx`, `stamp`는 `renderStamp()`)
+- [ ] 화면을 브라우저가 기억하게 할 때 전역 `staleTimes`나 문서에 없는 설정(`unstable_dynamicStaleTime`)을 쓰지 않았는가. 문서에 있는 페이지 단위 방법만 쓴다(초진 접수 게시판 `intake/page.tsx`가 본보기): ① 그 화면의 데이터 함수에 `"use cache: private"` + `cacheLife({ stale })` + `cacheTag` ② 페이지에 `export const prefetch = "partial"` ③ 기억한 화면이 다시 뜨면 클라이언트 컴포넌트가 Server Action 으로 내용만 다시 받아 바꾼다(`fresh-intake-board.tsx`. `router.refresh`는 기억한 화면을 지워 쓰지 않는다) ④ 데이터를 바꾸는 Server Action 에서 `updateTag`. 근거: `use-cache-private.md`, `cacheLife.md`, `route-segment-config/prefetch.md`, `updateTag.md`. 개인정보·관리자 화면은 기억시키지 않는다
 
 ### 상태 유지
 

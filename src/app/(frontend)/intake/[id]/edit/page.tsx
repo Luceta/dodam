@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { RefreshWhenRemembered } from "@/components/site/refresh-when-remembered";
+import { renderStamp } from "@/lib/render-stamp";
 import { IntakeEditForm } from "@/app/(frontend)/intake/_components/intake-author-forms";
 import { IntakePageHeader } from "@/app/(frontend)/intake/_components/intake-page-header";
 import { getDoctors, getIntakeCopy } from "@/lib/content/queries";
@@ -49,5 +51,14 @@ async function IntakeEdit({
     getDoctors(),
   ]);
   if (!values) notFound();
-  return <IntakeEditForm copy={intakeCopy} doctors={doctors} values={values} />;
+  // 브라우저가 기억한 수정 화면(개인정보 포함)은 다시 보여 주지 않고 새로 받은 뒤 보여 준다
+  return (
+    <RefreshWhenRemembered
+      id="intake-edit"
+      stamp={renderStamp()}
+      hideUntilFresh
+    >
+      <IntakeEditForm copy={intakeCopy} doctors={doctors} values={values} />
+    </RefreshWhenRemembered>
+  );
 }
