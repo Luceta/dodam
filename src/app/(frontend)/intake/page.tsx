@@ -3,7 +3,6 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
-import { LoadingRows } from "@/components/site/loading-rows";
 import { visibleNotices } from "@/lib/content/notices";
 import {
   getClinicInfo,
@@ -28,49 +27,27 @@ const PAGE_SIZE = 10;
 
 // 초진 접수 목록(PRD 11-1, F013). 마감 스위치·접수 글·게시일이 지난 고정 공지를 요청마다 읽는다(PRD 13-2).
 // 목록에는 제목·가린 작성자·작성일·상태만 담는다(PRD 13-1). 쪽은 ?page= 로 고른다.
-// 빨리 보이게 나눈다: 제목은 바로(캐시된 코드 데이터), 안내 4단계는 데이터 없이 바로, 마감 상자와 게시판만 DB 를 읽은 뒤 채운다.
-// 게시판 자리는 기다리는 동안 회색 줄로 채운다. 마감 스위치는 두 영역이 함께 써도 요청마다 한 번만 읽는다(settings.ts).
+// 제목·안내 4단계·마감 상자·게시판을 한 번에 그린다. 나눠서 그리면 게시판만 늦게 채워져 어색했다(사용자 결정 2026-11-13).
+// 기다리는 동안(데워진 상태 약 0.05초)은 본문을 비워 두고, 꼬리말이 위로 붙었다 내려가지 않게 높이만 잡는다.
+// 마감 스위치와 글 목록은 동시에 읽고, 마감 스위치는 요청마다 한 번만 읽는다(settings.ts).
 export default function Page({ searchParams }: PageProps<"/intake">) {
   return (
     <main
       id="main"
       className="mx-auto w-full max-w-5xl flex-1 px-4 side-bar-gutter py-6 md:px-6 md:py-10"
     >
-      <Suspense fallback={<IntakeHeading />}>
-        <IntakeHeader />
+      <Suspense
+        fallback={
+          <div
+            role="status"
+            aria-label="초진 접수 불러오는 중"
+            className="min-h-[70vh]"
+          />
+        }
+      >
+        <IntakeContent searchParams={searchParams} />
       </Suspense>
-
-      <div className="mt-8">
-        <IntakeSteps />
-      </div>
-
-      <div className="mt-10">
-        <Suspense fallback={<LoadingRows rows={5} label="초진 접수 목록" />}>
-          <IntakeList searchParams={searchParams} />
-        </Suspense>
-      </div>
     </main>
-  );
-}
-
-// 제목과, 마감일 때만 옆에 붙는 접수 상태 상자
-async function IntakeHeader() {
-  await connection();
-  const [intakeCopy, isOpen] = await Promise.all([
-    getIntakeCopy(),
-    getIntakeIsOpen(),
-  ]);
-  return (
-    <div
-      className={
-        isOpen
-          ? undefined
-          : "grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end lg:gap-10"
-      }
-    >
-      <IntakeHeading />
-      {!isOpen && <IntakeStatusBox nextOpenAt={intakeCopy.nextOpenAt} />}
-    </div>
   );
 }
 
@@ -95,7 +72,7 @@ function pageOf(value: string | string[] | undefined) {
   return Number.isInteger(page) && page >= 1 ? page : 1;
 }
 
-async function IntakeList({
+async function IntakeContent({
   searchParams,
 }: Pick<PageProps<"/intake">, "searchParams">) {
   await connection();
@@ -121,14 +98,34 @@ async function IntakeList({
   );
 
   return (
-    <IntakeBoard
-      isOpen={isOpen}
-      noticeAuthor={clinicInfo.clinicNames[0]}
-      copy={intakeCopy}
-      pinnedNotices={pinned}
-      items={list.items}
-      currentPage={current}
-      totalPages={list.totalPages}
-    />
+    <>
+      {/* 마감일 때만 제목 옆(모바일은 아래)에 접수 상태 상자가 붙는다 */}
+      <div
+        className={
+          isOpen
+            ? undefined
+            : "grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end lg:gap-10"
+        }
+      >
+        <IntakeHeading />
+        {!isOpen && <IntakeStatusBox nextOpenAt={intakeCopy.nextOpenAt} />}
+      </div>
+
+      <div className="mt-8">
+        <IntakeSteps />
+      </div>
+
+      <div className="mt-10">
+        <IntakeBoard
+          isOpen={isOpen}
+          noticeAuthor={clinicInfo.clinicNames[0]}
+          copy={intakeCopy}
+          pinnedNotices={pinned}
+          items={list.items}
+          currentPage={current}
+          totalPages={list.totalPages}
+        />
+      </div>
+    </>
   );
 }
