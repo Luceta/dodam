@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { LoadingSpinner } from "@/components/site/loading-spinner";
+import { RefreshWhenRemembered } from "@/components/site/refresh-when-remembered";
 import { visibleNotices } from "@/lib/content/notices";
 import {
   getClinicInfo,
@@ -98,6 +99,7 @@ async function IntakeContent({
 
   return (
     <>
+      <RefreshWhenRemembered id="intake" stamp={now.getTime()} />
       {/* 마감일 때만 제목 옆(모바일은 아래)에 접수 상태 상자가 붙는다 */}
       <div
         className={

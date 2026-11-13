@@ -571,6 +571,7 @@ import { StatusIndicator } from "@/components/site/status-indicator"
 - [ ] 레이아웃에서 읽는 데이터는 따로 `<Suspense>`로 감쌌는가
 - [ ] `params`·`searchParams`를 `await`/`use()`로 읽는가
 - [ ] 화면은 데이터 공급 함수만 호출하는가
+- [ ] 요청마다 새로 읽는 화면(`connection()` 뒤에 그리는 내용, 관리자 커스텀 뷰)에 `RefreshWhenRemembered`를 붙였는가. 브라우저가 이런 화면을 5분 동안 기억하므로(`next.config.ts`의 `staleTimes.dynamic`) 붙이지 않으면 다시 들어올 때 옛 내용이 그대로 보인다. 개인정보·관리자 화면은 `hideUntilFresh`로 기억한 내용을 가린다(`src/components/site/refresh-when-remembered.tsx`, `stamp`는 `renderStamp()`)
 
 ### 상태 유지
 
