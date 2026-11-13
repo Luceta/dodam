@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { DynamicMarker } from "@/components/site/dynamic-marker";
+import { FontLoader } from "@/components/site/font-loader";
 import { SiteShell } from "@/components/site/site-shell";
 import { searchVerification } from "@/lib/content/data/search-verification";
 import { getClinicHours, getClinicInfo } from "@/lib/content/queries";
-import { fontVariables } from "@/lib/fonts";
 import { SITE_NAME, baseOpenGraph, clinicDescription } from "@/lib/metadata";
 import { getSiteUrl } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -58,10 +58,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="ko"
-      className={cn("h-full", "antialiased", "font-sans", ...fontVariables)}
-    >
+    <html lang="ko" className={cn("h-full", "antialiased", "font-sans")}>
+      <head>
+        <FontLoader />
+      </head>
       <body className="min-h-full flex flex-col pb-14 xl:pb-0">
         <SiteShell>{children}</SiteShell>
         <DynamicMarker />

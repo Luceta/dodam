@@ -24,7 +24,6 @@
 | 경로 | 규칙 |
 | --- | --- |
 | `src/app/(frontend)/` | 공개 사이트. 라우트·레이아웃·`globals.css` |
-| `src/app/(frontend)/theme-preview/` | 팔레트 비교용 임시 페이지. 배포 전 처리 여부 **미정**. 새 기능을 여기에 붙이지 않는다 |
 | `src/app/(payload)/` | Payload 생성 폴더. **`custom.scss` 외 수정 금지**. 예외: `admin/importMap.js`는 `payload.config.ts`의 `admin.components` 등록에 따라 Payload(개발 서버 자동 생성)가 다시 쓰는 생성 파일이라 그 변경은 커밋한다. 손으로 고치지 않는다(사용자 결정 2026-11-05) |
 | `src/components/ui/` | shadcn 원본. **수정 금지** (`shadcn add`가 덮어쓴다) |
 | `src/components/site/` | 사이트 공통 컴포넌트·shadcn 보정 래퍼 |
@@ -59,7 +58,7 @@
 ## 디자인 시스템
 
 - 색은 **시맨틱 토큰만** 쓴다: `bg-background`, `text-foreground`, `bg-primary`, `bg-brand-accent`, `hover:bg-main-hover` 등.
-- 금지: `#RRGGBB` 직접 입력, `bg-zinc-*`·`text-gray-*`·`bg-white`·`text-black` 같은 Tailwind 기본 팔레트. (`post-edit-check.sh`가 `.tsx`에서 막는다. `theme-preview`만 예외)
+- 금지: `#RRGGBB` 직접 입력, `bg-zinc-*`·`text-gray-*`·`bg-white`·`text-black` 같은 Tailwind 기본 팔레트. (`post-edit-check.sh`가 `.tsx`에서 막는다)
 - **`--accent`는 hover 표면이다.** 브랜드 강조색은 `--brand-accent`다. 브랜드 강조에 `accent`를 쓰지 않는다.
 - **새 색을 추가하지 않는다.** 기본 세 색(배경·메인·강조)과 파생색만 쓴다.
 - 버튼은 `@/components/site/button`만 import한다. `@/components/ui/button` 직접 import 금지.

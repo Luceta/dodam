@@ -49,7 +49,6 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 | 경로 | 위치 | 비고 |
 | --- | --- | --- |
 | `/` | `src/app/(frontend)/page.tsx` | Next.js 시작 템플릿. Task 002-2에서 빈 홈 골격으로 교체 |
-| `/theme-preview` | `src/app/(frontend)/theme-preview/page.tsx` | 세 팔레트를 나란히 비교하려고 만든 임시 페이지. **배포 전에 남길지 삭제할지 미정**이며 사용자가 이 상태로 두는 것을 승인했다. 건드리지 않는다 |
 | `/dev/screen-states` | `src/app/(frontend)/dev/screen-states/page.tsx` | Task 005 상태 검토 페이지(목록·상세·작성·마감 안내·빈 상태·오류 상태, 가짜 데이터). **개발 서버에서만 열린다.** production 빌드에서는 `notFound()`로 404이고 메타데이터도 비운다(`pnpm start`에서 404, 본문·제목 미노출 확인). 1차 어드민 화면은 넣지 않는다(screen-flow 7-2 B안) |
 | `/dev/side-bar-compare` | `src/app/(frontend)/dev/side-bar-compare/page.tsx` | 오른쪽 고정 바 모양 비교(짧은 라벨 한 줄 선택안, 이전 안, 아이콘만, 참고 사이트 단색). **개발 서버에서만 열린다.** production 빌드에서는 `notFound()`로 404이고 메타데이터도 비운다. 배포 전 처리 항목이 늘지 않는다. |
 | `/dev/intake-access-check` | `src/app/(frontend)/dev/intake-access-check/route.ts` | 글 비밀번호 확인·시도 제한·열람 토큰을 로컬 DB로 점검하는 Route Handler(Task 012-3). 부를 때마다 `[테스트]` 가짜 글 1건을 만든다(지우지 않음). **개발 서버에서만 열린다.** production 빌드에서는 404 |
@@ -92,11 +91,10 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 
 1. 공개 경로명: Task 002 실행 지시로 승인.
 2. `/doctors`: 사용자 지시로 목록 페이지를 만든다(위 4장 참고).
-3. `/theme-preview`: 건드리지 않고 "배포 전 처리 미정"으로 두는 것을 승인.
 
 ## 7. 로딩·오류 화면 위치 방침
 
-- `src/app/(frontend)/error.tsx`: 공개 화면 전체의 예상하지 못한 오류 경계(Client Component, `retry` 버튼). `(frontend)/layout.tsx`의 오류는 잡지 못한다. 문구는 오류 화면 Task에서 확정한다.
+- `src/app/(frontend)/error.tsx`: 공개 화면 전체의 예상하지 못한 오류 경계(Client Component, `retry` 버튼). `(frontend)/layout.tsx`의 오류는 잡지 못한다. 모양은 404 화면과 같은 제목 크기에 공통 버튼이다(Task 017).
 - `global-error.tsx`: 만들지 않는다. 루트 레이아웃 오류를 따로 처리할 필요가 있는지는 미정이다. (frontend)·(payload) 두 루트 레이아웃이 각자 `<html>`을 가져 둘 다 덮으려면 구조 검토가 필요하다.
 - `loading.tsx`: 지금은 만들지 않는다. 모든 골격 페이지가 동기 정적이며, 데이터 조회가 생기는 화면(공지·초진 접수)에서 해당 세그먼트에 둔다. 전역 `(frontend)/loading.tsx`는 정적 셸 위에 깜빡임을 만들 수 있어 데이터 Task에서 판단한다.
 - 동적 `[id]`는 `<Suspense fallback>`으로 감싸 로딩 자리를 이미 확보했다.
@@ -127,7 +125,6 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 | `/intake/new` | 200 | |
 | `/admin` | 200 | Payload |
 | `/api/users` | 403 | Payload. 비로그인 접근 거부 |
-| `/theme-preview` | 200 | 미정 상태로 유지 |
 
 **설정 변경 기록 (확인 필요 32번 관련)**
 
@@ -137,6 +134,12 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 - 정적 폴더 `doctors/1`, `2`, `3`로 나누는 방법은 REST 규격(`/doctors/[id]`)에 맞지 않아 쓰지 않았다.
 - `/intake/[id]`는 id 검증이 없어 어떤 값이든 200이다(Task 014).
 - `/notices/[id]`(Task 011): 게시일은 요청 시점에 비교해야 해서 페이지 안의 `notFound()`로는 상태가 200으로 나간다(정적 셸이 먼저 흐름). 그래서 `src/proxy.ts`(matcher `/notices/:id`)가 렌더 전에 id 형식(`isValidNoticeId`)·게시 상태·게시일(KST)을 검사하고, 아니면 맞는 경로가 없는 주소로 rewrite 해 `global-not-found`(404)를 보인다. 운영 빌드에서 없는 id·`abc`·`01`·`0`·범위 초과·초안·미래 게시일 공지가 첫 요청부터 404, 게시된 공지는 200이다. 1차 공지는 코드 데이터라 Proxy가 직접 읽는다. 2차 DB로 옮길 때 이 조회를 바꾼다.
+
+**확인 필요 32번의 답 (Task 017, 2026-11-13 운영 빌드)**
+
+- 없는 주소는 HTTP 404다: 미일치 주소, `/doctors/9`·`/counselors/9`, `/notices/99`·게시 전 공지, 형식이 틀린 `/intake/bad`.
+- 예외는 형식이 맞는 없는 초진 접수 글 주소(`/intake/{22자}`와 그 `/edit`)로, 200 + 404 화면 + `noindex`다. 글이 있는지는 화면을 그리는 중에 알게 된다.
+- 측정 표는 [`screen-flow.md`](./screen-flow.md) 16-2다.
 
 **404 화면 개선 (Task 006, 사용자 승인 2026-10-29)**
 

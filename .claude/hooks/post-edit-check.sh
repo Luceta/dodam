@@ -12,8 +12,8 @@ if [[ "$f" =~ \.(ts|tsx)$ && "$f" == */src/* ]]; then
     problems+=("클라이언트 컴포넌트에 서버 비밀값(DATABASE_URL·PAYLOAD_SECRET·BLOB_READ_WRITE_TOKEN·DB 주소)이 있습니다. 서버 컴포넌트나 서버 액션으로 옮기세요.")
   fi
 
-  # 2) 디자인 시스템 밖의 색 — theme-preview 는 비교 목적의 예외
-  if [[ "$f" =~ \.tsx$ && "$f" != */theme-preview/* ]]; then
+  # 2) 디자인 시스템 밖의 색
+  if [[ "$f" =~ \.tsx$ ]]; then
     hits=$(grep -nE '#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|\b(bg|text|border|ring|fill|stroke)-(zinc|gray|slate|neutral|stone|red|green|blue|black|white)(-[0-9]{2,3})?\b' "$f" | head -5)
     if [[ -n "$hits" ]]; then
       problems+=("하드코딩 색이 있습니다. docs/design-system 의 시맨틱 토큰(bg-background, text-foreground, bg-primary, bg-brand-accent 등)으로 바꾸세요:"$'\n'"$hits")

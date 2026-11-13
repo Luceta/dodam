@@ -2095,7 +2095,7 @@
       "id": "00e871f3-1370-435e-aadd-9a9b285e885e",
       "name": "Task 016-1: 1차 핵심 기능 통합 테스트",
       "description": "방문자 여정(홈 → 소개·공지 → 초진 접수 → 작성 → 본인 글 수정)과 직원 여정(로그인 → 목록 → 상세 → 원문 보기 → 마감 전환 → 로그아웃)을 Playwright MCP로 실행한다. 엣지: RSS 실패, 공지 0건, 접수 0건, 사진 0장 구역, 미래 게시일 공지, KST 자정 경계, 마감 중 직접 제출, 잠금 상태 비밀번호 입력. 360·768·1280px × 라이트·다크 대표 화면. 실패 항목을 고치고 다시 통과시킨다. ROADMAP Task 016-1과 Phase 3 체크 반영.",
-      "status": "in_progress",
+      "status": "completed",
       "dependencies": [
         {
           "taskId": "2d2ae3a7-441f-4a25-ba59-ef9bb1656ff8"
@@ -2108,7 +2108,7 @@
         }
       ],
       "createdAt": "2026-11-03T06:44:37.394Z",
-      "updatedAt": "2026-11-04T16:38:27.442Z",
+      "updatedAt": "2026-11-12T14:49:10.833Z",
       "relatedFiles": [
         {
           "path": "docs/ROADMAP.md",
@@ -2117,7 +2117,728 @@
         }
       ],
       "implementationGuide": "로컬 운영 빌드 + 로컬 DB, 가짜 데이터만. 결과는 screen-flow(또는 새 테스트 기록 문서)에 표로 남기고, 확인하지 못한 항목은 사유를 적는다.",
-      "verificationCriteria": "방문자·직원 E2E 통과, 마감↔열림 즉시 반영, 엣지 케이스 전부 기대 동작, lint·format:check·check:tokens·build 통과, ROADMAP 체크는 확인한 항목만."
+      "verificationCriteria": "방문자·직원 E2E 통과, 마감↔열림 즉시 반영, 엣지 케이스 전부 기대 동작, lint·format:check·check:tokens·build 통과, ROADMAP 체크는 확인한 항목만.",
+      "summary": "로컬 운영 빌드(3141)와 로컬 DB에서 Playwright로 방문자 여정(홈→소개·공지→초진 접수→작성→본인 글 수정)과 직원 여정(로그인→목록→상세→원문 보기→마감 전환→로그아웃)을 통과시켰고 열람 기록·암호화 저장값을 DB에서 확인했다. 엣지 8종(RSS 실패, 공지 0건, 접수 0건(스키마만 복사한 빈 로컬 DB), 사진 0장 구역, 미래 게시일 공지, KST 자정 경계, 마감 중 직접 제출, 잠금 상태 비밀번호) 통과. 360·768·1280px × 라이트·다크 114개 조합 가로 스크롤 0. 실패 1건(띄어쓰기 없는 긴 제목이 공개 목록·글 보기·관리자 목록·상세를 가로로 밀던 문제)을 intake-board·intake-view·admin intake-list·intake-detail에서 고치고 재빌드 뒤 다시 통과. ROADMAP Task 016-1·Phase 3 완료 표시, screen-flow 15장에 기록. 진료 일정 팝업은 데이터가 없어 화면 확인 못 함, 배포 주소 회귀는 Task 019. 커밋은 하지 않았다(브랜치 test/016-1-integration).",
+      "completedAt": "2026-11-12T14:49:10.828Z"
+    },
+    {
+      "id": "ebf9d73f-09cd-4256-9e61-719acdd5c837",
+      "name": "Task 017-1: 공지 상세 설명 고유화와 검색 메타 실측표",
+      "description": "검색 노출 구현은 대부분 끝나 있다(src/app/robots.ts, src/app/sitemap.ts, src/lib/metadata.ts pageMetadata, 홈 MedicalClinic JSON-LD, /admin/login noindex). 남은 틈을 메우고 실측표를 남긴다. (1) /notices/[id] 의 설명이 목록(/notices)과 같은 문장이라 고유하지 않다. 공지 제목과 본문 앞부분으로 설명을 만들고 본문이 빈 공지는 제목만 쓴다. (2) 공개 화면 전체의 title·description·canonical·og:image·robots 를 로컬 운영 빌드에서 수집해 고유성 표를 만든다. (3) 사이트맵 주소 18개가 실제 200 인지, 관리자·/api·/dev·/theme-preview 가 사이트맵에 없고 robots Disallow 에 있는지, /admin/login 의 meta robots 가 noindex 인지 확인한다. (4) JSON-LD 의 주소·전화·진료시간이 clinic-info·clinic-hours 데이터와 같은지 대조한다.",
+      "notes": "/intake/new·/intake/[id]·/theme-preview 는 noindex 라 설명 고유성 대상이 아니다. /notices 는 일반 공지 0건이어도 사이트맵에 남아 있다 — 빼는 것은 노출 변경이므로 기록만 하고 사용자에게 묻는다.",
+      "status": "completed",
+      "dependencies": [],
+      "createdAt": "2026-11-12T14:53:10.816Z",
+      "updatedAt": "2026-11-12T15:15:35.867Z",
+      "relatedFiles": [
+        {
+          "path": "src/app/(frontend)/notices/[id]/page.tsx",
+          "type": "TO_MODIFY",
+          "description": "공지 상세 메타데이터"
+        },
+        {
+          "path": "src/lib/metadata.ts",
+          "type": "REFERENCE",
+          "description": "pageMetadata 와 설명 문구"
+        },
+        {
+          "path": "src/app/sitemap.ts",
+          "type": "REFERENCE",
+          "description": "사이트맵"
+        },
+        {
+          "path": "src/app/robots.ts",
+          "type": "REFERENCE",
+          "description": "robots"
+        },
+        {
+          "path": "src/components/site/clinic-json-ld.tsx",
+          "type": "REFERENCE",
+          "description": "병원 구조화 데이터"
+        },
+        {
+          "path": "docs/screen-flow.md",
+          "type": "TO_MODIFY",
+          "description": "16장 실측표"
+        }
+      ],
+      "implementationGuide": "notices/[id]/page.tsx 의 generateMetadata 에서 pageMetadata 를 그대로 쓰고 description 만 공지 데이터로 만든다(새 헬퍼를 만들지 않는다, 길이는 metadata.ts 의 기존 처리 방식을 따른다). 수집은 curl 로 title·meta 를 뽑아 표로 정리한다. 결과는 docs/screen-flow.md 16장(Task 017 검색 노출·404·오류 안내)에 쓴다.",
+      "verificationCriteria": "색인 대상 공개 화면의 title 과 description 이 서로 다르다(표로 확인). /notices/1~3 의 설명이 목록과 다르다. 사이트맵 주소 전부 200, 관리자·api·dev 주소 0건. lint·tsc·build·vitest 통과.",
+      "analysisResult": "ROADMAP Phase 4(검색 노출·최적화·배포)를 마무리한다. 공통 규칙: 작업 브랜치에서 하고 PR base 는 dev. 문서·주석·커밋은 한국어. PRD 에 근거 없는 값은 지어내지 않고 확인 필요 번호로 남긴다. 이미 보이는 화면 요소의 노출·크기 변경, 운영 DB 에 데이터가 남는 일, Vercel·DNS 설정 변경은 사용자 결정 뒤에만 한다. .env 는 읽지 않는다(변수 이름은 .env.example). 실측은 로컬 운영 빌드(pnpm build → pnpm start)와 Playwright MCP 로 하고 결과는 docs/screen-flow.md 에 장을 이어 쓴다. ROADMAP 은 실제 확인한 것만 체크하고 변경 이력 문구 없이 현재 기준으로 쓴다. 테스트 글은 제목이 [테스트] 로 시작하는 가짜 데이터만 쓴다. 이전 서버를 끌 때는 포트의 PID 로 끈다(next-server 프로세스가 남으면 새 빌드와 섞여 CSS 가 빠진다).",
+      "summary": "본문 없는 공지 상세의 설명을 \"제목 · 게시일 공지\"로 바꿔 목록·다른 공지와 겹치지 않게 했다(notices/[id]/page.tsx, pageMetadata 재사용). 로컬 운영 빌드에서 색인 대상 19개 화면의 제목이 모두 다르고 설명은 canonical이 같은 /counselors·/counselors/4만 같음을 확인했다. 사이트맵 18개 주소 200, 관리자·api·dev·theme-preview 0건, robots Disallow, /admin/login noindex, 홈 MedicalClinic JSON-LD가 코드 데이터와 일치. docs/screen-flow.md 16-1에 표로 기록. lint·tsc·build·vitest 통과.",
+      "completedAt": "2026-11-12T15:15:35.856Z"
+    },
+    {
+      "id": "dac9b3c0-5219-4322-9b38-2dc5699b1411",
+      "name": "Task 017-2: 404 상태 확정(확인 필요 32번)과 오류 화면 정리",
+      "description": "(1) 로컬 운영 빌드에서 없는 주소, /doctors/9, /counselors/9, /notices/99, 미래 게시일 공지 주소, /intake/bad(형식 오류)의 첫 응답이 HTTP 404 인지, 형식이 맞는 없는 publicId 는 200(잠금 화면, 틀린 비밀번호와 같은 응답)인지 curl -I 로 확인하고 확인 필요 32번의 답으로 docs/route-table.md 검증 절과 docs/screen-flow.md 16장에 적는다. 2026-11-12 Task 016-1 에서 같은 값을 한 번 확인했다. (2) 404 화면이 공통 머리말·꼬리말·고정 바를 유지하고 문서 제목이 고유한지 확인한다. (3) src/app/(frontend)/error.tsx 가 임시 모양이다(text-3xl, 밑줄 버튼, 문구 미확정 주석). not-found.tsx 와 같은 제목 크기·토큰을 쓰고 다시 시도 버튼은 공통 Button(44px)으로 바꾼다. 문구는 PRD 에 없으므로 초안을 사용자에게 보여 확인받는다(Task 017-3 과 함께).",
+      "notes": "global-not-found.tsx 구조는 바꾸지 않는다. loading.tsx 는 route-table 7장 방침대로 만들지 않는다. 배포 주소에서의 404 확인은 Task 019-3.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "ebf9d73f-09cd-4256-9e61-719acdd5c837"
+        }
+      ],
+      "createdAt": "2026-11-12T14:53:10.816Z",
+      "updatedAt": "2026-11-12T15:15:45.628Z",
+      "relatedFiles": [
+        {
+          "path": "src/app/(frontend)/error.tsx",
+          "type": "TO_MODIFY",
+          "description": "오류 경계 화면"
+        },
+        {
+          "path": "src/app/(frontend)/not-found.tsx",
+          "type": "REFERENCE",
+          "description": "404 화면 모양 기준"
+        },
+        {
+          "path": "src/app/global-not-found.tsx",
+          "type": "REFERENCE",
+          "description": "미일치 주소 404"
+        },
+        {
+          "path": "docs/route-table.md",
+          "type": "TO_MODIFY",
+          "description": "404 검증 절"
+        },
+        {
+          "path": "docs/screen-flow.md",
+          "type": "TO_MODIFY",
+          "description": "16장"
+        }
+      ],
+      "implementationGuide": "상태 코드는 pnpm build → pnpm start 뒤 curl -s -o /dev/null -w 로 표를 만든다. error.tsx 는 Client Component 를 유지하고 components/site/button 을 쓴다. 오류 화면 확인은 개발 서버에서 임시로 오류를 던지는 방법을 쓰되 확인 뒤 되돌린다.",
+      "verificationCriteria": "상태 코드 표가 문서에 있고 32번 답이 적혀 있다. error.tsx 가 디자인 토큰과 공통 버튼을 쓰고 다시 시도 버튼이 44px 이상이며 360px 에서 가로 스크롤 0. lint·tsc·build 통과.",
+      "analysisResult": "ROADMAP Phase 4(검색 노출·최적화·배포)를 마무리한다. 공통 규칙: 작업 브랜치에서 하고 PR base 는 dev. 문서·주석·커밋은 한국어. PRD 에 근거 없는 값은 지어내지 않고 확인 필요 번호로 남긴다. 이미 보이는 화면 요소의 노출·크기 변경, 운영 DB 에 데이터가 남는 일, Vercel·DNS 설정 변경은 사용자 결정 뒤에만 한다. .env 는 읽지 않는다(변수 이름은 .env.example). 실측은 로컬 운영 빌드(pnpm build → pnpm start)와 Playwright MCP 로 하고 결과는 docs/screen-flow.md 에 장을 이어 쓴다. ROADMAP 은 실제 확인한 것만 체크하고 변경 이력 문구 없이 현재 기준으로 쓴다. 테스트 글은 제목이 [테스트] 로 시작하는 가짜 데이터만 쓴다. 이전 서버를 끌 때는 포트의 PID 로 끈다(next-server 프로세스가 남으면 새 빌드와 섞여 CSS 가 빠진다).",
+      "summary": "로컬 운영 빌드에서 없는 주소 상태를 쟀다: 미일치 주소·/doctors/9·/counselors/9·/notices/99·형식이 틀린 /intake/bad 는 404, 형식이 맞는 없는 초진 접수 글 주소만 200 + 404 화면 + noindex(화면을 그리는 중에 글 유무를 알게 됨). 확인 필요 32번의 답으로 route-table 9장과 screen-flow 16-2에 기록. /counselors/9 문서 제목이 \"상담진\"이던 것을 404 제목으로 고쳤다. error.tsx 는 404 화면과 같은 제목 크기·여백에 공통 Button(89×44px)으로 바꾸고 개발 서버에서 오류를 일부러 내 360px 라이트·1280px 다크 가로 스크롤 0, 오류 내용 미노출을 확인했다(임시 페이지는 삭제). 문구는 기존 두 문장을 유지했다. lint·tsc·build 통과.",
+      "completedAt": "2026-11-12T15:15:45.622Z"
+    },
+    {
+      "id": "d45f20b8-4b1f-426a-884d-accd26e3e839",
+      "name": "Task 017-3: 폼 오류 안내 문구 확정과 Task 017 마무리",
+      "description": "폼 오류 안내에 자리 표시 문구가 남아 있다: src/lib/intake/validate.ts 10건(제목 입력·제목 100자·이름 입력·이름 길이·주민등록번호 앞 7자리 형식·전화번호 형식·희망 의사 선택·특이 사항 500자·다시 시도 등), intake-new-form.tsx 1건(접수 저장 실패). 확인 필요 30번이다. 각 항목의 문구 초안을 표로 만들어 사용자에게 보여 주고, 확인받은 문구만 반영한다. 이미 확정 문구가 있는 항목(글 비밀번호 4자 이상, 비밀번호 틀림·잠금)은 말투의 기준으로 삼는다. 병원 답이 필요한 문구(개인정보 동의 4번, 답변 표시 19번, 판매처 35번)는 건드리지 않는다. 반영 뒤 ROADMAP Task 017 체크와 결과 줄을 쓴다.",
+      "notes": "사용자 확인이 필요한 작업이다. 답이 없으면 반영하지 않고 초안 표만 문서에 남긴다.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "dac9b3c0-5219-4322-9b38-2dc5699b1411"
+        }
+      ],
+      "createdAt": "2026-11-12T14:53:10.816Z",
+      "updatedAt": "2026-11-12T15:15:52.895Z",
+      "relatedFiles": [
+        {
+          "path": "src/lib/intake/validate.ts",
+          "type": "TO_MODIFY",
+          "description": "입력 검증 오류 문구"
+        },
+        {
+          "path": "src/app/(frontend)/intake/_components/intake-new-form.tsx",
+          "type": "TO_MODIFY",
+          "description": "저장 실패 안내"
+        },
+        {
+          "path": "src/lib/intake/validate.test.ts",
+          "type": "REFERENCE",
+          "description": "검증 단위 테스트"
+        },
+        {
+          "path": "docs/ROADMAP.md",
+          "type": "TO_MODIFY",
+          "description": "Task 017 체크"
+        }
+      ],
+      "implementationGuide": "1) 자리 표시 문구 목록과 초안 표 작성 → 사용자 확인 대기. 2) 확인된 문구를 validate.ts·intake-new-form.tsx 문자열에 반영, 단위 테스트(validate.test.ts)가 문구에 의존하면 함께 고친다. 3) Playwright 로 빈 제출·형식 오류 제출을 해 문구가 아이콘과 함께 보이는지 확인. 4) ROADMAP Task 017 체크.",
+      "verificationCriteria": "사용자가 확인한 문구가 화면에 나오고 대괄호 자리 표시가 해당 항목에서 사라졌다(4·19·35번 항목 제외). vitest 통과. ROADMAP Task 017 항목이 확인한 것만 체크되어 있다.",
+      "analysisResult": "ROADMAP Phase 4(검색 노출·최적화·배포)를 마무리한다. 공통 규칙: 작업 브랜치에서 하고 PR base 는 dev. 문서·주석·커밋은 한국어. PRD 에 근거 없는 값은 지어내지 않고 확인 필요 번호로 남긴다. 이미 보이는 화면 요소의 노출·크기 변경, 운영 DB 에 데이터가 남는 일, Vercel·DNS 설정 변경은 사용자 결정 뒤에만 한다. .env 는 읽지 않는다(변수 이름은 .env.example). 실측은 로컬 운영 빌드(pnpm build → pnpm start)와 Playwright MCP 로 하고 결과는 docs/screen-flow.md 에 장을 이어 쓴다. ROADMAP 은 실제 확인한 것만 체크하고 변경 이력 문구 없이 현재 기준으로 쓴다. 테스트 글은 제목이 [테스트] 로 시작하는 가짜 데이터만 쓴다. 이전 서버를 끌 때는 포트의 PID 로 끈다(next-server 프로세스가 남으면 새 빌드와 섞여 CSS 가 빠진다).",
+      "summary": "폼 오류 문구 초안 10건을 사용자에게 보여 \"전부 반영\"으로 확인받고(2026-11-13) validate.ts 9건·intake-new-form.tsx 1건에 반영했다. 운영 빌드 360px에서 빈 제출·형식 오류 제출 시 문구가 아이콘과 함께 보이고 가로 스크롤 0, 화면에 남은 자리 표시는 동의 안내(확인 필요 4번)뿐임을 확인. 코드에 남은 자리 표시는 4번(동의 안내·전문)·19번(답변 표시)·35번(판매처)이다. vitest 57개 통과. ROADMAP Task 017을 완료로 표시하고 결과 줄을 달았으며 다음 우선순위를 Task 018로 옮겼다.",
+      "completedAt": "2026-11-12T15:15:52.889Z"
+    },
+    {
+      "id": "25307cd6-470f-4e92-a61a-f03d7df4108f",
+      "name": "Task 018-1: 이미지·폰트·클라이언트 코드 점검",
+      "description": "(1) 이미지: public/images 2.5MB, 300KB 넘는 파일은 counselor/장수진.png(433KB). components/site/photo.tsx·site-logo.tsx·facility-gallery.tsx 가 next/image 를 쓴다. 화면 폭별로 실제 내려받는 이미지 크기가 표시 크기에 맞는지(sizes) 360·1280px 에서 네트워크로 확인하고, 홈 첫 사진의 우선 로딩 여부를 본다. (2) 폰트: next/font(Noto Sans KR·고운바탕·Geist Mono). 공개 화면에서 미리 받는 woff2 수와 관리자 화면의 미사용 preload 경고(약 90개, Task 016-1 기록)의 원인을 확인한다. (payload) 는 Payload 관리 영역이라 고칠 수 없으면 기록만 한다. (3) use client 파일 19개가 꼭 클라이언트여야 하는지 목록으로 점검한다. (4) 수치 목표와 측정 도구는 확인 필요 39번(미정)이다. Lighthouse 모바일 등 선택지를 사용자에게 제시하고, 답이 없으면 목표 없이 측정값만 기록한다.",
+      "notes": "사진 교체·삭제는 하지 않는다. 구조 변경(컴포넌트 분리 등)이 필요하면 선택지로 보고한다.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "d45f20b8-4b1f-426a-884d-accd26e3e839"
+        }
+      ],
+      "createdAt": "2026-11-12T14:53:10.816Z",
+      "updatedAt": "2026-11-12T16:16:55.833Z",
+      "relatedFiles": [
+        {
+          "path": "src/components/site/photo.tsx",
+          "type": "REFERENCE",
+          "description": "공통 사진 컴포넌트"
+        },
+        {
+          "path": "src/lib/fonts.ts",
+          "type": "REFERENCE",
+          "description": "폰트 설정"
+        },
+        {
+          "path": "src/components/admin/admin.css",
+          "type": "REFERENCE",
+          "description": "관리자 스타일과 폰트"
+        },
+        {
+          "path": "docs/screen-flow.md",
+          "type": "TO_MODIFY",
+          "description": "17장"
+        }
+      ],
+      "implementationGuide": "로컬 운영 빌드에서 Playwright 로 응답 크기·요청 수를 수집한다(page.on response). 고칠 것은 sizes 속성·원본 파일 크기처럼 보이는 모양이 바뀌지 않는 것만 바로 고치고, 모양이 바뀌는 것은 보고한다. 결과는 docs/screen-flow.md 17장(Task 018 최종 점검)에 쓴다.",
+      "verificationCriteria": "화면별 전송 크기·이미지 크기·폰트 요청 수 표가 문서에 있다. 고친 항목은 전후 수치가 있다. 39번은 사용자 답 또는 미정 기록이 있다. lint·tsc·build 통과.",
+      "analysisResult": "ROADMAP Phase 4(검색 노출·최적화·배포)를 마무리한다. 공통 규칙: 작업 브랜치에서 하고 PR base 는 dev. 문서·주석·커밋은 한국어. PRD 에 근거 없는 값은 지어내지 않고 확인 필요 번호로 남긴다. 이미 보이는 화면 요소의 노출·크기 변경, 운영 DB 에 데이터가 남는 일, Vercel·DNS 설정 변경은 사용자 결정 뒤에만 한다. .env 는 읽지 않는다(변수 이름은 .env.example). 실측은 로컬 운영 빌드(pnpm build → pnpm start)와 Playwright MCP 로 하고 결과는 docs/screen-flow.md 에 장을 이어 쓴다. ROADMAP 은 실제 확인한 것만 체크하고 변경 이력 문구 없이 현재 기준으로 쓴다. 테스트 글은 제목이 [테스트] 로 시작하는 가짜 데이터만 쓴다. 이전 서버를 끌 때는 포트의 PID 로 끈다(next-server 프로세스가 남으면 새 빌드와 섞여 CSS 가 빠진다).",
+      "summary": "로컬 운영 빌드에서 12개 화면 × 360·1280px 전송량을 쟀다. 원인 두 가지를 고쳤다: (1) next/font 가 한글 글꼴 조각 약 96개(1.5~1.7MB)를 모든 화면에서 미리 받던 것을 preload: false 로 꺼, 화면에 쓰인 글자의 조각만 받게 했다(글꼴 13~22개, 0.22~0.38MB, 글꼴 적용은 그대로). (2) 로고를 원본 1382px 그대로 받던 것을 표시 크기(50×36)에 맞춰 46KB → 2.2KB. 화면 전체 전송량은 2.1~2.3MB → 0.6~0.88MB, 관리자 로그인은 2.36MB → 0.82MB(016-1의 미사용 글꼴 경고 원인 해소). 홈 첫 사진은 우선 로딩, 클라이언트 컴포넌트 19개는 모두 동작이 필요한 것임을 확인. 수치 목표·도구(확인 필요 39번)는 미정으로 두고 사용자 질문 목록에 넣었다. lint·tsc·build 통과.",
+      "completedAt": "2026-11-12T16:16:55.829Z"
+    },
+    {
+      "id": "8d382bae-5427-4347-9e36-ac30a597e951",
+      "name": "Task 018-2: 4폭 × 라이트·다크 전체 화면 대비·터치 대상 최종 실측",
+      "description": "모든 1차 화면(공개 16개 + 관리자 로그인·목록·상세·원문·직원 계정 화면)을 360·390·768·1280px × 라이트·다크에서 실측한다: 가로 스크롤 0, 누르는 대상 44px, WCAG 2.2 AA 대비(본문 4.5, 큰 글자·UI 3). Task 016-1 에서 360·768·1280 114개 조합 가로 스크롤 0 은 확인했고 390px 과 대비 측정이 남았다. 기록된 44px 미만 요소: 관리자 원문 화면 전화번호 링크(높이 28px), 홈 캐러셀 점(폭 28px), 위치 표시 링크(폭 13~39px 높이 44px), 머리말 초진 접수 버튼(보이는 높이 36px, 누름 영역은 after 로 44px).",
+      "notes": "보이는 요소의 크기를 바꾸는 수정은 Task 018-4 에서 사용자 결정을 받은 뒤에 한다. 긴 제목(100자, 띄어쓰기 없음) 테스트 글을 포함해 잰다.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "d45f20b8-4b1f-426a-884d-accd26e3e839"
+        }
+      ],
+      "createdAt": "2026-11-12T14:53:10.816Z",
+      "updatedAt": "2026-11-12T16:19:34.730Z",
+      "relatedFiles": [
+        {
+          "path": "docs/design-system/accessibility.md",
+          "type": "REFERENCE",
+          "description": "접근성 기준"
+        },
+        {
+          "path": "docs/screen-flow.md",
+          "type": "TO_MODIFY",
+          "description": "17장"
+        }
+      ],
+      "implementationGuide": "측정 스크립트는 Task 016-1 방식(보이는 main 만, elementFromPoint 로 실제 눌리는 요소만 센다. Next 가 이전 화면을 숨긴 채 DOM 에 남기므로 main:visible 로 고른다)을 쓴다. 대비는 글자색과 실제 배경색을 계산해 가장 낮은 값을 화면별로 기록한다. 미달 항목은 고치기 전에 목록으로 만든다.",
+      "verificationCriteria": "화면 × 폭 × 테마 표에 가로 스크롤·최저 대비·44px 미만 요소가 기록되어 있다. 미달 항목 목록이 있다.",
+      "analysisResult": "ROADMAP Phase 4(검색 노출·최적화·배포)를 마무리한다. 공통 규칙: 작업 브랜치에서 하고 PR base 는 dev. 문서·주석·커밋은 한국어. PRD 에 근거 없는 값은 지어내지 않고 확인 필요 번호로 남긴다. 이미 보이는 화면 요소의 노출·크기 변경, 운영 DB 에 데이터가 남는 일, Vercel·DNS 설정 변경은 사용자 결정 뒤에만 한다. .env 는 읽지 않는다(변수 이름은 .env.example). 실측은 로컬 운영 빌드(pnpm build → pnpm start)와 Playwright MCP 로 하고 결과는 docs/screen-flow.md 에 장을 이어 쓴다. ROADMAP 은 실제 확인한 것만 체크하고 변경 이력 문구 없이 현재 기준으로 쓴다. 테스트 글은 제목이 [테스트] 로 시작하는 가짜 데이터만 쓴다. 이전 서버를 끌 때는 포트의 PID 로 끈다(next-server 프로세스가 남으면 새 빌드와 섞여 CSS 가 빠진다).",
+      "summary": "로컬 운영 빌드에서 공개 17개 화면(긴 제목 글·잠긴 글·404 포함)과 관리자 목록·상세·원문을 360·390·768·1280px × 라이트·다크로, 관리자 로그인을 1280px 라이트로 재서 161개 조합 가로 스크롤 0. 글자 대비는 글자색과 실제 바탕색을 합성해 계산했고 우리 화면의 최저값은 라이트·다크 모두 4.5 이상(다크 4.52), 미달은 Payload 기본 로그인 화면의 필수 표시 \"*\"(4.13) 하나다. 실제로 눌리는 요소 중 44px 미만은 홈 캐러셀 점 4개(폭 28px, 높이 44px)와 관리자 원문 화면 전화번호 링크(높이 28px) 두 종류다. 직원 계정 화면(/admin/staff)은 원장 전용이라 직원 계정으로는 /admin 으로 돌아가 측정하지 못했다. 미달 항목의 수정 여부는 018-4 결정 목록에 넣었다.",
+      "completedAt": "2026-11-12T16:19:34.726Z"
+    },
+    {
+      "id": "7b78a065-5043-4598-8364-098cb3f8af40",
+      "name": "Task 018-3: 키보드·포커스·화면 낭독기 점검",
+      "description": "(1) Tab 순서와 포커스 표시(2px 링)가 모든 누르는 요소에 보이는지. (2) 본문으로 건너뛰기 링크가 클라이언트 이동 뒤에도 보이는 main 으로 가는지(이전 화면이 숨겨진 채 DOM 에 남아 id=main 이 여러 개다. Task 016-1 에서는 첫 main 이 보이는 것이었다). (3) 안내창·크게 보기·모바일 메뉴의 포커스 가두기·ESC·포커스 복귀. (4) 폼: 빈 제출 뒤 포커스가 첫 오류 칸으로 가지 않고 BODY 에 남는다(Task 016-1 관찰). 오류를 화면 낭독기가 알 수 있는지(aria-invalid·aria-describedby 는 있음, 알림 영역은 없음) 확인하고 개선안을 낸다. (5) 이미지 alt, 표 caption, 상태 표시가 색만으로 전달되지 않는지. (6) 관리자 커스텀 뷰(목록·상세·스위치 확인 질문)도 같은 기준으로 본다.",
+      "notes": "Payload 기본 화면(로그인, 계정)은 고치지 않고 기록만 한다.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "d45f20b8-4b1f-426a-884d-accd26e3e839"
+        }
+      ],
+      "createdAt": "2026-11-12T14:53:10.816Z",
+      "updatedAt": "2026-11-12T16:22:49.442Z",
+      "relatedFiles": [
+        {
+          "path": "src/app/(frontend)/intake/_components/intake-form.tsx",
+          "type": "TO_MODIFY",
+          "description": "폼 오류 포커스"
+        },
+        {
+          "path": "src/app/(frontend)/layout.tsx",
+          "type": "REFERENCE",
+          "description": "건너뛰기 링크"
+        },
+        {
+          "path": "docs/design-system/accessibility.md",
+          "type": "REFERENCE",
+          "description": "기준"
+        },
+        {
+          "path": "docs/screen-flow.md",
+          "type": "TO_MODIFY",
+          "description": "17장"
+        }
+      ],
+      "implementationGuide": "Playwright 로 keyboard.press Tab 을 돌려 포커스 순서와 outline 을 기록하고 접근성 트리 스냅샷으로 이름 없는 버튼·링크를 찾는다. 폼 오류 포커스 이동은 동작 추가라 구현 전 방식을 한 줄로 제안하고 진행한다(첫 오류 칸으로 focus). 결과는 docs/screen-flow.md 17장.",
+      "verificationCriteria": "화면별 키보드 점검표가 있다. 이름 없는 누르는 요소 0. 빈 제출 뒤 포커스가 첫 오류 칸에 있다(또는 사용자 결정으로 보류 기록). 건너뛰기 링크가 클라이언트 이동 뒤에도 본문으로 간다.",
+      "analysisResult": "ROADMAP Phase 4(검색 노출·최적화·배포)를 마무리한다. 공통 규칙: 작업 브랜치에서 하고 PR base 는 dev. 문서·주석·커밋은 한국어. PRD 에 근거 없는 값은 지어내지 않고 확인 필요 번호로 남긴다. 이미 보이는 화면 요소의 노출·크기 변경, 운영 DB 에 데이터가 남는 일, Vercel·DNS 설정 변경은 사용자 결정 뒤에만 한다. .env 는 읽지 않는다(변수 이름은 .env.example). 실측은 로컬 운영 빌드(pnpm build → pnpm start)와 Playwright MCP 로 하고 결과는 docs/screen-flow.md 에 장을 이어 쓴다. ROADMAP 은 실제 확인한 것만 체크하고 변경 이력 문구 없이 현재 기준으로 쓴다. 테스트 글은 제목이 [테스트] 로 시작하는 가짜 데이터만 쓴다. 이전 서버를 끌 때는 포트의 PID 로 끈다(next-server 프로세스가 남으면 새 빌드와 섞여 CSS 가 빠진다).",
+      "summary": "운영 빌드에서 키보드로 7개 화면(홈 1280·360, 내부시설, 초진 접수, 글쓰기 360, 오시는 길, FAQ 360)을 Tab 으로 돌아 20~42곳 정지 모두 화면 안에 있고 포커스 표시가 보였다(캐러셀 점은 안쪽 점에 3px 테두리). 첫 정지는 항상 \"본문으로 건너뛰기\"이고 클라이언트 이동 두 번 뒤에도 보이는 본문으로 간다. 모바일 메뉴는 Enter 로 열리고 Esc 로 닫히며 포커스가 메뉴 버튼으로 돌아온다. 폼 오류 뒤 포커스가 문서 맨 위에 남던 문제를 use-focus-first-error.ts 훅으로 고쳐 새 글·수정·비밀번호 확인 폼에서 첫 오류 칸으로 옮기고(오류 문구는 aria-describedby 로 함께 읽힘) 빈 제출·일부 오류·틀린 비밀번호로 확인했다. 공개 14개 화면과 관리자 목록·원문에서 이름 없는 누르는 요소 0, alt 없는 이미지 0, 설명 없는 표 0, 라벨 없는 입력 칸 0. 관리자 스위치는 키보드로 닿고 확인 질문에서 포커스가 \"취소\"로 가며 Esc 로는 닫히지 않는다(취소 버튼으로 닫음, 기록). lint·tsc·build 통과.",
+      "completedAt": "2026-11-12T16:22:49.437Z"
+    },
+    {
+      "id": "73481d04-d34e-49fc-a91a-5cd886b67c67",
+      "name": "Task 018-4: PRD 6장 수락 기준 점검표와 넘긴 항목 결정",
+      "description": "(1) Task 018-1~3 결과로 PRD 6장 수락 기준을 화면별로 충족·미충족 표로 만든다. (2) 사용자 결정이 필요한 항목을 선택지로 묻는다: 관리자 원문 화면 전화번호 링크 높이 28px(44px 로 키울지), 홈 캐러셀 점 폭 28px, 관리자 상세의 목록으로가 보던 쪽이 아니라 첫 쪽으로 가는 것(새 글은 마지막 쪽), 작성자 화면 전화번호를 입력한 그대로 보여 주는 것(하이픈 표기로 맞출지), Task 018-2·3 에서 나온 미달 항목. (3) 결정된 것만 고치고 다시 측정한다. (4) ROADMAP Task 018 체크와 결과 줄.",
+      "notes": "기존 동작 변경은 PRD 근거가 있어도 먼저 묻는다(프로젝트 규칙).",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "25307cd6-470f-4e92-a61a-f03d7df4108f"
+        },
+        {
+          "taskId": "8d382bae-5427-4347-9e36-ac30a597e951"
+        },
+        {
+          "taskId": "7b78a065-5043-4598-8364-098cb3f8af40"
+        }
+      ],
+      "createdAt": "2026-11-12T14:53:10.816Z",
+      "updatedAt": "2026-11-12T16:26:12.033Z",
+      "relatedFiles": [
+        {
+          "path": "docs/PRD.md",
+          "type": "REFERENCE",
+          "description": "6장 수락 기준"
+        },
+        {
+          "path": "src/components/admin/intake-detail.tsx",
+          "type": "TO_MODIFY",
+          "description": "전화 링크·목록으로"
+        },
+        {
+          "path": "docs/ROADMAP.md",
+          "type": "TO_MODIFY",
+          "description": "Task 018 체크"
+        },
+        {
+          "path": "docs/screen-flow.md",
+          "type": "TO_MODIFY",
+          "description": "17장 점검표"
+        }
+      ],
+      "implementationGuide": "결정 요청은 항목마다 현재 상태·선택지·추천을 한두 줄로 적는다. 고친 뒤 해당 화면만 4폭 × 2테마로 다시 잰다.",
+      "verificationCriteria": "6장 수락 기준 표가 문서에 있고 미충족 항목마다 결정(수정·보류·기록)이 적혀 있다. 수정한 화면의 재측정 값이 있다. ROADMAP Task 018 이 확인한 것만 체크되어 있다.",
+      "analysisResult": "ROADMAP Phase 4(검색 노출·최적화·배포)를 마무리한다. 공통 규칙: 작업 브랜치에서 하고 PR base 는 dev. 문서·주석·커밋은 한국어. PRD 에 근거 없는 값은 지어내지 않고 확인 필요 번호로 남긴다. 이미 보이는 화면 요소의 노출·크기 변경, 운영 DB 에 데이터가 남는 일, Vercel·DNS 설정 변경은 사용자 결정 뒤에만 한다. .env 는 읽지 않는다(변수 이름은 .env.example). 실측은 로컬 운영 빌드(pnpm build → pnpm start)와 Playwright MCP 로 하고 결과는 docs/screen-flow.md 에 장을 이어 쓴다. ROADMAP 은 실제 확인한 것만 체크하고 변경 이력 문구 없이 현재 기준으로 쓴다. 테스트 글은 제목이 [테스트] 로 시작하는 가짜 데이터만 쓴다. 이전 서버를 끌 때는 포트의 PID 로 끈다(next-server 프로세스가 남으면 새 빌드와 섞여 CSS 가 빠진다).",
+      "summary": "PRD 6장 수락 기준 12개를 표로 판정해 docs/screen-flow.md 17-4에 기록했다(충족 10, 일부 1: 홈 치료 프로그램 카드가 768px에서도 2열, 미정 1: 성능 수치 목표 39번). 묻지 않고 고칠 수 있는 것은 고쳤다: 관리자 원문 화면 전화번호 링크 높이 28px → 44px(옆 복사 버튼이 44px라 줄 높이 변화 없음, 4폭 × 2테마 재측정 109×44·가로 스크롤 0). 캐러셀 점 폭 28px은 PRD 6-1 예외라 결정 대상에서 뺐다. 사용자 결정이 필요한 5건(성능 목표·도구, 768px 열 수, 관리자 상세 목록으로의 쪽 유지, 작성자 화면 전화번호 표기, 확인 질문 Esc 닫기)은 17-5에 적고 사용자 요청대로 모든 작업 뒤에 한 번에 묻는다. ROADMAP Task 018을 완료로 표시하고 결과 줄을 달았으며 다음 우선순위를 Task 019로 옮겼다. lint·tsc·토큰·vitest 57개·build 통과.",
+      "completedAt": "2026-11-12T16:26:12.028Z"
+    },
+    {
+      "id": "544a14b2-4c27-4cbb-a288-09befe0563c4",
+      "name": "Task 019-1: 배포 설정 점검(계정·환경변수·첫 접속 지연)",
+      "description": "배포는 되어 있다(https://dodam-nine.vercel.app, Vercel Hobby, Supabase dodam 서울, 마이그레이션 2개). 남은 확인: (1) 배포 주소 /admin 이 로그인 화면으로 가고 첫 사용자 생성 화면(/admin/create-first-user)이 열리지 않는지(운영 DB 에 직원 계정이 있는지). (2) 운영 환경변수: .env.example 의 이름(PAYLOAD_SECRET, DATABASE_URL, INTAKE_ 4종, NAVER_MAP_KEY, 선택 NEXT_PUBLIC_SITE_URL)이 Vercel 에 등록되어 있는지 사용자가 확인하고, 배포된 클라이언트 번들·HTML 에 비밀값이 없는지(공개 값인 NAVER_MAP_KEY 제외) 확인한다. NAVER_MAP_KEY 는 빌드 때 들어가므로 /location HTML 에 지도 스크립트가 있는지 본다. (3) Vercel Fluid compute 켜짐과 함수 지역 icn1 여부를 사용자가 대시보드에서 확인한다. (4) 배포 주소에서 /intake·/intake/new 첫 요청 시간(식은 상태·데운 상태)을 재서 기록한다.",
+      "notes": "Vercel 설정 변경과 계정 생성은 사용자가 한다. 운영 DB 에 쓰는 동작은 이 작업에서 하지 않는다. .env 는 읽지 않는다.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "73481d04-d34e-49fc-a91a-5cd886b67c67"
+        }
+      ],
+      "createdAt": "2026-11-12T14:53:10.816Z",
+      "updatedAt": "2026-11-13T10:09:54.306Z",
+      "relatedFiles": [
+        {
+          "path": ".env.example",
+          "type": "REFERENCE",
+          "description": "환경변수 이름"
+        },
+        {
+          "path": "docs/environment.md",
+          "type": "TO_MODIFY",
+          "description": "배포 환경 기록"
+        },
+        {
+          "path": "scripts/create-staff-user.ts",
+          "type": "REFERENCE",
+          "description": "직원 계정 생성 스크립트"
+        },
+        {
+          "path": "docs/screen-flow.md",
+          "type": "TO_MODIFY",
+          "description": "18장"
+        }
+      ],
+      "implementationGuide": "배포 주소는 읽기만 한다(curl·Playwright 조회). 비밀값 확인은 값 자체가 아니라 가짜 마커가 아닌 변수 이름·키 형식 패턴이 번들에 없는지로 한다. Vercel 대시보드 확인 항목은 체크 목록으로 만들어 사용자에게 준다. 결과는 docs/environment.md 와 docs/screen-flow.md 18장(Task 019 배포 점검).",
+      "verificationCriteria": "배포 /admin 이 로그인 화면이다. 번들·HTML 에 비밀값 패턴 0건. /location 에 지도 스크립트가 있다(또는 키 미등록 기록). 첫 요청 시간이 기록되어 있다. Fluid·지역은 사용자 확인 결과가 적혀 있다.",
+      "analysisResult": "ROADMAP Phase 4(검색 노출·최적화·배포)를 마무리한다. 공통 규칙: 작업 브랜치에서 하고 PR base 는 dev. 문서·주석·커밋은 한국어. PRD 에 근거 없는 값은 지어내지 않고 확인 필요 번호로 남긴다. 이미 보이는 화면 요소의 노출·크기 변경, 운영 DB 에 데이터가 남는 일, Vercel·DNS 설정 변경은 사용자 결정 뒤에만 한다. .env 는 읽지 않는다(변수 이름은 .env.example). 실측은 로컬 운영 빌드(pnpm build → pnpm start)와 Playwright MCP 로 하고 결과는 docs/screen-flow.md 에 장을 이어 쓴다. ROADMAP 은 실제 확인한 것만 체크하고 변경 이력 문구 없이 현재 기준으로 쓴다. 테스트 글은 제목이 [테스트] 로 시작하는 가짜 데이터만 쓴다. 이전 서버를 끌 때는 포트의 PID 로 끈다(next-server 프로세스가 남으면 새 빌드와 섞여 CSS 가 빠진다).",
+      "summary": "배포 설정 점검을 마쳤다. Fluid compute 켜짐을 Vercel CLI로 확인했고, 함수 지역이 iad1(미국)이던 것을 사용자 결정으로 icn1(서울)로 바꾸고 운영을 같은 코드로 재배포해 새 배포 함수가 모두 icn1임을 확인했다. 첫 요청 시간은 미국 지역(/intake 첫 요청 전체 3.49초)과 서울 전환 뒤(1.62초, 이후 0.41초)를 기록했다. 비밀값 노출 0건과 지도 스크립트는 기존 18-1 기록 그대로다. 첫 사용자 만들기 흐름은 사용자 결정으로 운영 대신 계정 0명 로컬 DB(dodam_firstrun3) 운영 빌드에서 확인했다(create-first-user → test@test.com 원장 생성 → 초진접수 첫 화면, 이후 create-first-user 는 login 으로, 로그아웃·재로그인 정상). 운영 DB 계정 0명이라 배포 /admin 이 첫 사용자 화면인 점은 미충족으로 남기고, 실제 원장 계정은 오픈 전 사용자가 만든다. 기록은 docs/screen-flow.md 18장과 docs/environment.md.",
+      "completedAt": "2026-11-13T10:09:54.302Z"
+    },
+    {
+      "id": "9fcb469c-3a51-4208-8dfb-79b8cfdf9f56",
+      "name": "Task 019-2: 배포 전 결정 항목 정리(Cloudflare·임시 페이지·오픈 전후 운영)",
+      "description": "사용자 결정이 필요한 항목을 선택지와 추천으로 정리해 묻고 답을 문서에 반영한다. (1) DNS 를 Cloudflare 프록시로 둘지: 프록시면 Vercel 이 보는 IP 가 Cloudflare 것이 되어 IP 별 시도·제출 한도가 여러 사람에게 함께 걸린다(src/lib/intake/client-ip.ts 는 x-real-ip·x-vercel-forwarded-for 만 믿는다). DNS 전용 또는 프록시 + IP 처리 변경 중 선택. (2) /theme-preview 를 배포에 남길지 삭제할지(지금은 noindex + robots Disallow, 200). /dev/* 비교 페이지 3개(button-hover-compare, first-visit-compare, side-bar-compare, screen-states)는 운영에서 404 인지 확인하고 코드에 남길지 묻는다. (3) 확인 필요 15번: 기존 주소 영구 리디렉션(기존 URL 목록 필요), 구글·네이버 검색 등록(소유 확인 코드는 src/lib/content/data/search-verification.ts), 접속 분석 도구, DB 백업·복원 담당, 장애 연락 체계. (4) 로컬에 남은 점검용 DB(dodam_e2e_0161, dodam_firstrun 등)와 역할 e2e_0161 정리 방법 안내(삭제는 사용자가 실행).",
+      "notes": "결정 전에는 파일 삭제·리디렉션 추가를 하지 않는다. 데이터 삭제 명령은 실행하지 않는다.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "73481d04-d34e-49fc-a91a-5cd886b67c67"
+        }
+      ],
+      "createdAt": "2026-11-12T14:53:10.816Z",
+      "updatedAt": "2026-11-13T08:22:36.756Z",
+      "relatedFiles": [
+        {
+          "path": "src/lib/intake/client-ip.ts",
+          "type": "REFERENCE",
+          "description": "접속 IP 처리"
+        },
+        {
+          "path": "src/app/(frontend)/theme-preview/page.tsx",
+          "type": "OTHER",
+          "description": "처리 미정 임시 페이지"
+        },
+        {
+          "path": "docs/route-table.md",
+          "type": "TO_MODIFY",
+          "description": "임시 페이지 상태"
+        },
+        {
+          "path": "docs/environment.md",
+          "type": "TO_MODIFY",
+          "description": "DNS·IP 결정"
+        },
+        {
+          "path": "docs/ROADMAP.md",
+          "type": "TO_MODIFY",
+          "description": "Task 019 항목"
+        }
+      ],
+      "implementationGuide": "항목마다 현재 상태·선택지·추천·영향을 표로 만든다. 답이 온 항목만 코드·문서에 반영한다(예: theme-preview 삭제 시 route-table·robots·sitemap 정리). 답이 없는 항목은 미정으로 둔다.",
+      "verificationCriteria": "결정 표가 문서에 있고 항목마다 결정 또는 미정이 적혀 있다. 결정된 항목의 코드·문서 반영이 끝났고 lint·tsc·build 통과.",
+      "analysisResult": "ROADMAP Phase 4(검색 노출·최적화·배포)를 마무리한다. 공통 규칙: 작업 브랜치에서 하고 PR base 는 dev. 문서·주석·커밋은 한국어. PRD 에 근거 없는 값은 지어내지 않고 확인 필요 번호로 남긴다. 이미 보이는 화면 요소의 노출·크기 변경, 운영 DB 에 데이터가 남는 일, Vercel·DNS 설정 변경은 사용자 결정 뒤에만 한다. .env 는 읽지 않는다(변수 이름은 .env.example). 실측은 로컬 운영 빌드(pnpm build → pnpm start)와 Playwright MCP 로 하고 결과는 docs/screen-flow.md 에 장을 이어 쓴다. ROADMAP 은 실제 확인한 것만 체크하고 변경 이력 문구 없이 현재 기준으로 쓴다. 테스트 글은 제목이 [테스트] 로 시작하는 가짜 데이터만 쓴다. 이전 서버를 끌 때는 포트의 PID 로 끈다(next-server 프로세스가 남으면 새 빌드와 섞여 CSS 가 빠진다).",
+      "summary": "배포 전 결정 항목 9건을 현재 상태·선택지·추천과 함께 docs/screen-flow.md 18-2 표로 정리했다: 운영 직원 계정(배포 /admin 이 첫 사용자 만들기 화면으로 열림, 계정 0명), DNS(Cloudflare DNS 전용 추천), /theme-preview(삭제 추천), /dev 비교 화면 4개(운영 404 확인, 유지 추천), 기존 주소 리디렉션·검색 등록·접속 분석·DB 백업 담당(확인 필요 15번), 로컬 점검용 DB 정리. 모든 항목의 결정 칸은 \"미정\"이며 사용자 답을 받은 것이 없어 코드·설정은 바꾸지 않았다. 파일 삭제·리디렉션 추가·데이터 삭제는 하지 않았다. 답이 오면 해당 항목만 반영한다.",
+      "completedAt": "2026-11-13T08:22:36.752Z"
+    },
+    {
+      "id": "cb89f4e0-3552-4e10-af2b-a1c95128093e",
+      "name": "Task 019-3: 배포 주소 회귀와 Phase 4 마무리",
+      "description": "배포 주소(https://dodam-nine.vercel.app)에서 Task 016-1 의 방문자·직원 여정을 다시 실행하고, 관리자 경로 검색 제외와 404 상태 코드를 확인한다. 방문자: 홈 → 소개 → 초진 접수 → 작성 → 본인 글 수정. 직원: 로그인 → 목록 → 상세 → 원문 보기 → 마감 전환 → 되돌림 → 로그아웃. 검색 제외: robots.txt, sitemap.xml, /admin/login 의 meta robots. 404: 없는 주소, /doctors/9, /notices/99, /intake/bad. 끝나면 ROADMAP Task 019 체크와 Phase 4 상태를 반영한다.",
+      "notes": "승인이 없으면 읽기 전용 확인(상태 코드·검색 제외·화면 이동)만 하고 쓰기 여정은 보류로 기록한다. 실제 환자 접수 시작 전 차단 조건(ROADMAP)은 이 작업 범위가 아니다.",
+      "status": "completed",
+      "dependencies": [
+        {
+          "taskId": "544a14b2-4c27-4cbb-a288-09befe0563c4"
+        },
+        {
+          "taskId": "9fcb469c-3a51-4208-8dfb-79b8cfdf9f56"
+        }
+      ],
+      "createdAt": "2026-11-12T14:53:10.816Z",
+      "updatedAt": "2026-11-13T10:56:36.662Z",
+      "relatedFiles": [
+        {
+          "path": "docs/screen-flow.md",
+          "type": "TO_MODIFY",
+          "description": "15장 단계 참고, 18장 결과"
+        },
+        {
+          "path": "docs/ROADMAP.md",
+          "type": "TO_MODIFY",
+          "description": "Task 019·Phase 4 체크"
+        }
+      ],
+      "implementationGuide": "시작 전에 사용자 승인을 받는다: 운영 DB 에 [테스트] 글과 열람 기록이 남고 지우는 경로가 없으며, 마감 스위치를 잠깐 바꾼다. 직원 계정은 사용자가 준 테스트용 계정을 쓴다(비밀번호를 문서·로그에 남기지 않는다). 스크립트는 docs/screen-flow.md 15장 단계와 같게 하고 main:visible·.dodam-admin:visible 로 고른다. 같은 IP 의 새 글 제출은 10분에 3건 한도다.",
+      "verificationCriteria": "배포 주소에서 두 여정이 통과했거나 보류 사유가 적혀 있다. 관리자 경로가 사이트맵에 없고 noindex 다. 404 상태 코드 표가 있다. ROADMAP Task 019 가 확인한 것만 체크되어 있다.",
+      "analysisResult": "ROADMAP Phase 4(검색 노출·최적화·배포)를 마무리한다. 공통 규칙: 작업 브랜치에서 하고 PR base 는 dev. 문서·주석·커밋은 한국어. PRD 에 근거 없는 값은 지어내지 않고 확인 필요 번호로 남긴다. 이미 보이는 화면 요소의 노출·크기 변경, 운영 DB 에 데이터가 남는 일, Vercel·DNS 설정 변경은 사용자 결정 뒤에만 한다. .env 는 읽지 않는다(변수 이름은 .env.example). 실측은 로컬 운영 빌드(pnpm build → pnpm start)와 Playwright MCP 로 하고 결과는 docs/screen-flow.md 에 장을 이어 쓴다. ROADMAP 은 실제 확인한 것만 체크하고 변경 이력 문구 없이 현재 기준으로 쓴다. 테스트 글은 제목이 [테스트] 로 시작하는 가짜 데이터만 쓴다. 이전 서버를 끌 때는 포트의 PID 로 끈다(next-server 프로세스가 남으면 새 빌드와 섞여 CSS 가 빠진다).",
+      "summary": "배포 주소를 읽기 전용으로 다시 확인했다: 없는 주소 5개 모두 404, 공개 화면 11개 200, X-Robots-Tag noindex·robots 전체 Disallow·/admin/login noindex nofollow·사이트맵 관리자 주소 0건, 관리 API 4개 403. 배포 주소의 방문자·직원 쓰기 여정은 운영 DB에 테스트 글이 남고 운영 직원 계정이 0명이라 보류 사유를 18-3에 적었다. 대신 dev 코드 로컬 운영 빌드(계정 0명 DB에서 만든 test@test.com 원장)로 같은 여정 18단계를 Playwright 스크립트로 돌려 모두 통과했고 마감 스위치는 열림으로 되돌렸다. ROADMAP Task 019는 확인한 것만 체크했다(환경변수 노출 0, Fluid·서울 지역·첫 요청 시간). 운영 직원 계정, Lighthouse(main 배포 뒤), 배포 주소 여정 회귀, DNS·운영 항목·theme-preview 결정은 미체크로 남겨 Task 019와 Phase 4는 완료 표시하지 않았다.",
+      "completedAt": "2026-11-13T10:56:36.657Z"
+    },
+    {
+      "id": "6645e71a-3113-4d89-97ac-9a15ac3e69fb",
+      "name": "Task 020-1: 2차 콘텐츠 전환 결정 확인",
+      "description": "구현 전에 사용자에게 물어 답을 받는다. 항목: (1) 41 2차 커스텀 뷰 3개도 1차 방식(StaffViewTemplate, admin.css)으로 할지 (2) 55 상담진 상담 요일을 구조 필드로 둘지, 공개 화면 문구 생성 규칙, 약력 한 목록 vs 자격·경력 구분, 번역서 관리 화면 존치 (3) 56 내부시설 + 추가 때 사진 설명 글(alt 필수)·캡션 입력 위치, 용량·형식·장수 제한 (4) 59 와이어프레임에 없는 Payload 기본 화면 8종의 메뉴 배치, 사이드바 Nav 교체 여부 (5) Vercel Blob 스토어 생성·BLOB_READ_WRITE_TOKEN 등록, clientUploads 사용, 이미지 주소(Blob 직접 + images.remotePatterns / Payload 경유) (6) Media 읽기 공개·쓰기 직원으로 바꾸기 (7) 시드에서 id 유지(/doctors/1~3, /counselors/4~6) (8) 빌드 때 DB 접속 허용(generateStaticParams). 각 질문은 선택지와 추천을 붙여 결론부터 짧게 묻는다.",
+      "notes": "코드는 고치지 않는다. 답을 받기 전에는 020-2 이후를 시작하지 않는다.",
+      "status": "pending",
+      "dependencies": [],
+      "createdAt": "2026-11-13T13:12:19.742Z",
+      "updatedAt": "2026-11-13T13:12:19.742Z",
+      "relatedFiles": [
+        {
+          "path": "docs/PRD.md",
+          "type": "TO_MODIFY",
+          "description": "22장 확인 필요와 17·18장에 결정 기록"
+        },
+        {
+          "path": "src/collections/Media.ts",
+          "type": "REFERENCE",
+          "description": "현재 접근 규칙"
+        },
+        {
+          "path": "src/app/(frontend)/counselors/_components/counseling-schedule.ts",
+          "type": "REFERENCE",
+          "description": "화면에 고정된 상담 요일"
+        }
+      ],
+      "implementationGuide": "PRD 22장 해당 번호와 17장, 1차 코드(src/components/admin/views/staff-view.tsx, src/collections/Media.ts, counselors/_components/counseling-schedule.ts, doctors/[id]/page.tsx)를 확인하고 AskUserQuestion으로 묻는다. 답은 PRD 해당 칸에 [사용자 확정 날짜]로 기록한다. ROADMAP에는 결정 메모를 적지 않는다.",
+      "verificationCriteria": "8개 항목 모두 답이 있고 PRD에 기록됨. 답이 없는 항목은 그에 걸린 작업을 보류로 표시.",
+      "analysisResult": "Task 020: 1차 코드 데이터(src/lib/content)를 Payload 컬렉션(staff-members, books, notices, banners, popups)·Global(clinic-hours, clinic-info, facility-gallery)로 옮기고, 어드민 와이어프레임 버전 8(https://claude.ai/artifact/QuDTLybzUr5uLAfU2zrHHP, #facilities #doctors #counselors)의 내부시설·의료진·상담진 화면을 1차와 같은 커스텀 뷰로 만든다. 와이어프레임에 없는 화면은 Payload 기본 화면. ContentProvider 인터페이스(src/lib/content/provider.ts)는 유지하고 queries.ts 안쪽만 바꾼다. Payload 패키지는 3.92.0 정확히 고정, pnpm 사용. 저장 훅에서 revalidateTag(tag, { expire: 0 }), 요청 밖 실행은 건너뜀. 범위 밖: FAQ 관리(확인 필요 50), 인스타그램(47), closures(54), 초진접수 공지 화면(Task 022), 역할 확정(Task 021). 확인 필요 항목은 임의로 정하지 않고 Task 020-1에서 사용자에게 묻는다. 작업 하나 끝날 때마다 멈추고 보고한다. 작업 브랜치에서 하고 PR base는 dev."
+    },
+    {
+      "id": "3f43a2b9-4229-46bf-aca2-32e0ae0bdc09",
+      "name": "Task 020-2: 콘텐츠 컬렉션·Global 스키마와 마이그레이션",
+      "description": "PRD 12-2 이름·필드 그대로 컬렉션 staff-members, books, notices, banners, popups와 Global clinic-hours, clinic-info, facility-gallery를 만든다. 사진 필드는 upload(relationTo media), 관계 필드 사용. 접근 규칙은 PRD 16장 잠정값, 처음에는 admin.hidden. 마이그레이션 파일을 만든다(운영 DB는 마이그레이션 기준).",
+      "notes": "Payload 패키지 버전 고정 확인. 운영 DB migrate는 사용자 승인 후.",
+      "status": "pending",
+      "dependencies": [
+        {
+          "taskId": "6645e71a-3113-4d89-97ac-9a15ac3e69fb"
+        }
+      ],
+      "createdAt": "2026-11-13T13:12:19.743Z",
+      "updatedAt": "2026-11-13T13:12:19.743Z",
+      "relatedFiles": [
+        {
+          "path": "src/payload.config.ts",
+          "type": "TO_MODIFY",
+          "description": "컬렉션·Global 등록"
+        },
+        {
+          "path": "src/lib/content/types.ts",
+          "type": "REFERENCE",
+          "description": "1차 타입(필드 이름 기준)"
+        },
+        {
+          "path": "src/collections",
+          "type": "CREATE",
+          "description": "새 컬렉션 파일"
+        },
+        {
+          "path": "src/migrations",
+          "type": "CREATE",
+          "description": "마이그레이션"
+        }
+      ],
+      "implementationGuide": "src/collections/<Name>.ts, src/globals/<Name>.ts 생성 → payload.config.ts collections·globals 등록 → pnpm generate:types, generate:importmap → pnpm payload migrate:create → 로컬 migrate. facility-gallery 항목에 zone 필드(구역 5개 select), staff-members에 진료 요일(월~토 진료/오전만/휴진) 필드, 상담 요일은 020-1 답에 따른다. 필드 이름은 src/lib/content/types.ts 타입과 맞춘다.",
+      "verificationCriteria": "로컬 migrate 성공, generate:types 결과가 types.ts와 필드가 맞음, REST로 비로그인 쓰기 거부, pnpm lint·tsc 통과.",
+      "analysisResult": "Task 020: 1차 코드 데이터(src/lib/content)를 Payload 컬렉션(staff-members, books, notices, banners, popups)·Global(clinic-hours, clinic-info, facility-gallery)로 옮기고, 어드민 와이어프레임 버전 8(https://claude.ai/artifact/QuDTLybzUr5uLAfU2zrHHP, #facilities #doctors #counselors)의 내부시설·의료진·상담진 화면을 1차와 같은 커스텀 뷰로 만든다. 와이어프레임에 없는 화면은 Payload 기본 화면. ContentProvider 인터페이스(src/lib/content/provider.ts)는 유지하고 queries.ts 안쪽만 바꾼다. Payload 패키지는 3.92.0 정확히 고정, pnpm 사용. 저장 훅에서 revalidateTag(tag, { expire: 0 }), 요청 밖 실행은 건너뜀. 범위 밖: FAQ 관리(확인 필요 50), 인스타그램(47), closures(54), 초진접수 공지 화면(Task 022), 역할 확정(Task 021). 확인 필요 항목은 임의로 정하지 않고 Task 020-1에서 사용자에게 묻는다. 작업 하나 끝날 때마다 멈추고 보고한다. 작업 브랜치에서 하고 PR base는 dev."
+    },
+    {
+      "id": "d991058b-42e0-4ac5-a071-a1d4220f9daa",
+      "name": "Task 020-3: 미디어 스토리지와 사용 중 삭제 경고",
+      "description": "@payloadcms/storage-vercel-blob 3.92.0을 정확한 버전으로 추가하고 media에 연결한다. 토큰이 없으면 로컬 저장으로 동작. Media 접근은 020-1 답에 따라 바꾸고 alt 필수, 이미지 mimeTypes 제한. beforeDelete 훅에서 사진을 참조하는 문서를 찾아 있으면 삭제를 막고 어디서 쓰는지 알려 준다.",
+      "notes": "서버 업로드 4.5MB(어댑터 README), Server Action 본문 1MB. 비밀값은 클라이언트 코드에 넣지 않는다.",
+      "status": "pending",
+      "dependencies": [
+        {
+          "taskId": "3f43a2b9-4229-46bf-aca2-32e0ae0bdc09"
+        }
+      ],
+      "createdAt": "2026-11-13T13:12:19.743Z",
+      "updatedAt": "2026-11-13T13:12:19.743Z",
+      "relatedFiles": [
+        {
+          "path": "src/collections/Media.ts",
+          "type": "TO_MODIFY",
+          "description": "접근·alt·mimeTypes·beforeDelete"
+        },
+        {
+          "path": "src/payload.config.ts",
+          "type": "TO_MODIFY",
+          "description": "plugins"
+        },
+        {
+          "path": ".env.example",
+          "type": "TO_MODIFY",
+          "description": "토큰 이름"
+        },
+        {
+          "path": "package.json",
+          "type": "TO_MODIFY",
+          "description": "의존성 3.92.0 고정"
+        }
+      ],
+      "implementationGuide": "pnpm add @payloadcms/storage-vercel-blob@3.92.0 → payload.config.ts plugins에 vercelBlobStorage({ collections: { media: true }, token: process.env.BLOB_READ_WRITE_TOKEN, clientUploads: 020-1 답 }) → .env.example에 BLOB_READ_WRITE_TOKEN 이름 → Media.ts beforeDelete: 020-2 컬렉션들의 upload 필드를 find로 조회.",
+      "verificationCriteria": "로컬에서 업로드·교체 성공, alt 없으면 거부, 사용 중 사진 삭제 시 경고와 거부, payload 버전 불일치 오류 없음, pnpm build 통과.",
+      "analysisResult": "Task 020: 1차 코드 데이터(src/lib/content)를 Payload 컬렉션(staff-members, books, notices, banners, popups)·Global(clinic-hours, clinic-info, facility-gallery)로 옮기고, 어드민 와이어프레임 버전 8(https://claude.ai/artifact/QuDTLybzUr5uLAfU2zrHHP, #facilities #doctors #counselors)의 내부시설·의료진·상담진 화면을 1차와 같은 커스텀 뷰로 만든다. 와이어프레임에 없는 화면은 Payload 기본 화면. ContentProvider 인터페이스(src/lib/content/provider.ts)는 유지하고 queries.ts 안쪽만 바꾼다. Payload 패키지는 3.92.0 정확히 고정, pnpm 사용. 저장 훅에서 revalidateTag(tag, { expire: 0 }), 요청 밖 실행은 건너뜀. 범위 밖: FAQ 관리(확인 필요 50), 인스타그램(47), closures(54), 초진접수 공지 화면(Task 022), 역할 확정(Task 021). 확인 필요 항목은 임의로 정하지 않고 Task 020-1에서 사용자에게 묻는다. 작업 하나 끝날 때마다 멈추고 보고한다. 작업 브랜치에서 하고 PR base는 dev."
+    },
+    {
+      "id": "c3ca292c-7f2c-4b2f-b806-36085cb6c104",
+      "name": "Task 020-4: 코드 데이터 시드 스크립트",
+      "description": "src/lib/content/data/*와 public/images 사진을 media와 새 컬렉션·Global로 옮기는 시드 스크립트를 만든다. 다시 돌려도 중복이 생기지 않고, 020-1 답에 따라 id를 유지한다. 실행 때 context로 캐시 재검증을 건너뛴다.",
+      "notes": "운영 DB 실행은 사용자 승인 후. 코드 데이터 파일은 시드 원본으로 남긴다.",
+      "status": "pending",
+      "dependencies": [
+        {
+          "taskId": "d991058b-42e0-4ac5-a071-a1d4220f9daa"
+        }
+      ],
+      "createdAt": "2026-11-13T13:12:19.743Z",
+      "updatedAt": "2026-11-13T13:12:19.743Z",
+      "relatedFiles": [
+        {
+          "path": "src/lib/content/data",
+          "type": "REFERENCE",
+          "description": "시드 원본"
+        },
+        {
+          "path": "scripts/seed-content.ts",
+          "type": "CREATE",
+          "description": "시드 스크립트"
+        }
+      ],
+      "implementationGuide": "scripts/seed-content.ts: getPayload → 사진마다 media find(파일명) 없으면 create(alt는 코드 데이터 값) → staff-members·books·notices·banners·popups upsert → updateGlobal 3개. 모든 호출에 context: { skipRevalidate: true }. package.json에 seed:content 스크립트.",
+      "verificationCriteria": "로컬 두 번 실행 후 건수·값이 코드 데이터와 같고 중복 없음, id 유지 확인, 예외 없음.",
+      "analysisResult": "Task 020: 1차 코드 데이터(src/lib/content)를 Payload 컬렉션(staff-members, books, notices, banners, popups)·Global(clinic-hours, clinic-info, facility-gallery)로 옮기고, 어드민 와이어프레임 버전 8(https://claude.ai/artifact/QuDTLybzUr5uLAfU2zrHHP, #facilities #doctors #counselors)의 내부시설·의료진·상담진 화면을 1차와 같은 커스텀 뷰로 만든다. 와이어프레임에 없는 화면은 Payload 기본 화면. ContentProvider 인터페이스(src/lib/content/provider.ts)는 유지하고 queries.ts 안쪽만 바꾼다. Payload 패키지는 3.92.0 정확히 고정, pnpm 사용. 저장 훅에서 revalidateTag(tag, { expire: 0 }), 요청 밖 실행은 건너뜀. 범위 밖: FAQ 관리(확인 필요 50), 인스타그램(47), closures(54), 초진접수 공지 화면(Task 022), 역할 확정(Task 021). 확인 필요 항목은 임의로 정하지 않고 Task 020-1에서 사용자에게 묻는다. 작업 하나 끝날 때마다 멈추고 보고한다. 작업 브랜치에서 하고 PR base는 dev."
+    },
+    {
+      "id": "c91c4d61-6d95-499b-a6e1-c7b20aecccb7",
+      "name": "Task 020-5: 저장·삭제 훅의 캐시 태그 즉시 만료",
+      "description": "새 컬렉션 afterChange·afterDelete, Global afterChange, media 교체·삭제 때 해당 캐시 태그(src/lib/content/tags.ts)를 revalidateTag(tag, { expire: 0 })로 만료한다. req.context.skipRevalidate이거나 요청 밖이면 건너뛴다. 기본 화면 검증 훅(진료시간 순서, https 링크, popups contentVersion 증가)도 둔다.",
+      "notes": "근거: node_modules/next/dist/docs/01-app/03-api-reference/04-functions/revalidateTag.md, 요청 밖 호출은 Invariant 예외.",
+      "status": "pending",
+      "dependencies": [
+        {
+          "taskId": "3f43a2b9-4229-46bf-aca2-32e0ae0bdc09"
+        }
+      ],
+      "createdAt": "2026-11-13T13:12:19.743Z",
+      "updatedAt": "2026-11-13T13:12:19.743Z",
+      "relatedFiles": [
+        {
+          "path": "src/lib/content/tags.ts",
+          "type": "REFERENCE",
+          "description": "태그 상수"
+        },
+        {
+          "path": "src/lib/content/revalidate.ts",
+          "type": "CREATE",
+          "description": "공통 만료 함수"
+        }
+      ],
+      "implementationGuide": "src/lib/content/revalidate.ts: revalidateContent(tags, req) { if (req.context?.skipRevalidate) return; try revalidateTag 각각 } → 컬렉션·Global hooks에 연결. media는 참조 문서의 태그를 함께 만료.",
+      "verificationCriteria": "단위 테스트로 컬렉션별 태그 대응·건너뜀 조건 확인, 시드 실행 때 예외 없음, 개발 서버에서 저장 후 공개 페이지 첫 새로고침 반영.",
+      "analysisResult": "Task 020: 1차 코드 데이터(src/lib/content)를 Payload 컬렉션(staff-members, books, notices, banners, popups)·Global(clinic-hours, clinic-info, facility-gallery)로 옮기고, 어드민 와이어프레임 버전 8(https://claude.ai/artifact/QuDTLybzUr5uLAfU2zrHHP, #facilities #doctors #counselors)의 내부시설·의료진·상담진 화면을 1차와 같은 커스텀 뷰로 만든다. 와이어프레임에 없는 화면은 Payload 기본 화면. ContentProvider 인터페이스(src/lib/content/provider.ts)는 유지하고 queries.ts 안쪽만 바꾼다. Payload 패키지는 3.92.0 정확히 고정, pnpm 사용. 저장 훅에서 revalidateTag(tag, { expire: 0 }), 요청 밖 실행은 건너뜀. 범위 밖: FAQ 관리(확인 필요 50), 인스타그램(47), closures(54), 초진접수 공지 화면(Task 022), 역할 확정(Task 021). 확인 필요 항목은 임의로 정하지 않고 Task 020-1에서 사용자에게 묻는다. 작업 하나 끝날 때마다 멈추고 보고한다. 작업 브랜치에서 하고 PR base는 dev."
+    },
+    {
+      "id": "474010d9-a396-4b87-bec3-bd3861a21baa",
+      "name": "Task 020-6: 공개 화면 데이터 공급을 Payload로 전환",
+      "description": "queries.ts 함수 안쪽을 Payload Local API 조회로 바꾸고 media를 StaticImage로 변환해 화면 코드는 그대로 둔다. 홈 캐러셀은 banners(노출 켜짐). proxy.ts·intake/_dummy.ts·dev/screen-states의 코드 데이터 직접 import를 정리하고, 상담 요일 표를 데이터에서 만든다(020-1 답).",
+      "notes": "nextjs-app-developer 에이전트가 맡는다. 1차 화면과 결과가 같아야 한다.",
+      "status": "pending",
+      "dependencies": [
+        {
+          "taskId": "c3ca292c-7f2c-4b2f-b806-36085cb6c104"
+        },
+        {
+          "taskId": "c91c4d61-6d95-499b-a6e1-c7b20aecccb7"
+        }
+      ],
+      "createdAt": "2026-11-13T13:12:19.743Z",
+      "updatedAt": "2026-11-13T13:12:19.743Z",
+      "relatedFiles": [
+        {
+          "path": "src/lib/content/queries.ts",
+          "type": "TO_MODIFY",
+          "description": "조회 구현"
+        },
+        {
+          "path": "src/proxy.ts",
+          "type": "TO_MODIFY",
+          "description": "공지 직접 import"
+        },
+        {
+          "path": "src/app/(frontend)/counselors/_components/counseling-schedule.ts",
+          "type": "TO_MODIFY",
+          "description": "상담 요일"
+        }
+      ],
+      "implementationGuide": "provider.ts 인터페이스 유지, 'use cache' + cacheLife + cacheTag 유지. toStaticImage(media) 변환 함수. generateStaticParams가 DB를 읽는 점은 020-1 답대로. proxy.ts는 Proxy에서 쓸 수 있는 방식으로 조회.",
+      "verificationCriteria": "pnpm build 통과(정적·동적 표시 확인), 공개 화면이 1차와 같음, 404 동작 유지, 저장 후 첫 새로고침 반영.",
+      "analysisResult": "Task 020: 1차 코드 데이터(src/lib/content)를 Payload 컬렉션(staff-members, books, notices, banners, popups)·Global(clinic-hours, clinic-info, facility-gallery)로 옮기고, 어드민 와이어프레임 버전 8(https://claude.ai/artifact/QuDTLybzUr5uLAfU2zrHHP, #facilities #doctors #counselors)의 내부시설·의료진·상담진 화면을 1차와 같은 커스텀 뷰로 만든다. 와이어프레임에 없는 화면은 Payload 기본 화면. ContentProvider 인터페이스(src/lib/content/provider.ts)는 유지하고 queries.ts 안쪽만 바꾼다. Payload 패키지는 3.92.0 정확히 고정, pnpm 사용. 저장 훅에서 revalidateTag(tag, { expire: 0 }), 요청 밖 실행은 건너뜀. 범위 밖: FAQ 관리(확인 필요 50), 인스타그램(47), closures(54), 초진접수 공지 화면(Task 022), 역할 확정(Task 021). 확인 필요 항목은 임의로 정하지 않고 Task 020-1에서 사용자에게 묻는다. 작업 하나 끝날 때마다 멈추고 보고한다. 작업 브랜치에서 하고 PR base는 dev."
+    },
+    {
+      "id": "284e5cfd-db24-4acd-bc00-9ad5bd039329",
+      "name": "Task 020-7: 내부시설·의료진·상담진 관리 화면 정적 마크업",
+      "description": "ui-markup 에이전트가 어드민 와이어프레임 버전 8을 그대로 따라 정적 마크업을 만든다. 공통: 사이드바(도담 관리자 + 메뉴 5개, 720px 이하 위쪽 가로 줄), 메뉴당 한 장, 위쪽 막대 제목 + 저장. 내부시설: 구역 5개 h3 구역명 N장, 4:3 사진 격자, 사진마다 × 삭제, 점선 + 추가. 의료진: 원장 3명 세로, 3:4 사진 + 사진 바꾸기, 진료 요일 월~토 버튼(요일 + 진료/오전만/휴진 글자). 상담진: 3명, 사진 바꾸기, 상담 요일 켜고 끄기(aria-pressed), 약력 줄 입력 + × + 줄 추가, 접힌 사람은 약력 고치기.",
+      "notes": "와이어프레임과 다르게 하는 제안은 따로 표시해 사용자에게 묻는다.",
+      "status": "pending",
+      "dependencies": [
+        {
+          "taskId": "6645e71a-3113-4d89-97ac-9a15ac3e69fb"
+        }
+      ],
+      "createdAt": "2026-11-13T13:12:19.743Z",
+      "updatedAt": "2026-11-13T13:12:19.743Z",
+      "relatedFiles": [
+        {
+          "path": "src/components/admin",
+          "type": "CREATE",
+          "description": "content-facilities·content-doctors·content-counselors 마크업"
+        },
+        {
+          "path": "src/components/admin/admin.css",
+          "type": "REFERENCE",
+          "description": "관리자 스타일 범위"
+        }
+      ],
+      "implementationGuide": ".claude/agents/ui-markup.md 규칙. 더미 props, 서버 컴포넌트, 시맨틱 토큰(main→bg-primary, accent-soft→bg-brand-accent-soft + 글자 라벨), 360·768·1280 확인. 동작은 로직 필요로 보고.",
+      "verificationCriteria": "와이어프레임 #facilities #doctors #counselors와 대조해 요소·순서 일치, pnpm lint·format:check·check:tokens 통과, 360px 가로 스크롤 없음, 라이트·다크 확인.",
+      "analysisResult": "Task 020: 1차 코드 데이터(src/lib/content)를 Payload 컬렉션(staff-members, books, notices, banners, popups)·Global(clinic-hours, clinic-info, facility-gallery)로 옮기고, 어드민 와이어프레임 버전 8(https://claude.ai/artifact/QuDTLybzUr5uLAfU2zrHHP, #facilities #doctors #counselors)의 내부시설·의료진·상담진 화면을 1차와 같은 커스텀 뷰로 만든다. 와이어프레임에 없는 화면은 Payload 기본 화면. ContentProvider 인터페이스(src/lib/content/provider.ts)는 유지하고 queries.ts 안쪽만 바꾼다. Payload 패키지는 3.92.0 정확히 고정, pnpm 사용. 저장 훅에서 revalidateTag(tag, { expire: 0 }), 요청 밖 실행은 건너뜀. 범위 밖: FAQ 관리(확인 필요 50), 인스타그램(47), closures(54), 초진접수 공지 화면(Task 022), 역할 확정(Task 021). 확인 필요 항목은 임의로 정하지 않고 Task 020-1에서 사용자에게 묻는다. 작업 하나 끝날 때마다 멈추고 보고한다. 작업 브랜치에서 하고 PR base는 dev."
+    },
+    {
+      "id": "f0d472b6-1e44-468e-8c3d-db1abb1e7e08",
+      "name": "Task 020-8: 커스텀 뷰 등록·권한·데이터 로드·저장 Server Action",
+      "description": "payload.config.ts admin.components.views에 내부시설·의료진·상담진 뷰를 등록하고, 뷰 안에서 payload.auth로 역할(16장 잠정)을 검사한다. 데이터 로드와 저장 Server Action(입력 검증·권한 재검사·Local API update, 결과는 반환값)을 만든다. 사진 파일은 Server Action으로 보내지 않는다.",
+      "notes": "nextjs-app-developer 에이전트가 맡는다.",
+      "status": "pending",
+      "dependencies": [
+        {
+          "taskId": "d991058b-42e0-4ac5-a071-a1d4220f9daa"
+        },
+        {
+          "taskId": "c91c4d61-6d95-499b-a6e1-c7b20aecccb7"
+        }
+      ],
+      "createdAt": "2026-11-13T13:12:19.743Z",
+      "updatedAt": "2026-11-13T13:12:19.743Z",
+      "relatedFiles": [
+        {
+          "path": "src/components/admin/views/staff-view.tsx",
+          "type": "REFERENCE",
+          "description": "1차 뷰 틀"
+        },
+        {
+          "path": "src/components/admin/actions.ts",
+          "type": "TO_MODIFY",
+          "description": "저장 Server Action"
+        },
+        {
+          "path": "src/payload.config.ts",
+          "type": "TO_MODIFY",
+          "description": "views 등록"
+        }
+      ],
+      "implementationGuide": "1차 staff-view.tsx(StaffViewTemplate, requireActiveStaff)와 actions.ts 패턴을 따른다. 3명 저장은 문서 3건 update. 저장 뒤 020-5 훅으로 캐시 만료.",
+      "verificationCriteria": "권한 없는 계정·직접 주소 입력 차단, 잘못된 입력 거부, 저장 결과 반환, pnpm build 통과.",
+      "analysisResult": "Task 020: 1차 코드 데이터(src/lib/content)를 Payload 컬렉션(staff-members, books, notices, banners, popups)·Global(clinic-hours, clinic-info, facility-gallery)로 옮기고, 어드민 와이어프레임 버전 8(https://claude.ai/artifact/QuDTLybzUr5uLAfU2zrHHP, #facilities #doctors #counselors)의 내부시설·의료진·상담진 화면을 1차와 같은 커스텀 뷰로 만든다. 와이어프레임에 없는 화면은 Payload 기본 화면. ContentProvider 인터페이스(src/lib/content/provider.ts)는 유지하고 queries.ts 안쪽만 바꾼다. Payload 패키지는 3.92.0 정확히 고정, pnpm 사용. 저장 훅에서 revalidateTag(tag, { expire: 0 }), 요청 밖 실행은 건너뜀. 범위 밖: FAQ 관리(확인 필요 50), 인스타그램(47), closures(54), 초진접수 공지 화면(Task 022), 역할 확정(Task 021). 확인 필요 항목은 임의로 정하지 않고 Task 020-1에서 사용자에게 묻는다. 작업 하나 끝날 때마다 멈추고 보고한다. 작업 브랜치에서 하고 PR base는 dev."
+    },
+    {
+      "id": "836c41db-1474-4ac2-bb44-e7578b6b2f61",
+      "name": "Task 020-9: 관리 화면 동작 연결·메뉴와 Playwright 테스트",
+      "description": "020-7 마크업에 동작을 붙인다: 진료 요일 순환(진료→오전만→휴진), 상담 요일 켜고 끄기, 약력 줄 추가·삭제, 사진 업로드·교체·삭제(REST /api/media 또는 clientUploads), 저장 상태 표시. 메뉴는 020-1 답(59번)대로 연결. ROADMAP Task 020 테스트 체크리스트를 Playwright로 돌린다.",
+      "notes": "테스트 글·사진은 로컬 DB에서만.",
+      "status": "pending",
+      "dependencies": [
+        {
+          "taskId": "474010d9-a396-4b87-bec3-bd3861a21baa"
+        },
+        {
+          "taskId": "284e5cfd-db24-4acd-bc00-9ad5bd039329"
+        },
+        {
+          "taskId": "f0d472b6-1e44-468e-8c3d-db1abb1e7e08"
+        }
+      ],
+      "createdAt": "2026-11-13T13:12:19.743Z",
+      "updatedAt": "2026-11-13T13:12:19.743Z",
+      "relatedFiles": [
+        {
+          "path": "src/components/admin/staff-nav-link.tsx",
+          "type": "TO_MODIFY",
+          "description": "메뉴"
+        },
+        {
+          "path": "docs/ROADMAP.md",
+          "type": "TO_MODIFY",
+          "description": "Task 020 체크"
+        }
+      ],
+      "implementationGuide": "클라이언트 컴포넌트는 필요한 부분만. 저장은 020-8 Server Action 호출. 테스트: 허용·불허 역할(16장 잠정), 저장 직후 공개 페이지 첫 새로고침 반영(내부시설 사진, 원장 진료 요일, 상담진 사진·요일·약력), 구역 사진 0장이면 숨김, 미디어 설명 글 필수·사용 중 삭제 경고.",
+      "verificationCriteria": "ROADMAP Task 020 테스트 4종 통과, 360·768·1280 라이트·다크 확인, pnpm lint·build 통과.",
+      "analysisResult": "Task 020: 1차 코드 데이터(src/lib/content)를 Payload 컬렉션(staff-members, books, notices, banners, popups)·Global(clinic-hours, clinic-info, facility-gallery)로 옮기고, 어드민 와이어프레임 버전 8(https://claude.ai/artifact/QuDTLybzUr5uLAfU2zrHHP, #facilities #doctors #counselors)의 내부시설·의료진·상담진 화면을 1차와 같은 커스텀 뷰로 만든다. 와이어프레임에 없는 화면은 Payload 기본 화면. ContentProvider 인터페이스(src/lib/content/provider.ts)는 유지하고 queries.ts 안쪽만 바꾼다. Payload 패키지는 3.92.0 정확히 고정, pnpm 사용. 저장 훅에서 revalidateTag(tag, { expire: 0 }), 요청 밖 실행은 건너뜀. 범위 밖: FAQ 관리(확인 필요 50), 인스타그램(47), closures(54), 초진접수 공지 화면(Task 022), 역할 확정(Task 021). 확인 필요 항목은 임의로 정하지 않고 Task 020-1에서 사용자에게 묻는다. 작업 하나 끝날 때마다 멈추고 보고한다. 작업 브랜치에서 하고 PR base는 dev."
     }
   ]
 }

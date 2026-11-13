@@ -26,6 +26,16 @@ const nextConfig: NextConfig = {
       { key: "Critical-CH", value: "Sec-CH-Prefers-Color-Scheme" },
     ];
     return [
+      // 공개 화면 웹 글꼴(public/fonts). 폴더 이름에 버전(v1)이 있어 바뀌지 않는 파일로 오래 저장하게 한다
+      {
+        source: "/fonts/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
       { source: "/admin", headers: clientHints },
       { source: "/admin/:path*", headers: clientHints },
       // Vercel 기본 주소(*.vercel.app)는 검색에서 뺀다. 병원 도메인만 검색에 나오게 한다(사용자 결정, robots.ts 와 같은 기준)

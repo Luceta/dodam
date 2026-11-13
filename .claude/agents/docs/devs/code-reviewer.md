@@ -61,7 +61,7 @@ Next.js 16.4는 학습 데이터와 API가 다르다. **기억으로 Next.js API
    - 루트 레이아웃 두 개(`(frontend)`, `(payload)`) 구조를 깨지 않았는가
    - `globals.css`를 `(frontend)/layout.tsx` 밖에서 import하지 않았는가
    - 경로 상수 파일이 생긴 뒤에는 공개 경로를 하드코딩하지 않고 그 파일을 쓰는가. 공개 화면에서 관리자 주소로 가는 링크가 없는가
-   - `/dev/*`, `/theme-preview` 같은 개발 전용 경로가 운영에서 열리지 않는가
+   - `/dev/*` 같은 개발 전용 경로가 운영에서 열리지 않는가
 
    **날짜·시간·상태**
    - 판단 기준이 항상 Asia/Seoul인가. `getHours()`·`getDay()`·`toLocaleDateString()`(시간대 미지정)처럼 서버 시간대를 따르는 API가 없는가
@@ -78,7 +78,7 @@ Next.js 16.4는 학습 데이터와 API가 다르다. **기억으로 Next.js API
    - Payload 패키지 4개 버전이 같은가, `npm` 대신 `pnpm`을 썼는가(`package-lock.json`이 다시 생기지 않았는가)
 
    **디자인 시스템·접근성**
-   - 시맨틱 토큰 클래스만 쓰는가. `#RRGGBB`, Tailwind 기본 팔레트(`zinc`, `gray`, `red` 등), `shadow-*`가 없는가(`theme-preview` 예외)
+   - 시맨틱 토큰 클래스만 쓰는가. `#RRGGBB`, Tailwind 기본 팔레트(`zinc`, `gray`, `red` 등), `shadow-*`가 없는가
    - `bg-accent`(hover 표면)와 `bg-brand-accent`(브랜드 강조)를 혼동하지 않았는가. `brand-accent`를 글자색으로 쓰지 않았는가
    - `bg-card`에 `border-border`가 함께 있는가. 입력란은 `border-input`인가
    - 글자 크기는 `text-display-1`~`text-caption`만, 간격은 `1 · 2 · 4 · 6 · 10 · 16`만, 모서리는 `rounded-sm|md|lg|xl`만 쓰는가

@@ -14,7 +14,7 @@ import {
 } from "@/lib/content/queries";
 import { isValidNoticeId } from "@/lib/ids";
 import { toKstDate } from "@/lib/kst";
-import { excerpt, noticesDescription, pageMetadata } from "@/lib/metadata";
+import { excerpt, pageMetadata } from "@/lib/metadata";
 
 // 공지 상세(F012). 이전 글은 같은 목록에서 바로 위(더 최신), 다음 글은 바로 아래(더 오래된) 공지다.
 // 없는 id·형식이 틀린 id·게시 전(미래 게시일) 공지는 첫 요청부터 404 다. 게시일은 요청 시점에 비교해야 해서
@@ -38,10 +38,14 @@ export async function generateMetadata({
   const found = await findVisibleNotice((await params).id);
   if (!found) return notFoundMetadata;
   const { notice } = found;
-  // 설명은 본문 앞부분이다. 본문이 없는 공지(제목만)는 공지 목록 소개 문장을 쓴다
+  // 설명은 본문 앞부분이다. 본문이 없는 공지(제목만)는 제목과 게시일을 쓴다.
+  // 공지 목록 소개 문장을 쓰면 본문 없는 공지끼리, 그리고 목록과 설명이 같아진다(F015 페이지별 고유 설명)
+  const date = toKstDate(notice.publishedAt).replaceAll("-", ".");
   return pageMetadata({
     title: notice.title,
-    description: notice.body.trim() ? excerpt(notice.body) : noticesDescription,
+    description: notice.body.trim()
+      ? excerpt(notice.body)
+      : excerpt(`${notice.title} · ${date} 공지`),
     path: `/notices/${notice.id}`,
     openGraph: { type: "article", publishedTime: notice.publishedAt },
   });
@@ -63,11 +67,12 @@ export default async function Page({ params }: PageProps<"/notices/[id]">) {
   const next = sorted[index + 1];
   const date = toKstDate(notice.publishedAt);
   const category = notice.category;
-  // 초진접수 공지는 초진 접수 게시판에서 들어오므로 위치 표시·목록 버튼도 그쪽으로 돌려보낸다
+  // 초진접수 공지는 초진 접수 게시판에서 들어오므로 위치 표시·목록 버튼도 그쪽으로 돌려보낸다.
+  // 공지사항 목록 페이지는 없으므로 일반 공지는 홈으로 돌려보낸다
   const list =
     category === "intake"
       ? { label: "초진 접수", href: "/intake" }
-      : { label: "공지사항", href: "/notices" };
+      : { label: "홈", href: "/" };
 
   return (
     <main
