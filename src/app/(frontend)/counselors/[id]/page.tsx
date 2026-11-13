@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { notFoundMetadata } from "@/components/site/not-found-content";
 import { getClinicInfo, getCounselors } from "@/lib/content/queries";
 import { counselorDescription, pageMetadata } from "@/lib/metadata";
 import { CounselorScreen } from "../_components/counselor-screen";
@@ -24,7 +25,8 @@ export async function generateMetadata({
     findCounselor(id),
     getClinicInfo(),
   ]);
-  if (!counselor) return { title: "상담진" };
+  // 없는 id 는 404 와 같은 제목을 준다(WCAG 2.4.2, 의료진 상세와 같다)
+  if (!counselor) return notFoundMetadata;
   return pageMetadata({
     title: `${counselor.name} 선생님 · 상담진`,
     description: counselorDescription(counselor, clinicInfo),

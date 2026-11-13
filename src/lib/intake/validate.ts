@@ -1,5 +1,5 @@
 // 초진 접수 글쓰기·수정의 입력 검증(PRD 11-1, 13-2). 서버가 다시 검사하는 기준이며 화면 검사와 같은 규칙이다.
-// 오류 문구는 원문이 없어 [대괄호] 자리 표시다(문구 마무리는 Task 017).
+// 오류 문구는 원문이 없어 사용자가 확인한 문구를 쓴다(2026-11-13, 확인 필요 30번). 동의 안내만 자리 표시다(확인 필요 4번).
 // 글 비밀번호 문구만 잠정으로 썼다(확인 필요 12번, 사용자 요청으로 작성 2026-11-06).
 import { isValidPublicId } from "../ids"
 import { PASSWORD_MIN_LENGTH } from "./policy"
@@ -83,41 +83,42 @@ export function validateIntakeForm(
   const isSecret = form.get("isSecret") !== null
   const submissionKey = text(form, "submissionKey")
 
-  if (!title) errors.title = "[제목 입력 안내 — 확인 필요]"
+  if (!title) errors.title = "제목을 입력해 주세요."
   else if (title.length > TITLE_MAX_LENGTH)
-    errors.title = `[제목 ${TITLE_MAX_LENGTH}자 이하 안내 — 확인 필요]`
+    errors.title = `제목은 ${TITLE_MAX_LENGTH}자 이하로 입력해 주세요.`
 
   if (options.mode === "new" && password.length < PASSWORD_MIN_LENGTH) {
     errors.password = `글 비밀번호를 ${PASSWORD_MIN_LENGTH}자 이상 입력해 주세요.`
   }
 
-  if (!name) errors.name = "[이름 입력 안내 — 확인 필요]"
+  if (!name) errors.name = "이름을 입력해 주세요."
   else if (name.length > NAME_MAX_LENGTH)
-    errors.name = "[이름 길이 안내 — 확인 필요]"
+    errors.name = `이름은 ${NAME_MAX_LENGTH}자 이하로 입력해 주세요.`
 
   const residentIdFront7 = normalizeResidentIdFront7(residentRaw)
   if (!residentIdFront7)
     errors.residentIdFront7 =
-      "[주민등록번호 앞 7자리 형식 안내(예: 900101-1) — 확인 필요]"
+      "주민등록번호 앞 7자리를 입력해 주세요. (예: 900101-1)"
 
-  if (!isValidPhone(phone)) errors.phone = "[전화번호 형식 안내 — 확인 필요]"
+  if (!isValidPhone(phone))
+    errors.phone = "전화번호를 확인해 주세요. (예: 010-1234-5678)"
 
   let preferredDoctor: number | undefined
   if (doctorRaw && doctorRaw !== "any") {
     const room = Number(doctorRaw)
     if (options.doctorRooms.includes(room)) preferredDoctor = room
-    else errors.preferredDoctor = "[희망 의사 선택 안내 — 확인 필요]"
+    else errors.preferredDoctor = "희망하는 의사 선생님을 다시 선택해 주세요."
   }
 
   if (memo.length > MEMO_MAX_LENGTH)
-    errors.memo = `[특이 사항 ${MEMO_MAX_LENGTH}자 이하 안내 — 확인 필요]`
+    errors.memo = `기타 특이 사항은 ${MEMO_MAX_LENGTH}자 이하로 입력해 주세요.`
 
   if (options.mode === "new" && !form.get("consent"))
     errors.consent = "[개인정보 수집·이용 동의 안내 — 확인 필요 4번]"
 
   // 멱등 키는 화면이 만든 무작위 값이다. 형식이 틀리면 직접 만든 요청이라 거절한다
   if (options.mode === "new" && !isValidPublicId(submissionKey))
-    errors.title ??= "[다시 시도 안내 — 확인 필요]"
+    errors.title ??= "화면을 새로 고친 뒤 다시 작성해 주세요."
 
   if (Object.keys(errors).length > 0) {
     return {

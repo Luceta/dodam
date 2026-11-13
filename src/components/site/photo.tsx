@@ -36,7 +36,10 @@ function Photo({
         alt={image.alt}
         fill
         sizes={sizes}
-        priority={priority}
+        // 첫 화면의 큰 사진: 미리 받고 우선순위를 높인다(Next 16 에서 priority 는 preload 로 바뀌었다, next 문서 image.md)
+        preload={priority}
+        fetchPriority={priority ? "high" : undefined}
+        loading={priority ? "eager" : undefined}
         className={cn("object-cover", position === "top" && "object-top")}
       />
     </div>

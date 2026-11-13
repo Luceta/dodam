@@ -1,0 +1,4 @@
+Noto Sans KR 과 Gowun Batang 은 SIL Open Font License 1.1 로 배포되는 글꼴입니다.
+출처: Google Fonts (https://fonts.google.com/noto/specimen/Noto+Sans+KR, https://fonts.google.com/specimen/Gowun+Batang)
+라이선스 전문: https://openfontlicense.org/open-font-license-official-text/
+파일은 Google Fonts 가 나눠 주는 조각(woff2)을 그대로 받아 이름만 바꾼 것입니다(2026-11-13).

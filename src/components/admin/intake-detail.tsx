@@ -52,7 +52,8 @@ function AdminIntakeDetail({
       value: raw ? (
         <a
           href={`tel:${raw.phone.replace(/\D/g, "")}`}
-          className="underline underline-offset-4"
+          // 누르는 대상 44px(PRD 6-1). 옆의 복사 버튼이 이미 44px 라 줄 높이는 그대로다
+          className="inline-flex min-h-11 items-center underline underline-offset-4"
         >
           {raw.phone}
         </a>
@@ -122,7 +123,7 @@ function AdminIntakeDetail({
               <dt className="text-label text-muted-foreground md:text-body">
                 {row.label}
               </dt>
-              <dd className="flex flex-wrap items-center gap-x-3 gap-y-2 break-words text-foreground">
+              <dd className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 wrap-anywhere text-foreground">
                 {row.value}
                 {row.copy ? (
                   <CopyValueButton label={row.label} value={row.copy} />

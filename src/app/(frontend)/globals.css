@@ -3,6 +3,52 @@
 @import "shadcn/tailwind.css";
 @import "./tokens.css";
 
+/* 공개 화면의 글꼴 이름. 웹 글꼴 선언은 화면을 막지 않게 따로 받으므로(src/components/site/font-loader.tsx)
+   받기 전에는 뒤의 기기 기본 글꼴로 보인다. 관리자 화면은 next/font 가 같은 변수를 정한다(src/lib/fonts.ts).
+   고정폭은 /theme-preview 의 색 값 표기에만 쓰여 기기 글꼴을 쓴다 */
+/* 웹 글꼴이 오기 전에 쓰는 기기 글꼴의 크기를 웹 글꼴 폭에 맞춘다. 맞추지 않으면 글꼴이 바뀌는 순간
+   줄바꿈이 달라져 아래 내용이 밀린다(홈 설명 글 2줄 → 3줄, 2026-11-13 실측).
+   값은 10개 화면 × 4개 폭에서 "글꼴이 바뀔 때 높이가 달라지는 글 요소 수"가 가장 적었던 값이다
+   (맞춤 없음 83개 · 107% 10개. 한글은 넓어지고 숫자·문장부호는 좁아져 0 이 되지는 않는다).
+   제목은 고운바탕 ÷ AppleMyungjo 폭 비율 0.89 다.
+   애플 기기(아이폰·맥)용이다. 그 글꼴이 없는 기기는 이 선언을 건너뛰고 뒤의 기본 글꼴을 쓴다
+   (안드로이드 기본 한글 글꼴은 Noto 계열이라 폭이 같다. 윈도 맑은 고딕은 재지 못해 맞추지 않았다). */
+@font-face {
+  font-family: "Dodam Sans Fallback";
+  font-weight: 400;
+  src: local("AppleSDGothicNeo-Regular"), local("Apple SD Gothic Neo");
+  size-adjust: 107%;
+}
+@font-face {
+  font-family: "Dodam Sans Fallback";
+  font-weight: 500;
+  src: local("AppleSDGothicNeo-Medium"), local("Apple SD Gothic Neo");
+  size-adjust: 107%;
+}
+@font-face {
+  font-family: "Dodam Sans Fallback";
+  font-weight: 600;
+  src: local("AppleSDGothicNeo-SemiBold"), local("Apple SD Gothic Neo");
+  size-adjust: 107%;
+}
+@font-face {
+  font-family: "Dodam Sans Fallback";
+  font-weight: 700;
+  src: local("AppleSDGothicNeo-Bold"), local("Apple SD Gothic Neo");
+  size-adjust: 107%;
+}
+@font-face {
+  font-family: "Dodam Serif Fallback";
+  src: local("AppleMyungjo");
+  size-adjust: 89%;
+}
+
+:root {
+  --font-sans: "Noto Sans KR", "Dodam Sans Fallback", system-ui, sans-serif;
+  --font-heading: "Gowun Batang", "Dodam Serif Fallback", serif;
+  --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 @layer base {
   * {
     /* outline-ring/50 은 바탕과 섞여 대비가 부족하다 — 불투명 ring(4.68)을 쓴다 */
