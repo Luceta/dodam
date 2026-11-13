@@ -9,6 +9,7 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 
+import { LoadingSpinner } from "@/components/site/loading-spinner";
 import { cn } from "@/lib/utils";
 
 // 오시는 길 본문을 지도와 함께 한 번에 보여 준다(사용자 결정 2026-11-13).
@@ -40,17 +41,29 @@ function MapReadyGate({
   return (
     <MapReadyContext value={markReady}>
       <noscript>
-        <style>{"[data-map-gate]{opacity:1!important}"}</style>
+        <style>
+          {
+            "[data-map-gate]{opacity:1!important}[data-map-gate-spinner]{display:none!important}"
+          }
+        </style>
       </noscript>
-      <div
-        data-map-gate
-        aria-busy={!ready || undefined}
-        className={cn(
-          "transition-opacity duration-300 motion-reduce:transition-none",
-          ready ? "opacity-100" : "opacity-0",
-        )}
-      >
-        {children}
+      <div className="relative">
+        {/* 지도를 0.4초 넘게 기다리면 본문 자리에 로딩 표시가 나타난다 */}
+        {!ready ? (
+          <div data-map-gate-spinner className="absolute inset-x-0 top-24">
+            <LoadingSpinner label="오시는 길" />
+          </div>
+        ) : null}
+        <div
+          data-map-gate
+          aria-busy={!ready || undefined}
+          className={cn(
+            "transition-opacity duration-300 motion-reduce:transition-none",
+            ready ? "opacity-100" : "opacity-0",
+          )}
+        >
+          {children}
+        </div>
       </div>
     </MapReadyContext>
   );

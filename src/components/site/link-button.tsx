@@ -2,6 +2,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import Link from "next/link"
 import type { ComponentProps } from "react"
 
+import { LinkPendingBar } from "@/components/site/link-pending-bar"
 import { cn } from "@/lib/utils"
 
 // 링크를 버튼 모양으로 그린다. 누르는 대상은 44px 이상(PRD 6-1).
@@ -32,13 +33,15 @@ type Variant = VariantProps<typeof linkButtonVariants>
 function LinkButton({
   variant,
   className,
+  children,
   ...props
 }: ComponentProps<typeof Link> & Variant) {
   return (
-    <Link
-      className={cn(linkButtonVariants({ variant }), className)}
-      {...props}
-    />
+    <Link className={cn(linkButtonVariants({ variant }), className)} {...props}>
+      {children}
+      {/* 다음 화면을 기다리는 동안(느린 망) 화면 맨 위 로딩 막대 */}
+      <LinkPendingBar />
+    </Link>
   )
 }
 

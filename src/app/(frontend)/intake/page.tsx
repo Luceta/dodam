@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
+import { LoadingSpinner } from "@/components/site/loading-spinner";
 import { visibleNotices } from "@/lib/content/notices";
 import {
   getClinicInfo,
@@ -28,7 +29,7 @@ const PAGE_SIZE = 10;
 // 초진 접수 목록(PRD 11-1, F013). 마감 스위치·접수 글·게시일이 지난 고정 공지를 요청마다 읽는다(PRD 13-2).
 // 목록에는 제목·가린 작성자·작성일·상태만 담는다(PRD 13-1). 쪽은 ?page= 로 고른다.
 // 제목·안내 4단계·마감 상자·게시판을 한 번에 그린다. 나눠서 그리면 게시판만 늦게 채워져 어색했다(사용자 결정 2026-11-13).
-// 기다리는 동안(데워진 상태 약 0.05초)은 본문을 비워 두고, 꼬리말이 위로 붙었다 내려가지 않게 높이만 잡는다.
+// 제목·안내 4단계·마감 상자·게시판을 한 경계에서 함께 그리고, 기다리는 동안 로딩 표시를 둔다.
 // 마감 스위치와 글 목록은 동시에 읽고, 마감 스위치는 요청마다 한 번만 읽는다(settings.ts).
 export default function Page({ searchParams }: PageProps<"/intake">) {
   return (
@@ -38,11 +39,9 @@ export default function Page({ searchParams }: PageProps<"/intake">) {
     >
       <Suspense
         fallback={
-          <div
-            role="status"
-            aria-label="초진 접수 불러오는 중"
-            className="min-h-[70vh]"
-          />
+          <div className="min-h-[70vh] pt-24">
+            <LoadingSpinner label="초진 접수" />
+          </div>
         }
       >
         <IntakeContent searchParams={searchParams} />
