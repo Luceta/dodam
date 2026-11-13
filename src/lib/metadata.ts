@@ -99,6 +99,6 @@ export function counselorDescription(member: StaffMember, info: ClinicInfo) {
   ].join(" · ")
 }
 
-/** 공지 목록 소개 문장(notices/page.tsx 머리 문구와 같다). 본문 없는 공지 상세도 쓴다 */
+/** 공지 목록 소개 문장(notices/page.tsx 머리 문구와 같다) */
 export const noticesDescription =
   "병원 운영·휴진 안내를 올립니다. 초진 접수 공지는 초진 접수 게시판 위에 있습니다."
