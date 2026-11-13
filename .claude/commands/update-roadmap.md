@@ -16,7 +16,7 @@ allowed-tools:
 
 # Claude 명령어: Update Roadmap
 
-`docs/ROADMAP.md`의 완료된 Task를 저장소에서 확인한 뒤 체크 표시로 갱신합니다. ROADMAP "개발 워크플로우 4. 로드맵 업데이트"를 매번 같은 절차로 실행하기 위한 명령어입니다.
+`docs/ROADMAP.md`의 완료된 Task를 저장소에서 확인한 뒤 체크 표시로 갱신합니다.
 
 ## 사용법
 
