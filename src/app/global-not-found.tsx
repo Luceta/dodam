@@ -2,8 +2,8 @@ import {
   NotFoundContent,
   notFoundMetadata,
 } from "@/components/site/not-found-content";
+import { FontLoader } from "@/components/site/font-loader";
 import { SiteShell } from "@/components/site/site-shell";
-import { fontVariables } from "@/lib/fonts";
 import { cn } from "@/lib/utils";
 import "./(frontend)/globals.css";
 
@@ -15,10 +15,10 @@ export const metadata = notFoundMetadata;
 
 export default function GlobalNotFound() {
   return (
-    <html
-      lang="ko"
-      className={cn("h-full", "antialiased", "font-sans", ...fontVariables)}
-    >
+    <html lang="ko" className={cn("h-full", "antialiased", "font-sans")}>
+      <head>
+        <FontLoader />
+      </head>
       <body className="min-h-full flex flex-col pb-14 xl:pb-0">
         <SiteShell>
           <NotFoundContent />

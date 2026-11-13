@@ -7,6 +7,9 @@ src/components/ui/
 src/app/(frontend)/globals.css
 src/app/(frontend)/tokens.css
 
+# 받아 온 웹 글꼴 선언(한 줄로 줄인 파일)
+public/fonts/
+
 # 잠금 파일·빌드 산출물
 pnpm-lock.yaml
 package-lock.json
