@@ -132,7 +132,8 @@ function IntakeBoard({
                         <span className="sr-only">비밀글</span>
                       </>
                     ) : null}
-                    <span className="truncate">{item.title}</span>
+                    {/* 띄어쓰기 없는 긴 제목이 표·카드를 화면 밖으로 밀지 않게 폭 0 에서 시작해 남는 자리만 쓴다 */}
+                    <span className="w-0 grow truncate">{item.title}</span>
                   </Link>
                 </ListCell>
                 <ListCell className="inline-block text-label text-muted-foreground md:table-cell md:text-body md:text-foreground">

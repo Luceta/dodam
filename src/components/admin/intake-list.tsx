@@ -65,16 +65,17 @@ function AdminIntakeList({
                 <ListCell className="inline-block text-label whitespace-nowrap text-muted-foreground md:table-cell md:text-body md:text-foreground">
                   {formatKstDateTime(item.receivedAt)}
                 </ListCell>
-                <ListCell className="order-first w-full md:order-none md:w-auto">
+                {/* 제목은 띄어쓰기가 없어도 칸 안에서 끊는다. 표에서는 칸이 한 글자 폭까지 줄지 않게 최소 폭을 둔다 */}
+                <ListCell className="order-first w-full md:order-none md:w-auto md:min-w-40">
                   {detailHref ? (
                     <Link
                       href={detailHref(item.publicId)}
-                      className="flex min-h-11 items-center text-foreground transition-colors hover:text-main-hover focus-visible:ring-2 focus-visible:ring-ring active:text-main-hover"
+                      className="flex min-h-11 items-center wrap-anywhere text-foreground transition-colors hover:text-main-hover focus-visible:ring-2 focus-visible:ring-ring active:text-main-hover"
                     >
                       {item.title}
                     </Link>
                   ) : (
-                    <span className="flex min-h-11 items-center">
+                    <span className="flex min-h-11 items-center wrap-anywhere">
                       {item.title}
                     </span>
                   )}

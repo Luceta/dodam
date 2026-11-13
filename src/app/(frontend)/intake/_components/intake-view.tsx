@@ -55,7 +55,7 @@ function IntakeLockedView({
         )}
       </h2>
       <p className="mt-2 flex flex-wrap items-center gap-x-3 text-label text-foreground">
-        <span className="font-medium">{view.title}</span>
+        <span className="min-w-0 font-medium wrap-anywhere">{view.title}</span>
         <StatusIndicator tone={intakeStatusTone[view.status]}>
           {intakeStatusLabel[view.status]}
         </StatusIndicator>
@@ -63,7 +63,7 @@ function IntakeLockedView({
       {view.isSecret ? null : (
         <dl className="mt-4 text-body">
           <dt className="text-label text-muted-foreground">기타 특이 사항</dt>
-          <dd className="mt-1 whitespace-pre-wrap break-words text-foreground">
+          <dd className="mt-1 whitespace-pre-wrap wrap-anywhere text-foreground">
             {view.memo ?? "—"}
           </dd>
         </dl>
@@ -142,7 +142,7 @@ function IntakeAuthorView({
   return (
     <SiteCard className="max-w-3xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-heading text-heading text-foreground">
+        <h2 className="min-w-0 font-heading text-heading wrap-anywhere text-foreground">
           {view.title}
         </h2>
         <StatusIndicator tone={intakeStatusTone[view.status]}>
@@ -162,7 +162,9 @@ function IntakeAuthorView({
               {row.label}
             </dt>
             {/* 값이 없는 선택 항목은 빈칸 대신 줄표를 둔다 */}
-            <dd className="break-words text-foreground">{row.value ?? "—"}</dd>
+            <dd className="min-w-0 wrap-anywhere text-foreground">
+              {row.value ?? "—"}
+            </dd>
           </div>
         ))}
       </dl>
