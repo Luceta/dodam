@@ -44,7 +44,15 @@
   - B. `next.config.ts`에 `experimental.turbopackFileSystemCacheForBuild: false`: `next build`가 Turbopack 파일 캐시를 쓰지 않는다. 로컬 빌드도 매번 처음부터 한다(근거: `node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/turbopackFileSystemCache.md`).
   - 참고: Next 문서(`turbopack.md` "Configuring webpack loaders")는 스타일시트를 변환하는 로더는 아직 지원하지 않는다고 적는데, 이 저장소는 `@tailwindcss/turbopack` 로더로 CSS를 처리한다(Tailwind 패키지 README의 사용법).
 
+## Vercel 프로젝트 설정 (2026-11-13 CLI 조회)
+
+- 팀 `lucetas-projects`, 프로젝트 `dodam`, Node.js 24.x. 운영 별칭 `dodam-nine.vercel.app`은 `main` 브랜치 배포다.
+- Fluid compute 켜짐(`resourceConfig.fluid: true`).
+- 함수 지역은 `icn1`(서울)이다. 처음에는 기본값 `iad1`(미국 워싱턴 D.C.)이었고, DB(Supabase)가 서울이라 2026-11-13 프로젝트 설정 `resourceConfig.functionDefaultRegions`를 `icn1`로 바꾸고 운영을 다시 배포했다(사용자 결정). 저장소에 `vercel.json`이 없어 프로젝트 설정이 기준이다. 지역 설정은 다시 배포해야 반영된다.
+- 응답 머리글 `x-vercel-id`의 앞부분(`icn1::…`)은 요청을 받은 엣지 위치라 함수 지역을 뜻하지 않는다.
+- 조회 명령(읽기 전용): `vercel project inspect dodam --scope lucetas-projects`, `vercel api /v9/projects/dodam --scope lucetas-projects`.
+
 ## 접속 IP (시도 제한·제출 제한)
 
 - `src/lib/intake/client-ip.ts`가 읽는다. production에서는 Vercel이 넣는 `x-real-ip`·`x-vercel-forwarded-for`만 믿고, 요청자가 정할 수 있는 `x-forwarded-for`는 개발에서만 쓴다. Vercel은 요청자가 보낸 `X-Forwarded-For`를 덮어쓴다(Vercel 문서 Request headers).
-- DNS를 Cloudflare 프록시(주황 구름)로 두면 Vercel이 보는 IP가 Cloudflare 것이 되어 IP별 한도가 여러 사람에게 함께 걸린다. 배포(Task 019) 때 DNS 전용으로 두거나, 프록시를 쓰면 IP 처리를 다시 정한다. IP를 알 수 없을 때도 글 단위 한도(`POST_MAX_FAILURES`)가 대입을 막는다.
+- DNS는 Cloudflare DNS 전용(회색 구름)으로 둔다(사용자 결정 2026-11-13). 프록시(주황 구름)로 바꾸면 Vercel이 보는 IP가 Cloudflare 것이 되어 IP별 한도가 여러 사람에게 함께 걸리므로, 그때는 IP 처리를 다시 정한다. IP를 알 수 없을 때도 글 단위 한도(`POST_MAX_FAILURES`)가 대입을 막는다.

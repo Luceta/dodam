@@ -15,7 +15,7 @@
 
 - **기술 기준**: Next.js 16.4.2 App Router(Cache Components, `partialPrefetching: false`), React 19.3, TypeScript 5, Tailwind CSS v4, shadcn/ui(base-nova, `@base-ui/react`), Lucide React, Payload CMS 3.92, PostgreSQL(`@payloadcms/db-postgres`), pnpm. 1차에는 추가 패키지 설치 없이 `node:crypto`로 암호화·해시를 처리한다(PRD 5장).
 - **근거 문서**: Next.js는 `node_modules/next/dist/docs/`와 `docs/guides/nextjs-16.4.2.md`, 컴포넌트는 `docs/guides/component-patterns.md`, 화면 색·글자·간격·접근성은 `docs/design-system/`(README, tokens.json, accessibility.md)을 따른다.
-- **와이어프레임**: 기준은 PRD가 가리키는 마지막 안이다 — 홈 J안(`HomeJ*`), 하위 페이지 G안(`…G*`), 진료 일정 팝업 E안(`SchedulePopupE*`), 화면 목록(`SiteMap`). 2차 어드민은 2026-11-13 확정 어드민 와이어프레임(버전 8)이 기준이고 이전 안 `AdminDashboard`·`AdminPopup`은 기준이 아니다(PRD 1장 표기 규칙, 17장). 이전 안(HomeC~I, …E)은 기준이 아니다(PRD 2장). 원본은 Claude Design 아티팩트 [도담 홈페이지 리뉴얼 와이어프레임](https://claude.ai/artifact/KHiKDLkr1mWmdwvQy9aiAe)이고 저장소에는 없다. `…Fix*` 수정본(HomeJFix, IntakeGFix, IntakeClosedGFix, IntakeViewGFix, SiteMapFix)이 PRD 21-2의 어긋남을 고친 최신본이다. 화면 Task의 `**디자인`** 줄에 해당 이름을 적는다.
+- **와이어프레임**: 기준은 PRD가 가리키는 마지막 안이다 — 홈 J안(`HomeJ`*), 하위 페이지 G안(`…G*`), 진료 일정 팝업 E안(`SchedulePopupE*`), 화면 목록(`SiteMap`). 2차 어드민은 2026-11-13 확정 어드민 와이어프레임(버전 8)이 기준이고 이전 안 `AdminDashboard`·`AdminPopup`은 기준이 아니다(PRD 1장 표기 규칙, 17장). 이전 안(HomeC~I, …E)은 기준이 아니다(PRD 2장). 원본은 Claude Design 아티팩트 [도담 홈페이지 리뉴얼 와이어프레임](https://claude.ai/artifact/KHiKDLkr1mWmdwvQy9aiAe)이고 저장소에는 없다. `…Fix*` 수정본(HomeJFix, IntakeGFix, IntakeClosedGFix, IntakeViewGFix, SiteMapFix)이 PRD 21-2의 어긋남을 고친 최신본이다. 화면 Task의 `**디자인`** 줄에 해당 이름을 적는다.
 - **1차 콘텐츠 운영**: 공지·팝업·휴진·진료시간·의료진·홈 사진 등은 코드 데이터로 두고 바꿀 때 재배포한다. Payload 콘텐츠 컬렉션은 1차에 만들지 않는다 [PRD 확정 21].
 - **범위 제외**: 환자 회원 기능, 접수 글 삭제(1차·2차 모두), 정원 자동 마감, 오늘접수 기능, 개인정보처리방침 페이지, 문자·알림 발송, 다국어(PRD 8장).
 - **배포**: Vercel Hobby로 시작하고 Hobby 단계에서는 가짜 데이터만 쓴다. 실제 접수 전 Pro 전환 또는 이전, DNS는 Cloudflare 예정(PRD 5장, 21-1 R1).
@@ -74,7 +74,7 @@
   - ✅ 각 경로의 빈 페이지와 `(frontend)` 공통 레이아웃 경계, 의료진 상세 탭별 주소(11-1)
   - ✅ 404: 어느 경로와도 맞지 않는 주소는 `app/global-not-found.tsx`(실험 기능), `notFound()` 호출 경로는 `(frontend)/not-found.tsx`(13-5, 확인 필요 32번)
   - ✅ 로딩·오류 화면 위치 방침과 `(frontend)/error.tsx`
-  - ✅ 시작 템플릿 홈을 빈 홈 골격으로 교체. `/theme-preview`는 배포 전 처리 **미정**
+  - ✅ 시작 템플릿 홈을 빈 홈 골격으로 교체.
   - ✅ 1차 어드민 화면(로그인, 초진접수 조회, 상세)은 Payload 관리자 안의 커스텀 뷰 자리로 지정. 관리자 주소는 확인 필요 3번
   - 결과: production에서 없는 주소와 목록에 없는 의료진 id(`/doctors/9`)가 첫 요청부터 404로 응답한다. 경로 표·검증 기록은 [`docs/route-table.md`](./route-table.md)가 기준이다.
 - **Task 003: 환경변수와 데이터베이스 실행 기반 확인** ✅ - 완료
@@ -130,7 +130,7 @@
 - **Task 007: 공개 페이지 UI 완성 (더미 데이터)** ✅ - 완료
   - **PRD**: F002~F012, F015~F017, 11-1
   - **선행**: Task 006
-  - **디자인**: [`docs/design-system/`](./design-system/README.md), 와이어프레임 `HomeJDesktop`·`HomeJMobile`·`SchedulePopupE`*(홈), `DoctorG*`, `CounselorG*`, `CareG*`, `ProgramsG*`, `FacilityG*`, `LocationG*`, `NoticesG*`·`NoticeDetailG*`, `FaqG*`, `NotFoundG*`
+  - **디자인**: [`docs/design-system/`](./design-system/README.md), 와이어프레임 `HomeJDesktop`·`HomeJMobile`·`SchedulePopupE`*(홈), `DoctorG`*, `CounselorG*`, `CareG*`, `ProgramsG*`, `FacilityG*`, `LocationG*`, `NoticesG*`·`NoticeDetailG*`, `FaqG*`, `NotFoundG*`
   - ✅ 홈 J안 순서(11-1 홈)대로 첫 화면·사진 캐러셀 자리·진료 일정 접힌 한 줄·치료 프로그램 카드 4장·의료진 카드 3장·처음 오시는 분께 카드 3장·도담 소식 3개·하단 문의 영역을 만든다. 진료 상태 표시 자리는 확인 필요 20번.
   - ✅ 의료진 상세(탭, 사진·소개·진료 요일 표·역서·약력 블록·다른 원장님 카드), 상담진(카드 3장·요일별 상담 표·연구소 카카오톡 버튼)을 만든다. 진료 요일 값은 확인 필요 24번.
   - ✅ 진료 안내(영역별 증상 목록), 치료 프로그램(01~04, 데스크톱 좌우 번갈아), 내부시설(구역 탭 5개·큰 사진·n / 전체·크게 보기)을 만든다. 검사·치료 장비 카드는 두지 않는다(사용자 결정 2026-11-02).
@@ -141,7 +141,7 @@
 - **Task 008: 초진 접수·1차 어드민 화면 UI 완성 (더미 데이터)** ✅ - 완료
   - **PRD**: F013, F020·F027·F030·F032(1차 부분), 11-1 초진 접수, 11-2
   - **선행**: Task 006
-  - **디자인**: [`docs/design-system/`](./design-system/README.md), 와이어프레임 `IntakeG`*·`IntakeClosedG*`(목록·마감 안내), `IntakeWriteG*`(글쓰기), `IntakeViewG*`(글 보기). 1차 어드민은 와이어프레임이 없다(PRD 11-2). 2차 `AdminDashboard`·`AdminPopup`은 1차 기준이 아니다
+  - **디자인**: [`docs/design-system/`](./design-system/README.md), 와이어프레임 `IntakeG`*·`IntakeClosedG`*(목록·마감 안내), `IntakeWriteG*`(글쓰기), `IntakeViewG*`(글 보기). 1차 어드민은 와이어프레임이 없다(PRD 11-2). 2차 `AdminDashboard`·`AdminPopup`은 1차 기준이 아니다
   - ✅ 초진 접수 목록: 소개, 접수 상태 상자, 진행 4단계, 확인 사항, 고정 공지 → 글 목록(PC 표, 모바일 카드 두 줄, 잠금 표시, 0건 안내), 44px 이상 글쓰기 버튼을 만든다. 상태 칸 노출 여부는 확인 필요 19번.
   - ✅ 마감 안내창("초진접수가 마감되었습니다", 다음 접수 일시, 확인 버튼)을 PC·모바일 동일하게 만든다.
   - ✅ 글쓰기(새 글·수정 모드): 수정 모드 주소는 PRD에 없어 이 Task에서 `/intake/[id]/edit`로 정했다(사용자 결정 2026-11-03). 안내 문구, 항목(제목·비밀글·글 비밀번호·이름·주민등록번호 앞 7자리·전화번호·희망 의사·기타 특이사항·동의와 전문 보기), 필드 오류 표시, 모바일 한 열을 만든다. 글 비밀번호 규칙 문구는 확인 필요 12번, 동의 문구는 확인 필요 4번.
@@ -277,7 +277,7 @@
     - ✅ 위 엣지 케이스 전부
   - 결과: 로컬 운영 빌드 기준이며 실행 내용과 기록 사항은 [`docs/screen-flow.md`](./screen-flow.md) 15장이 기준이다. 띄어쓰기 없는 긴 제목이 화면을 가로로 밀던 문제를 고쳤다. 배포 주소 회귀는 Task 019 항목이다.
 
-### Phase 4: 검색 노출·최적화·배포
+### Phase 4: 검색 노출·최적화·배포 ✅ - 완료
 
 모든 화면과 흐름이 연결된 뒤 검색 노출, 성능·접근성 점검, 배포를 진행한다. 실제 환자 접수 시작은 아래 차단 조건으로 따로 통제한다.
 
@@ -300,23 +300,23 @@
   - ✅ 키보드 이동·포커스 표시·화면 낭독기용 설명 글을 점검한다.
   - ✅ 모든 1차 화면이 6장 수락 기준을 충족하는지 점검 결과를 기록한다.
   - 결과: 로컬 운영 빌드 기준이며 측정 표는 [`docs/screen-flow.md`](./screen-flow.md) 17장이 기준이다. 글꼴 미리 받기를 끄고 로고 크기를 맞춰 화면 전송량이 2.1~2.3MB에서 0.6~0.9MB로 줄었다. 161개 조합 가로 스크롤 0, 우리 화면의 글자 대비는 모두 4.5 이상, 폼 오류 뒤 포커스는 첫 오류 칸으로 간다. 성능 수치 목표는 LCP 1.5초 이내, CLS 0.05 이하(안 되면 0.1 이하), Lighthouse 모바일 95점 이상으로 정했고(사용자 확정 2026-11-13) 배포 주소 측정은 Task 019다. 17-5의 항목은 결정을 기다린다. 직원 계정 화면은 재지 못했다.
-- **Task 019: 1차 배포 (가짜 데이터)** - 우선순위
+
+- **Task 019: 1차 배포 (가짜 데이터)** ✅ - 완료
   - **PRD**: 5장, 13-3, 14장, 21-1 R1, 22-1
   - **선행**: Task 016-1, 017, 018
   - ✅ Vercel Hobby에 배포하고 빌드·실행·로그를 확인한다. 이 단계에서는 가짜 데이터만 쓴다.
   - ✅ 배포 전에 Payload 마이그레이션 파일(`payload migrate:create`)을 만들어 커밋하고 운영 DB에 `payload migrate`로 반영한다. 개발 중에는 개발 서버의 자동 동기화(push)로 로컬 DB만 맞춘다(사용자 결정). 첫 파일은 push로 이미 만든 로컬 테이블과의 기준선 처리가 필요하다. 데이터 삭제·초기화 명령은 쓰지 않는다.
-  - [ ] 배포 전에 직원 계정을 먼저 만들어 Payload 첫 사용자 생성 화면이 열리지 않게 한다(확인 필요 2·3번). 배포 주소 `/admin`이 첫 사용자 생성 화면으로 열린다(계정 0명). 가장 먼저 처리한다.
-  - [ ] 운영 환경변수(비밀키 포함)를 설정하고 저장소·로그에 노출되지 않음을 확인한다.
-  - [ ] 배포 주소에서 Lighthouse 모바일로 홈·초진 접수·오시는 길을 재서 목표(LCP 1.5초 이내, CLS 0.05 이하, 성능 95점 이상)를 확인하고 미달이면 원인을 고친다.
-  - [ ] 첫 접속 지연을 줄인다: Vercel Fluid compute 를 켜 서버가 금방 꺼지지 않게 하고, DB 를 Vercel 함수와 같은 지역(서울 `icn1`)에 둔다. 서버가 다시 켜질 때 DB 연결·Payload 준비로 1~3초가 더 걸릴 수 있다(로컬 운영 빌드 첫 요청 2.8초). 배포 뒤 초진 접수·글쓰기 첫 요청 시간을 측정해 기록한다.
-  - [ ] DNS를 Cloudflare 프록시로 둘지 정한다. 프록시면 접속 IP가 Cloudflare 것이 되므로 시도·제출 제한의 IP 처리를 다시 확인한다([`docs/environment.md`](./environment.md)).
-  - [ ] 기존 주소 리디렉션, 검색 등록, 백업 담당 등 오픈 전후 운영 항목을 확인 필요 15번 답에 따라 처리한다(미정).
-  - [ ] `/theme-preview` 페이지를 배포 전에 남길지 삭제할지 정한다(**미정**).
-  - **테스트 체크리스트 (Playwright MCP)**
-    - [ ] 배포 주소에서 Task 016-1 방문자·직원 여정 회귀 통과
-    - ✅ 관리자 경로 검색 제외, 404 상태 코드 확인
-  - 점검: 배포 주소의 상태와 결정 항목은 [`docs/screen-flow.md`](./screen-flow.md) 18장이 기준이다. 배포된 코드는 Task 016-1·017·018 변경 전이라 Lighthouse와 여정 회귀는 다시 배포한 뒤에 한다.
-  - 결과: 1차 배포 완료(가짜 데이터). 공개 주소는 `https://dodam-nine.vercel.app`, 호스팅은 Vercel Hobby, 운영 DB는 Supabase `dodam`(서울)이고 마이그레이션 2개를 적용했다. 남은 항목은 위 체크 목록이며, 실제 환자 접수 시작 전 조건은 아래 "실제 환자 접수 시작 전 차단 조건"이 기준이다.
+  - ✅ 첫 사용자 만들기 흐름을 확인한다. 계정 0명 로컬 DB에서 첫 원장 계정을 만들고 로그인까지 확인했다(사용자 결정: 로컬로 확인). 운영 원장 계정은 오픈 전에 사용자가 만든다.
+  - ✅ 운영 환경변수(비밀키 포함)를 설정하고 저장소·로그에 노출되지 않음을 확인한다.
+  - ✅ Lighthouse 모바일로 홈·초진 접수·오시는 길을 재서 목표(LCP 1.5초 이내, CLS 0.05 이하, 성능 95점 이상)와 비교한다. 로컬 운영 빌드에서 쟀고 CLS 는 0, 점수와 LCP 는 미달이다(18-4). 개선은 dev 를 main 에 합쳐 배포한 뒤 배포 주소에서 다시 재고 따로 한다(사용자 결정).
+  - ✅ 첫 접속 지연을 줄인다: Vercel Fluid compute 를 켜 서버가 금방 꺼지지 않게 하고, DB 를 Vercel 함수와 같은 지역(서울 `icn1`)에 둔다. 배포 뒤 초진 접수·글쓰기 첫 요청 시간을 측정해 기록한다.
+  - ✅ DNS 방식을 정한다: Cloudflare 는 DNS 전용(회색 구름)으로 둔다(사용자 결정). 접속 IP 처리는 지금 코드 그대로다([`docs/environment.md`](./environment.md)).
+  - ✅ 개발용 `/theme-preview` 페이지를 지운다(사용자 결정).
+  - 기존 주소 리디렉션, 검색 등록, 백업 담당 등 오픈 전후 운영 항목(확인 필요 15번)은 아래 "실제 환자 접수 시작 전 차단 조건"으로 옮겼다(사용자 결정).
+  - **테스트 체크리스트 (Playwright)**
+    - ✅ Task 016-1 방문자·직원 여정 회귀 통과. 배포 주소는 운영 DB 에 테스트 글이 남아 로컬 운영 빌드에서 돌았다(사용자 결정).
+    - ✅ 관리자 경로 검색 제외, 404 상태 코드 확인(배포 주소)
+  - 결과: 공개 주소는 `https://dodam-nine.vercel.app`, 호스팅은 Vercel Hobby(함수 지역 서울, Fluid compute 켜짐), 운영 DB는 Supabase `dodam`(서울)이고 마이그레이션 2개를 적용했다. 점검 내용은 [`docs/screen-flow.md`](./screen-flow.md) 18장이 기준이다. 실제 환자 접수 시작 전 조건은 아래 "실제 환자 접수 시작 전 차단 조건"이 기준이다.
 
 ### 1차 배포 전 확인 필요 (PRD 22-1)
 
@@ -342,6 +342,8 @@
 - 8번: 새 사이트 접수 시작 시점
 - 10번: 암호화 키 운영
 - 11번: DB·파일 저장소 호스팅, 리전, 명의
+- 15번: 오픈 전후 운영(기존 주소 리디렉션·검색 등록·DB 백업 담당). 병원 도메인을 붙일 때 처리한다
+- 운영 원장 계정: 첫 사용자 만들기 화면이 열리지 않게 오픈 전에 만든다
 
 ## 2차 개발 — 1차 배포 후 별도 착수
 
