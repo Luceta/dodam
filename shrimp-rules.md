@@ -89,7 +89,7 @@
 | 색 토큰 값 | `docs/design-system/tokens.json` ↔ `src/app/(frontend)/tokens.css`(globals.css·admin.css 가 불러옴) ↔ `docs/design-system/accessibility.md`(대비 수치). 끝나면 `pnpm check:tokens` |
 | Payload 컬렉션·설정 | `src/payload.config.ts`, 생성 타입(`generate:types`), importMap(`generate:importmap`) |
 | 환경변수 추가 | `.env.example` |
-| PRD 변경 | `docs/ROADMAP.md`의 해당 Task |
+| PRD 변경 | `docs/ROADMAP.md`의 해당 Task, 의존성 표 |
 | ROADMAP 완료 표시 | 저장소에서 **실제로 확인한 것만** 체크한다 |
 | 패턴 문서와 코드가 어긋남 | 코드 변경과 같은 커밋에서 `docs/guides/component-patterns.md` 수정 |
 
