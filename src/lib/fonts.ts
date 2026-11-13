@@ -1,4 +1,4 @@
-import { Geist_Mono, Gowun_Batang, Noto_Sans_KR } from "next/font/google"
+import { Gowun_Batang, Noto_Sans_KR } from "next/font/google"
 
 // 관리자 화면(src/components/admin/views/staff-view.tsx) 전용이다. 공개 화면은 같은 글꼴을 public/fonts 에 두고
 // 화면을 막지 않게 받는다(src/components/site/font-loader.tsx). 공개 화면 파일에서 이 모듈을 불러오면
@@ -29,16 +29,5 @@ export const gowunBatang = Gowun_Batang({
   fallback: ["serif"],
 })
 
-// 고정폭: /theme-preview 의 색 값 표기에만 쓴다. 다른 화면에서 미리 받지 않게 한다
-export const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-  preload: false,
-})
-
 // 관리자 화면 바깥 틀에 붙일 폰트 변수 클래스.
-export const fontVariables = [
-  notoSansKr.variable,
-  gowunBatang.variable,
-  geistMono.variable,
-]
+export const fontVariables = [notoSansKr.variable, gowunBatang.variable]

@@ -284,5 +284,4 @@ shadcn 이 요구하는 사이드바·차트·오류·다크 토큰도 **새 색
 
 | 파일 | 사유 |
 |---|---|
-| `src/app/(frontend)/theme-preview/page.tsx` | 세 팔레트 **비교가 목적**이라 각 후보의 HEX를 직접 씁니다. 토큰을 쓰면 비교가 성립하지 않습니다 |
 | `src/app/(frontend)/page.tsx` | `create-next-app` 기본 페이지. 다시 작성할 파일 |

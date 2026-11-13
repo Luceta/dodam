@@ -49,7 +49,6 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 | 경로 | 위치 | 비고 |
 | --- | --- | --- |
 | `/` | `src/app/(frontend)/page.tsx` | Next.js 시작 템플릿. Task 002-2에서 빈 홈 골격으로 교체 |
-| `/theme-preview` | `src/app/(frontend)/theme-preview/page.tsx` | 세 팔레트를 나란히 비교하려고 만든 임시 페이지. **배포 전에 남길지 삭제할지 미정**이며 사용자가 이 상태로 두는 것을 승인했다. 건드리지 않는다 |
 | `/dev/screen-states` | `src/app/(frontend)/dev/screen-states/page.tsx` | Task 005 상태 검토 페이지(목록·상세·작성·마감 안내·빈 상태·오류 상태, 가짜 데이터). **개발 서버에서만 열린다.** production 빌드에서는 `notFound()`로 404이고 메타데이터도 비운다(`pnpm start`에서 404, 본문·제목 미노출 확인). 1차 어드민 화면은 넣지 않는다(screen-flow 7-2 B안) |
 | `/dev/side-bar-compare` | `src/app/(frontend)/dev/side-bar-compare/page.tsx` | 오른쪽 고정 바 모양 비교(짧은 라벨 한 줄 선택안, 이전 안, 아이콘만, 참고 사이트 단색). **개발 서버에서만 열린다.** production 빌드에서는 `notFound()`로 404이고 메타데이터도 비운다. 배포 전 처리 항목이 늘지 않는다. |
 | `/dev/intake-access-check` | `src/app/(frontend)/dev/intake-access-check/route.ts` | 글 비밀번호 확인·시도 제한·열람 토큰을 로컬 DB로 점검하는 Route Handler(Task 012-3). 부를 때마다 `[테스트]` 가짜 글 1건을 만든다(지우지 않음). **개발 서버에서만 열린다.** production 빌드에서는 404 |
@@ -92,7 +91,6 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 
 1. 공개 경로명: Task 002 실행 지시로 승인.
 2. `/doctors`: 사용자 지시로 목록 페이지를 만든다(위 4장 참고).
-3. `/theme-preview`: 건드리지 않고 "배포 전 처리 미정"으로 두는 것을 승인.
 
 ## 7. 로딩·오류 화면 위치 방침
 
@@ -127,7 +125,6 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 | `/intake/new` | 200 | |
 | `/admin` | 200 | Payload |
 | `/api/users` | 403 | Payload. 비로그인 접근 거부 |
-| `/theme-preview` | 200 | 미정 상태로 유지 |
 
 **설정 변경 기록 (확인 필요 32번 관련)**
 
