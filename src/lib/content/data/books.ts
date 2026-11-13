@@ -47,11 +47,4 @@ export const books: readonly Book[] = [
     status: "published",
     order: 4,
   },
-  {
-    id: 5,
-    title: "심상 다시 쓰기 : 이론과 실제",
-    translators: [2],
-    status: "upcoming",
-    order: 5,
-  },
 ]
