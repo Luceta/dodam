@@ -4,6 +4,7 @@ import Link from "next/link"
 import { ContactIcon } from "@/components/site/contact-icon"
 import { getContactLinks } from "@/components/site/contact-links"
 import { LinkButton } from "@/components/site/link-button"
+import { LinkPendingBar } from "@/components/site/link-pending-bar"
 import { intakeHref, navItems } from "@/components/site/nav-items"
 import { weekdayHoursLine } from "@/lib/content/hours"
 import { getClinicHours, getClinicInfo } from "@/lib/content/queries"
@@ -34,6 +35,7 @@ async function MobileMenuLinks() {
                   className="size-5 shrink-0 text-muted-foreground transition-colors group-hover/row:text-main-hover group-active/row:text-main-hover"
                   strokeWidth={1.5}
                 />
+                <LinkPendingBar />
               </Link>
             </li>
           ))}

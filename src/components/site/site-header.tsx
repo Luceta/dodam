@@ -2,6 +2,7 @@ import { Menu, X } from "lucide-react"
 import Link from "next/link"
 
 import { LinkButton } from "@/components/site/link-button"
+import { LinkPendingBar } from "@/components/site/link-pending-bar"
 import { MobileMenuCloser } from "@/components/site/mobile-menu-closer"
 import { MobileMenuLinks } from "@/components/site/mobile-menu-links"
 import { intakeHref, navItems } from "@/components/site/nav-items"
@@ -36,6 +37,7 @@ async function SiteHeader() {
               className="flex min-h-11 items-center rounded-lg px-3 text-label text-foreground transition-colors hover:text-main-hover active:text-main-hover focus-visible:ring-2 focus-visible:ring-ring"
             >
               {item.label}
+              <LinkPendingBar />
             </Link>
           ))}
           {/* 머리말에서는 보이는 높이만 36px 로 줄이고, 누르는 영역 44px 은 after 로 채운다 */}
