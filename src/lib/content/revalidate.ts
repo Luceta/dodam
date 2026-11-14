@@ -27,12 +27,14 @@ export const slugTags = {
   "clinic-hours": contentTags.clinicHours,
   "clinic-info": contentTags.clinicInfo,
   "facility-gallery": contentTags.facilityGallery,
+  // 다음 접수 일시·마감 안내문(getIntakeCopy). 접수 열림·마감(isOpen)은 캐시하지 않아 상관없다
+  "intake-settings": contentTags.intakeCopy,
 } as const satisfies Record<string, ContentTag>
 
 export type ContentSlug = keyof typeof slugTags
 export type ContentCollectionSlug = Exclude<
   ContentSlug,
-  "clinic-hours" | "clinic-info" | "facility-gallery"
+  "clinic-hours" | "clinic-info" | "facility-gallery" | "intake-settings"
 >
 export type ContentGlobalSlug = Exclude<ContentSlug, ContentCollectionSlug>
 

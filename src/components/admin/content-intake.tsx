@@ -3,18 +3,20 @@ import Link from "next/link"
 import { EmptyState } from "@/components/site/empty-state"
 import { ListCell, ListRow, ListTable } from "@/components/site/list-table"
 import { Pagination } from "@/components/site/pagination"
-import type { StaffMember } from "@/lib/content/types"
+import type { IsoDateTime, StaffMember } from "@/lib/content/types"
 import { doctorLabel } from "@/lib/intake/doctor-label"
 import type { AdminIntakeListItem, PublicId } from "@/lib/intake/types"
 import { formatKstDateTime } from "@/lib/kst"
 
 import { IntakeNoticeBox } from "./intake-notice-box"
 import type { AdminIntakeNotice } from "./intake-notice-input"
+import { IntakeSchedule } from "./intake-schedule"
 import { IntakeSwitch } from "./intake-switch"
 
 // 어드민 초진접수 화면(PRD 17-2 초진접수 조회, 어드민 와이어프레임 버전 8 #intake). 관리자 첫 화면(/admin)이다.
 // Payload 커스텀 뷰(views/intake-list-view.tsx)가 로그인·isActive 를 확인한 뒤 그린다. 활성 직원이면 역할과 상관없이 쓴다.
-// 위쪽에 접수 상태(색 점 + 글자)와 접수 마감하기·열기, 초진접수 공지 상자, 접수 글 표(마스킹 값만, 360px 카드형)를 둔다.
+// 위쪽에 접수 상태(색 점 + 글자)와 접수 마감하기·열기, 그 아래 다음 초진 접수 일시·마감 안내문 고치기(사용자 결정 2026-11-14),
+// 초진접수 공지 상자, 접수 글 표(마스킹 값만, 360px 카드형)를 둔다.
 // 접수 글 표는 와이어프레임대로 5열이다(중복 의심·작성자 수정 표시는 두지 않는다, 사용자 확정 2026-11-14).
 // 접수 글에는 수정·삭제가 없다. 필터·검색·처리 상태·엑셀은 Task 026 의 남은 항목이다.
 
@@ -28,6 +30,7 @@ const columns = [
 
 function AdminContentIntake({
   isOpen,
+  schedule,
   notices,
   items,
   doctors,
@@ -37,6 +40,12 @@ function AdminContentIntake({
 }: {
   /** 접수 열림 여부(intake-settings.isOpen) */
   isOpen: boolean
+  /** 다음 초진 접수 일시·마감 안내문(intake-settings). isPast 는 뷰가 요청 시점에 계산한다 */
+  schedule: {
+    nextOpenAt: IsoDateTime | null
+    isPast: boolean
+    closedNotice: string
+  }
   /** 구분이 초진접수인 공지, 최근 게시일 순 */
   notices: readonly AdminIntakeNotice[]
   /** 접수 일시 순으로 정렬해 넘긴다 */
@@ -55,6 +64,7 @@ function AdminContentIntake({
         </h1>
         <IntakeSwitch isOpen={isOpen} />
       </div>
+      <IntakeSchedule {...schedule} />
 
       <IntakeNoticeBox notices={notices} />
 

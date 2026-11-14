@@ -5,6 +5,7 @@ import {
   richTextToPlain,
   toBook,
   toClinicInfo,
+  toIntakeCopy,
   toPublishedNotice,
   toStaffMember,
   toStaticImage,
@@ -169,5 +170,32 @@ describe("toPublishedNotice", () => {
 describe("Global", () => {
   it("한 번도 저장되지 않은 Global 은 빈 값을 내보내지 않고 던진다", () => {
     expect(() => toClinicInfo({ id: 1, updatedAt: null })).toThrow(/시드/)
+  })
+})
+
+describe("toIntakeCopy", () => {
+  it("저장한 다음 접수 일시·마감 안내문을 쓰고 나머지는 코드 데이터", () => {
+    const copy = toIntakeCopy({
+      nextOpenAt: "2027-01-10T02:00:00.000Z",
+      closedNotice: "  1월 접수 안내  ",
+    })
+    expect(copy.nextOpenAt).toBe("2027-01-10T02:00:00.000Z")
+    expect(copy.closedNotice).toBe("1월 접수 안내")
+    expect(copy.formNotice).toContain("제목에는 개인정보를 쓰지 마세요")
+  })
+
+  it("한 번도 저장하지 않았거나 비었으면 일시는 null, 안내문은 기본 문장", () => {
+    const copy = toIntakeCopy({
+      isOpen: true,
+      nextOpenAt: null,
+      closedNotice: " ",
+    })
+    expect(copy.nextOpenAt).toBeNull()
+    expect(copy.closedNotice).toContain("증상이 위급한 경우")
+    expect(toIntakeCopy({}).nextOpenAt).toBeNull()
+  })
+
+  it("일시 형식이 틀리면 null(화면에 이상한 날짜를 보이지 않는다)", () => {
+    expect(toIntakeCopy({ nextOpenAt: "2027-01-10" }).nextOpenAt).toBeNull()
   })
 })

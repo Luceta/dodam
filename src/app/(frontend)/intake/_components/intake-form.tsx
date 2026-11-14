@@ -94,11 +94,20 @@ function IntakeForm({
         <h2 className="font-heading text-heading text-foreground">
           초진접수가 마감되었습니다
         </h2>
-        <p className="mt-3 text-body text-foreground">
-          다음 초진 접수는 <b>{formatKstDateTime(copy.nextOpenAt)}</b>
-          부터입니다.
-        </p>
-        <p className="mt-2 text-label text-muted-foreground">
+        {/* 다음 접수 일시가 없거나 지났으면 그 줄을 숨긴다(next-open.ts) */}
+        {copy.nextOpenAt ? (
+          <p className="mt-3 text-body text-foreground">
+            다음 초진 접수는 <b>{formatKstDateTime(copy.nextOpenAt)}</b>
+            부터입니다.
+          </p>
+        ) : null}
+        <p
+          className={
+            copy.nextOpenAt
+              ? "mt-2 text-label text-muted-foreground"
+              : "mt-3 text-body text-foreground"
+          }
+        >
           {copy.closedNotice}
         </p>
         <div className="mt-6">

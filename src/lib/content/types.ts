@@ -273,8 +273,13 @@ export type FacilityGallery = {
 // ---------------------------------------------------------------------------
 
 export type IntakeCopy = {
-  /** 다음 접수 일시. 화면 코드에 날짜를 직접 쓰지 않고 이 값에서 읽는다 */
-  nextOpenAt: IsoDateTime
+  /**
+   * 다음 접수 일시. 화면 코드에 날짜를 직접 쓰지 않고 이 값에서 읽는다.
+   * 직원이 관리자 초진접수 화면에서 고친다(intake-settings, 사용자 결정 2026-11-14: 2개월마다 바뀜). 정하지 않았으면 null.
+   * 지난 일시는 화면에 보이지 않게 요청 시점에 거른다(lib/intake/next-open.ts)
+   */
+  nextOpenAt: IsoDateTime | null
+  /** 마감 안내창의 안내문. 직원이 고치고, 비어 있으면 코드의 기본 문장 */
   closedNotice: string
   /** 글쓰기 화면 안내: 제목에 개인정보 금지, 대상 연령, 토요일 초진 불가 등 */
   formNotice: string

@@ -81,13 +81,15 @@ export function scheduleLines(
 
 /**
  * 초진 접수 한 줄. 마감일 때만 "지금은 접수 마감 · 다음 초진 접수 · {일시}부터"다.
+ * 다음 접수 일시가 없거나 지났으면(부르는 쪽이 next-open.ts 로 거른 값이 null) "지금은 접수 마감"만 둔다.
  * 열림 상태는 상태 상자처럼 줄을 두지 않는다(초진 접수 상태 상자와 같은 결정, 사용자 결정 2026-11-03).
  */
 export function intakeLine(
   isOpen: boolean,
-  nextOpenAt: IsoDateTime,
+  nextOpenAt: IsoDateTime | null,
 ): string | undefined {
-  return isOpen
-    ? undefined
-    : `지금은 접수 마감 · 다음 초진 접수 · ${formatKstDateTime(nextOpenAt)}부터`
+  if (isOpen) return undefined
+  return nextOpenAt
+    ? `지금은 접수 마감 · 다음 초진 접수 · ${formatKstDateTime(nextOpenAt)}부터`
+    : "지금은 접수 마감"
 }

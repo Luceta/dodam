@@ -6,6 +6,8 @@ import { Breadcrumb } from "@/components/site/breadcrumb";
 import { LoadingSpinner } from "@/components/site/loading-spinner";
 import { getClinicInfo, getIntakeCopy } from "@/lib/content/queries";
 import { readIntakeBoard } from "@/lib/intake/board";
+import { upcomingOpenAt } from "@/lib/intake/next-open";
+import { renderStamp } from "@/lib/render-stamp";
 import { pageMetadata } from "@/lib/metadata";
 import { FreshIntakeBoard } from "./_components/fresh-intake-board";
 import { IntakeStatusBox, IntakeSteps } from "./_components/intake-guide";
@@ -88,6 +90,8 @@ async function IntakeContent({
     getClinicInfo(),
     loadBoard(requested),
   ]);
+  // 지난 다음 접수 일시는 상태 상자·마감 안내창에 보이지 않게 요청 시점에 거른다(searchParams 를 읽은 뒤라 요청 시점이다)
+  const nextOpenAt = upcomingOpenAt(intakeCopy.nextOpenAt, renderStamp());
 
   // 기억한 화면이 다시 뜨면 FreshIntakeBoard 가 게시판 내용만 새로 받아 바꾼다
   return (
@@ -98,11 +102,11 @@ async function IntakeContent({
       initial={board}
       noticeAuthor={clinicInfo.clinicNames[0]}
       copy={{
-        nextOpenAt: intakeCopy.nextOpenAt,
+        nextOpenAt,
         closedNotice: intakeCopy.closedNotice,
       }}
       heading={<IntakeHeading />}
-      statusBox={<IntakeStatusBox nextOpenAt={intakeCopy.nextOpenAt} />}
+      statusBox={<IntakeStatusBox nextOpenAt={nextOpenAt} />}
       steps={<IntakeSteps />}
     />
   );

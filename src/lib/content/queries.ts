@@ -8,7 +8,6 @@
 import { cacheLife, cacheTag } from "next/cache"
 
 import { closures } from "./data/closures"
-import { intakeCopy } from "./data/intake-copy"
 import { getContentPayload } from "./payload-client"
 import {
   readActivePopups,
@@ -18,6 +17,7 @@ import {
   readClinicInfo,
   readFacilityGallery,
   readFaqs,
+  readIntakeCopy,
   readPublishedNoticeById,
   readPublishedNotices,
   readStaffMembers,
@@ -101,12 +101,16 @@ export async function getFacilityGallery() {
   return readFacilityGallery(await getContentPayload())
 }
 
-/** 코드 데이터(Payload 에 아직 없음. intake-settings 로 합치는 것은 Task 026) */
+/**
+ * 초진 접수 문구. 다음 접수 일시·마감 안내문은 intake-settings 에서(직원이 관리자 초진접수 화면에서 고침),
+ * 나머지는 코드 데이터에서 읽는다. 저장하면 intake-settings 훅이 태그를 비운다(revalidate.ts).
+ * 지난 다음 접수 일시는 여기서 거르지 않는다(캐시 안에서는 현재 시각을 쓰지 않는다). 보여 주는 쪽이 요청 시점에 거른다
+ */
 export async function getIntakeCopy() {
   "use cache"
   cacheLife("max")
   cacheTag(contentTags.intakeCopy)
-  return intakeCopy
+  return readIntakeCopy(await getContentPayload())
 }
 
 export async function getFaqs() {

@@ -4,7 +4,7 @@ import { FieldError } from "@/components/site/form-field"
 import { LoadingSpinner } from "@/components/site/loading-spinner"
 
 // 2차 콘텐츠 관리 화면(내부시설·의료진·상담진·자주 묻는 질문)이 같이 쓰는 저장 상태 표시(Task 024-3 에서 내부시설 화면에서 옮김).
-// 모양·문구는 Task 024-2 내부시설 화면 그대로다: 저장 중 로딩 표시(0.4초 넘게 걸릴 때만 보인다) → "저장했습니다."(role="status"),
+// 모양·문구는 Task 024-2 내부시설 화면 그대로다: 저장 중 로딩 표시(0.4초 넘게 걸릴 때만 보인다) → "저장했습니다."(role="status", 화면 낭독기에만),
 // 실패하면 위쪽 막대 아래에 문구(role="alert"). 훅을 쓰므로 클라이언트 컴포넌트에서만 불러온다.
 
 export type SaveState =
@@ -81,7 +81,7 @@ function usePendingFocus(busy: boolean) {
   }
 }
 
-// 저장 버튼 앞: 저장 중이면 로딩 표시, 끝나면 "저장했습니다."
+// 저장 버튼 앞: 저장 중이면 로딩 표시, 끝나면 화면 낭독기에만 "저장했습니다."
 function SaveStatus({
   saving,
   state,
@@ -93,9 +93,11 @@ function SaveStatus({
   label: string
 }) {
   if (saving) return <LoadingSpinner label={label} />
+  // "저장했습니다."는 화면에 글자로 보이지 않고 화면 낭독기에만 읽힌다(사용자 결정 2026-11-14:
+  // 위쪽 막대에 "+ 추가" 버튼이 있는 화면에서 글자가 끼면 버튼 줄이 깨진다). 실패 문구는 SaveFailure 가 보인다
   if (state.kind === "done")
     return (
-      <p role="status" className="text-label text-muted-foreground">
+      <p role="status" className="sr-only">
         저장했습니다.
       </p>
     )

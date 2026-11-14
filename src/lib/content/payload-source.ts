@@ -11,7 +11,9 @@
 import { convertLexicalToPlaintext } from "@payloadcms/richtext-lexical/plaintext"
 import type { Payload } from "payload"
 
+import { isIsoDateTime } from "../kst"
 import { counselingSchedulePhrase } from "./counseling"
+import { intakeCopy } from "./data/intake-copy"
 import type {
   Banner,
   Book,
@@ -22,6 +24,7 @@ import type {
   FacilityGallery,
   FacilityZone,
   Faq,
+  IntakeCopy,
   IsoDateTime,
   KstTime,
   NamedLink,
@@ -332,6 +335,25 @@ export function toClinicInfo(doc: Doc): ClinicInfo {
   }
 }
 
+/**
+ * 초진 접수 문구. 다음 접수 일시·마감 안내문은 intake-settings(직원이 고침)에서, 나머지는 코드 데이터에서 읽는다.
+ * Global 을 한 번도 저장하지 않았거나 칸이 비었으면 코드 기본값(일시는 null, 안내문은 기본 문장)을 쓴다.
+ * 접수 열림·마감(isOpen)은 여기 넣지 않는다. 그 값은 캐시하지 않고 요청마다 읽는다(lib/intake/settings.ts)
+ */
+export function toIntakeCopy(doc: Doc): IntakeCopy {
+  const nextOpenAt = doc.nextOpenAt
+  const closedNotice =
+    typeof doc.closedNotice === "string" ? doc.closedNotice.trim() : ""
+  return {
+    ...intakeCopy,
+    nextOpenAt:
+      typeof nextOpenAt === "string" && isIsoDateTime(nextOpenAt)
+        ? nextOpenAt
+        : null,
+    closedNotice: closedNotice || intakeCopy.closedNotice,
+  }
+}
+
 export function toFacilityGallery(doc: Doc): FacilityGallery {
   assertSaved(doc, "facility-gallery")
   const where = "facility-gallery"
@@ -440,6 +462,12 @@ export async function readClinicHours(payload: Payload) {
 export async function readClinicInfo(payload: Payload) {
   const doc = await payload.findGlobal({ slug: "clinic-info", depth: 0 })
   return toClinicInfo(doc as unknown as Doc)
+}
+
+export async function readIntakeCopy(payload: Payload) {
+  // intake-settings 는 REST 읽기를 막아 두었다. 서버 코드는 Local API(overrideAccess 기본 true)로 읽는다
+  const doc = await payload.findGlobal({ slug: "intake-settings", depth: 0 })
+  return toIntakeCopy(doc as unknown as Doc)
 }
 
 export async function readFacilityGallery(payload: Payload) {

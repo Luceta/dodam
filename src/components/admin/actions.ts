@@ -12,6 +12,11 @@ import {
   type StaffRole,
 } from "@/lib/staff"
 
+import {
+  parseIntakeSchedule,
+  type IntakeScheduleField,
+} from "./intake-schedule-input"
+
 // 접수 마감 스위치 저장(PRD 11-2, 13-2). 로그인한 활성 직원만 바꿀 수 있다(IntakeSettings.access.update 도 같은 규칙).
 // 공개 화면은 스위치를 서버에서 요청마다 읽는다(settings.ts, 서버 캐시 없음). 게시판을 이미 본 방문자의 브라우저는 이전 화면을 기억하지만(intake/page.tsx), 다시 들어올 때 내용을 새로 받고 글쓰기를 누를 때도 서버에 다시 묻는다. 바꾼 기록은 남기지 않는다(PRD 13-3).
 export async function setIntakeOpen(
@@ -28,6 +33,36 @@ export async function setIntakeOpen(
     depth: 0,
   })
   return { ok: true, isOpen: saved.isOpen !== false }
+}
+
+// 다음 초진 접수 일시·마감 안내문 저장(사용자 결정 2026-11-14: 2개월마다 바뀌어 직원이 관리자 초진접수 화면에서 고친다).
+// 접수 열기·마감과 같은 권한(로그인한 활성 직원 모두, PRD 16장)이다. intake-settings 의 다른 칸(isOpen)은 건드리지 않는다.
+// 저장하면 intake-settings 훅이 공개 화면 캐시(getIntakeCopy)를 비워 첫 새로고침에 반영된다.
+// 입력값은 로그에 남기지 않는다.
+export async function saveIntakeSchedule(input: {
+  nextOpenAt: string
+  closedNotice: string
+}): Promise<
+  { ok: true } | { ok: false; message: string; field?: IntakeScheduleField }
+> {
+  try {
+    const payload = await getIntakePayload()
+    const { user } = await payload.auth({ headers: await headers() })
+    if (!isActiveStaff(user))
+      return { ok: false, message: "다시 로그인해 주세요." }
+    const parsed = parseIntakeSchedule(input, Date.now())
+    if (!parsed.ok) return parsed
+    await payload.updateGlobal({
+      slug: "intake-settings",
+      data: parsed.value,
+      user,
+      overrideAccess: false,
+      depth: 0,
+    })
+    return { ok: true }
+  } catch {
+    return { ok: false, message: "저장하지 못했습니다. 다시 시도해 주세요." }
+  }
 }
 
 // 원장 전용 관리자 계정 화면의 저장(사용자 결정 2026-11-07). 로그인한 활성 원장만 쓸 수 있다.
