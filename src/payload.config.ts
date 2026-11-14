@@ -4,15 +4,26 @@ import sharp from 'sharp'
 import { buildConfig } from 'payload'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { postgresAdapter } from '@payloadcms/db-postgres'
+import { vercelBlobStorage } from '@payloadcms/storage-vercel-blob'
 
 import { AuditLogs } from './collections/AuditLogs'
+import { Banners } from './collections/Banners'
+import { Books } from './collections/Books'
+import { Faqs } from './collections/Faqs'
 import { IntakeRateLimits } from './collections/IntakeRateLimits'
 import { IntakeRequestRevisions } from './collections/IntakeRequestRevisions'
 import { IntakeRequests } from './collections/IntakeRequests'
 import { Media } from './collections/Media'
+import { Notices } from './collections/Notices'
+import { Popups } from './collections/Popups'
+import { StaffMembers } from './collections/StaffMembers'
 import { Users } from './collections/Users'
+import { hasStaffRole } from './collections/staff-access'
+import { ClinicHours } from './globals/ClinicHours'
+import { ClinicInfo } from './globals/ClinicInfo'
+import { FacilityGallery } from './globals/FacilityGallery'
 import { IntakeSettings } from './globals/IntakeSettings'
-import { getCoreEnv } from './lib/env'
+import { getBlobToken, getCoreEnv } from './lib/env'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -82,8 +93,15 @@ export default buildConfig({
     IntakeRequestRevisions,
     IntakeRateLimits,
     AuditLogs,
+    // 2차 콘텐츠(PRD 12-2, 18장). 기본 화면은 메뉴에서 숨기고 커스텀 화면으로만 고친다(src/collections/content-fields.ts)
+    StaffMembers,
+    Books,
+    Notices,
+    Banners,
+    Popups,
+    Faqs,
   ],
-  globals: [IntakeSettings],
+  globals: [IntakeSettings, ClinicHours, ClinicInfo, FacilityGallery],
   editor: lexicalEditor(),
   // 비어 있으면 빈 값으로 실행하지 않고 변수 이름을 알리는 오류로 멈춘다 (src/lib/env.ts)
   secret: payloadSecret,
@@ -99,5 +117,23 @@ export default buildConfig({
     },
   }),
   sharp,
-  plugins: [],
+  plugins: [
+    // 사진 저장소(PRD 19장 미디어, 사용자 확정 2026-11-14). 토큰이 없으면 플러그인이 스스로 꺼지고
+    // media 는 로컬 디스크(media/, git 제외)에 저장된다. 로컬 개발·검증은 이 경로다.
+    vercelBlobStorage({
+      token: getBlobToken(),
+      collections: {
+        // 공개 화면이 Payload(/api/media/file/...)를 거치지 않고 Blob 주소를 바로 읽게 한다.
+        // media 읽기는 원래 공개라 Payload 접근 검사를 건너뛰어도 막을 것이 없다
+        media: { disablePayloadAccessControl: true },
+      },
+      // 브라우저가 Blob 으로 바로 올린다(서버 경유 4.5MB 한도 회피). 서버는 짧은 업로드 허가만 내준다.
+      // 기본 허가 규칙은 "로그인했는가"뿐이라 media 쓰기와 같게 활성 원장·관리자만 허가한다
+      clientUploads: {
+        access: ({ req }) => hasStaffRole(req.user, ['director', 'manager']),
+      },
+      // 토큰이 있을 때만 생기는 prefix·_objectKey 칸을 없을 때도 만들어 로컬·운영 DB 스키마를 같게 둔다
+      alwaysInsertFields: true,
+    }),
+  ],
 })

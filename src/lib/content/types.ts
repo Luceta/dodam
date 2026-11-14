@@ -80,8 +80,15 @@ export type StaffMember = {
   title: string
   /** 진료실 번호(의사) */
   roomNumber?: number
-  /** 상담 요일 문구(상담). 예: "월, 금요일 검사 및 상담" */
+  /**
+   * 상담 요일 문구(상담). 예: "월, 금요일 검사 및 상담".
+   * 2차에는 저장하지 않고 counselingDays·offersTesting 에서 만든다(src/lib/content/counseling.ts)
+   */
   schedule?: string
+  /** 상담 요일(상담, 2차). 1차 코드 데이터에는 없고 상담진 화면 표는 이 값에서 만든다 */
+  counselingDays?: readonly Weekday[]
+  /** 심리검사 담당 여부(상담, 2차). 켜면 요일 표 칸이 "검사·상담" */
+  offersTesting?: boolean
   photo: StaticImage
   /** 한 줄 약력(홈 카드·다른 원장님 카드) */
   summary: string

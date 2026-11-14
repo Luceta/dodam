@@ -16,6 +16,21 @@ const nextConfig: NextConfig = {
       validationLevel: "manual-warning",
     },
   },
+  // 2차 사진(media)은 Vercel Blob 공개 주소(https://<스토어 id>.public.blob.vercel-storage.com/...)에 있고
+  // 공개 화면이 이 주소를 next/image 로 바로 읽는다(PRD 19장 미디어). 주소 형식은
+  // @payloadcms/storage-vercel-blob 가 토큰에서 스토어 id 를 읽어 만든다. 스토어 id 는 토큰 값이라 여기 적지 않고
+  // 한 단계 하위 도메인(*)만 허용한다. 쿼리 문자열과 다른 포트는 막는다
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "*.public.blob.vercel-storage.com",
+        port: "",
+        pathname: "/**",
+        search: "",
+      },
+    ],
+  },
   cacheComponents: true,
   partialPrefetching: false,
   // Payload 관리자는 서버에서 Sec-CH-Prefers-Color-Scheme 헤더로 첫 화면의 테마를 정한다.
