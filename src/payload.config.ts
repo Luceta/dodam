@@ -44,6 +44,29 @@ export default buildConfig({
             '/components/admin/views/staff-accounts-view#StaffAccountsView',
           path: '/staff',
         },
+        // 2차 어드민 화면(ROADMAP Task 020·021): 지금은 더미 데이터로 화면 모양만 연결했다. 동작은 Task 024·026
+        contentIntake: {
+          Component: '/components/admin/views/content-views#ContentIntakeView',
+          path: '/intake-next',
+        },
+        contentFacilities: {
+          Component:
+            '/components/admin/views/content-views#ContentFacilitiesView',
+          path: '/facilities',
+        },
+        contentDoctors: {
+          Component: '/components/admin/views/content-views#ContentDoctorsView',
+          path: '/doctors',
+        },
+        contentCounselors: {
+          Component:
+            '/components/admin/views/content-views#ContentCounselorsView',
+          path: '/counselors',
+        },
+        contentFaq: {
+          Component: '/components/admin/views/content-views#ContentFaqView',
+          path: '/faq',
+        },
       },
       afterNavLinks: ['/components/admin/staff-nav-link#StaffNavLink'],
     },
