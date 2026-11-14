@@ -2,17 +2,26 @@
 
 import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
 import { headers } from "next/headers"
+import type { Payload, PayloadRequest } from "payload"
 
-import { isActiveStaff } from "@/collections/staff-access"
+import {
+  canManageStaffAccounts,
+  isActiveStaff,
+} from "@/collections/staff-access"
 import { isValidPublicId } from "@/lib/ids"
 import { getIntakePayload } from "@/lib/intake/access"
 import { clearIntakeReply, writeIntakeReply } from "@/lib/intake/admin"
 import { parseReplyBody } from "@/lib/intake/reply"
 import {
   checkDeleteAccount,
+  checkRoleChange,
+  checkTemporaryPassword,
   createStaffUser,
+  isAssignableRole,
   type DeleteRefusal,
+  type RoleChangeRefusal,
   type StaffRole,
+  type TemporaryPasswordRefusal,
 } from "@/lib/staff"
 
 import {
@@ -121,13 +130,13 @@ export async function saveIntakeSchedule(input: {
 }
 
 // 원장 전용 관리자 계정 화면의 저장(사용자 결정 2026-11-07). 로그인한 활성 원장만 쓸 수 있다.
-// 화면에서 새로 만드는 계정은 관리자·원장뿐이다(직원 역할은 만들지 않는다).
+// 화면에서 새로 만드는 계정의 역할은 staff.ts assignableRoles(관리자·원장)뿐이다.
 // Users 의 접근 규칙은 만들기·남의 계정 바꾸기를 막아 두었으므로, 여기서 원장인지 확인한 뒤 overrideAccess 로 바꾼다.
 // 비밀번호·입력값은 로그에 남기지 않고 응답에도 담지 않는다.
 async function requireDirector() {
   const payload = await getIntakePayload()
   const { user } = await payload.auth({ headers: await headers() })
-  if (!isActiveStaff(user) || user?.role !== "director") return null
+  if (!canManageStaffAccounts(user) || !user) return null
   return { payload, user }
 }
 
@@ -140,9 +149,7 @@ export async function createStaffAccount(input: {
   try {
     const auth = await requireDirector()
     if (!auth) return { ok: false }
-    if (input.role !== "manager" && input.role !== "director") {
-      return { ok: true, result: "invalid" }
-    }
+    if (!isAssignableRole(input.role)) return { ok: true, result: "invalid" }
     const result = await createStaffUser(auth.payload, {
       email: String(input.email ?? ""),
       name: String(input.name ?? ""),
@@ -156,62 +163,85 @@ export async function createStaffAccount(input: {
   }
 }
 
+// 계정 지우기·역할 바꾸기·임시 비밀번호 정하기는 한 트랜잭션 안에서 계정 잠금을 먼저 잡고 한다.
+// 원장 둘이 동시에 서로를 지우거나 관리자로 바꿔 원장이 0명이 되지 않게, 동시에 들어온 요청은 앞의 요청이 끝난 뒤의 원장 수를 센다.
+// run 이 ok 를 돌려주면 저장하고, 거절하거나 오류가 나면 되돌린다.
+const STAFF_ACCOUNT_LOCK_KEY = 72_011_070
+
+type AccountReq = Partial<PayloadRequest>
+
+async function withStaffAccountLock<T extends { ok: boolean }>(
+  payload: Payload,
+  run: (req: AccountReq) => Promise<T>,
+): Promise<T | { ok: false }> {
+  const transactionID = await payload.db.beginTransaction().catch(() => null)
+  if (transactionID === null) return { ok: false }
+  const req: AccountReq = { transactionID }
+  try {
+    const adapter = payload.db as unknown as PostgresAdapter
+    const tx = adapter.sessions[await transactionID]?.db ?? adapter.drizzle
+    // 트랜잭션이 끝날 때 풀리는 잠금
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(${STAFF_ACCOUNT_LOCK_KEY})`,
+    )
+    const result = await run(req)
+    if (result.ok) await payload.db.commitTransaction(transactionID)
+    else await payload.db.rollbackTransaction(transactionID)
+    return result
+  } catch {
+    await payload.db.rollbackTransaction(transactionID).catch(() => {})
+    return { ok: false }
+  }
+}
+
+/** 대상 계정과 지금 활성 원장 수(대상 포함). 대상이 없으면 null */
+async function findAccountTarget(
+  payload: Payload,
+  userId: number,
+  req: AccountReq,
+) {
+  const [target, { totalDocs: activeDirectorCount }] = await Promise.all([
+    payload
+      .findByID({
+        collection: "users",
+        id: userId,
+        overrideAccess: true,
+        depth: 0,
+        req,
+      })
+      .catch(() => null),
+    payload.count({
+      collection: "users",
+      where: {
+        role: { equals: "director" },
+        isActive: { not_equals: false },
+      },
+      overrideAccess: true,
+      req,
+    }),
+  ])
+  return target ? { target, activeDirectorCount } : null
+}
+
 // 그만둔 관리자 계정을 지운다(사용자 결정 2026-11-07). 세션은 함께 지워지고(ON DELETE CASCADE),
 // 열람 기록은 계정 연결만 비고(ON DELETE SET NULL) 볼 때 남긴 이름·이메일은 그대로 남는다.
-// 원장 둘이 동시에 서로를 지워 원장이 0명이 되지 않게, 트랜잭션 안에서 계정 삭제 잠금을 먼저 잡고 센 뒤 지운다.
-const STAFF_DELETE_LOCK_KEY = 72_011_070
-
 export async function deleteStaffAccount(
   userId: number,
 ): Promise<{ ok: boolean; refusal?: DeleteRefusal }> {
   const auth = await requireDirector().catch(() => null)
   if (!auth || !Number.isInteger(userId)) return { ok: false }
   const { payload, user } = auth
-  const transactionID = await payload.db.beginTransaction().catch(() => null)
-  if (transactionID === null) return { ok: false }
-  const req = { transactionID }
-  try {
-    const adapter = payload.db as unknown as PostgresAdapter
-    const tx = adapter.sessions[await transactionID]?.db ?? adapter.drizzle
-    // 트랜잭션이 끝날 때 풀리는 잠금. 동시에 들어온 삭제는 앞의 삭제가 끝난 뒤의 원장 수를 센다
-    await tx.execute(
-      sql`SELECT pg_advisory_xact_lock(${STAFF_DELETE_LOCK_KEY})`,
-    )
-    const [target, { totalDocs: activeDirectorCount }] = await Promise.all([
-      payload
-        .findByID({
-          collection: "users",
-          id: userId,
-          overrideAccess: true,
-          depth: 0,
-          req,
-        })
-        .catch(() => null),
-      payload.count({
-        collection: "users",
-        where: {
-          role: { equals: "director" },
-          isActive: { not_equals: false },
-        },
-        overrideAccess: true,
-        req,
-      }),
-    ])
-    if (!target) {
-      await payload.db.rollbackTransaction(transactionID)
-      return { ok: false }
-    }
+  return withStaffAccountLock(payload, async (req) => {
+    const found = await findAccountTarget(payload, userId, req)
+    if (!found) return { ok: false }
     const refusal = checkDeleteAccount({
       actorId: Number(user.id),
-      targetId: Number(target.id),
-      targetRole: target.role as StaffRole,
-      targetIsActive: target.isActive !== false,
-      activeDirectorCount,
+      targetId: Number(found.target.id),
+      targetRole: found.target.role as StaffRole,
+      targetIsActive: found.target.isActive !== false,
+      activeDirectorCount: found.activeDirectorCount,
     })
-    if (refusal) {
-      await payload.db.rollbackTransaction(transactionID)
-      return { ok: false, refusal }
-    }
+    if (refusal) return { ok: false, refusal }
     await payload.delete({
       collection: "users",
       id: userId,
@@ -219,10 +249,77 @@ export async function deleteStaffAccount(
       depth: 0,
       req,
     })
-    await payload.db.commitTransaction(transactionID)
     return { ok: true }
-  } catch {
-    await payload.db.rollbackTransaction(transactionID).catch(() => {})
-    return { ok: false }
-  }
+  })
+}
+
+// 다른 계정의 역할을 관리자·원장으로 바꾼다(사용자 결정 2026-11-14). 본인과 마지막 활성 원장은 바꿀 수 없다.
+// 바뀐 역할은 그 계정의 다음 요청부터 메뉴·권한에 반영된다(Payload 가 요청마다 계정을 다시 읽는다)
+export async function changeStaffRole(
+  userId: number,
+  role: StaffRole,
+): Promise<{ ok: boolean; refusal?: RoleChangeRefusal }> {
+  const auth = await requireDirector().catch(() => null)
+  if (!auth || !Number.isInteger(userId)) return { ok: false }
+  const { payload, user } = auth
+  return withStaffAccountLock(payload, async (req) => {
+    const found = await findAccountTarget(payload, userId, req)
+    if (!found) return { ok: false }
+    const refusal = checkRoleChange({
+      actorId: Number(user.id),
+      targetId: Number(found.target.id),
+      fromRole: found.target.role as StaffRole,
+      toRole: String(role),
+      targetIsActive: found.target.isActive !== false,
+      activeDirectorCount: found.activeDirectorCount,
+    })
+    if (refusal) return { ok: false, refusal }
+    await payload.update({
+      collection: "users",
+      id: userId,
+      data: { role },
+      overrideAccess: true,
+      depth: 0,
+      req,
+    })
+    return { ok: true }
+  })
+}
+
+// 비밀번호를 잊은 관리자에게 원장이 임시 비밀번호를 정해 준다(사용자 결정 2026-11-14, 메일로 재설정하지 않는다).
+// 비밀번호를 바꾸면 Payload 가 그 계정의 로그인(세션)을 모두 지워 다른 기기에서 로그아웃된다.
+// 로그인 실패로 잠겨 있었으면 함께 푼다. 임시 비밀번호는 응답·로그에 담지 않는다
+export async function issueTemporaryPassword(
+  userId: number,
+  password: string,
+): Promise<{ ok: boolean; refusal?: TemporaryPasswordRefusal }> {
+  const auth = await requireDirector().catch(() => null)
+  if (!auth || !Number.isInteger(userId)) return { ok: false }
+  const { payload, user } = auth
+  const value = String(password ?? "")
+  const refusal = checkTemporaryPassword({
+    actorId: Number(user.id),
+    targetId: userId,
+    password: value,
+  })
+  if (refusal) return { ok: false, refusal }
+  return withStaffAccountLock(payload, async (req) => {
+    const found = await findAccountTarget(payload, userId, req)
+    if (!found) return { ok: false }
+    await payload.update({
+      collection: "users",
+      id: userId,
+      data: { password: value },
+      overrideAccess: true,
+      depth: 0,
+      req,
+    })
+    await payload.unlock({
+      collection: "users",
+      data: { email: found.target.email },
+      overrideAccess: true,
+      req,
+    })
+    return { ok: true }
+  })
 }

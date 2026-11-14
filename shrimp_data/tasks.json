@@ -3045,10 +3045,10 @@
       "name": "Task 025-1: 계정 규칙 서버 쪽(역할 필드 규칙·마지막 원장 보호·비밀번호 찾기 차단·서버 액션)",
       "description": "users 컬렉션과 원장 서버 액션에 PRD 19장 계정 규칙을 붙인다. (1) role 필드 access.update = 활성 원장이고 대상이 본인이 아님(FieldAccess 의 id). 컬렉션 update 는 본인만이라 REST·계정 화면으로는 역할을 못 바꾸고 원장 서버 액션만 바꾼다. (2) 마지막 활성 원장 보호 훅: beforeChange(update)에서 활성 원장이 원장이 아니게 되거나 isActive=false 가 되면, beforeDelete 에서 활성 원장을 지우면 같은 req(트랜잭션)로 다른 활성 원장 수를 세어 0이면 APIError. (3) beforeOperation 에서 forgotPassword·resetPassword 를 고정 문구 403 으로 거절(기본 콘솔 메일 어댑터가 재설정 링크를 서버 로그에 남기지 않게, 존재 여부 노출 없음). 로그인 화면의 비밀번호 찾기 링크는 src/app/(payload)/custom.scss 로 숨긴다. (4) actions.ts 에 changeStaffRole·issueTemporaryPassword 서버 액션.",
       "notes": "collections 폴더는 작은따옴표, components/admin·lib 은 큰따옴표(기존 파일 따름). (payload) 폴더는 custom.scss 만 수정한다. 훅의 APIError 문구는 화면에 그대로 보일 수 있으니 짧고 쉬운 말로. 기존 삭제 동작·첫 사용자 원장·비활성 로그인 차단은 바꾸지 않는다.",
-      "status": "pending",
+      "status": "completed",
       "dependencies": [],
       "createdAt": "2026-11-14T07:35:04.250Z",
-      "updatedAt": "2026-11-14T07:35:04.250Z",
+      "updatedAt": "2026-11-14T13:00:11.243Z",
       "relatedFiles": [
         {
           "path": "src/lib/staff.ts",
@@ -3090,21 +3090,23 @@
       ],
       "implementationGuide": "staff.ts(큰따옴표·세미콜론 없음):\\n- export type RoleChangeRefusal = 'self' | 'last-director' | 'invalid-role'\\n- export type TemporaryPasswordRefusal = 'self' | 'too-short'\\n- export function wouldRemoveLastDirector({ wasActiveDirector, staysActiveDirector, activeDirectorCount }): boolean  // wasActiveDirector && !staysActiveDirector && activeDirectorCount <= 1\\n- checkDeleteAccount 는 이 함수를 쓰도록 바꾸고 동작은 그대로\\n- export function checkRoleChange({ actorId, targetId, fromRole, toRole, targetIsActive, activeDirectorCount }): RoleChangeRefusal | null  // toRole 은 'manager'|'director' 만, 본인이면 self\\n- export function checkTemporaryPassword({ actorId, targetId, password }): TemporaryPasswordRefusal | null  // STAFF_PASSWORD_MIN_LENGTH 재사용\\n- staff.test.ts 에 경계값 테스트 추가\\nUsers.ts(작은따옴표): role 필드 access { create: () => false, update: ({ req, id }) => hasStaffRole(req.user, ['director']) && String(req.user?.id) !== String(id) }. hooks.beforeChange 에 update 분기 추가: originalDoc 활성 원장 && 다음 값이 원장 아님 또는 isActive false → payload.count(role director, isActive not false, id not_equals 대상, req) 가 0 이면 APIError('원장 계정이 하나뿐이라 바꿀 수 없습니다.', 400). hooks.beforeDelete 같은 검사. hooks.beforeOperation: args.operation 이 forgotPassword|resetPassword 면 throw new APIError('비밀번호 재설정은 원장에게 요청해 주세요.', 403).\\nactions.ts: 기존 STAFF_DELETE_LOCK_KEY 를 STAFF_ACCOUNT_LOCK_KEY 로 바꾸고 트랜잭션·잠금·롤백을 withStaffAccountLock(payload, fn) 내부 도우미로 묶어 deleteStaffAccount·changeStaffRole·issueTemporaryPassword 가 함께 쓴다.\\n- changeStaffRole(userId: number, role: StaffRole): Promise<{ ok: boolean; refusal?: RoleChangeRefusal }>  // requireDirector → 잠금 → 대상·활성 원장 수 → checkRoleChange → payload.update({ collection:'users', id, data:{ role }, overrideAccess:true, depth:0, req })\\n- issueTemporaryPassword(userId: number, password: string): Promise<{ ok: boolean; refusal?: TemporaryPasswordRefusal }>  // requireDirector → checkTemporaryPassword → payload.update(data:{ password }) (Payload 가 대상 세션을 비움, update.js 300행) → payload.unlock 로 잠금 해제(시그니처는 node_modules/payload 타입에서 확인) → commit. 비밀번호는 응답·로그에 없음.\\n끝나면 pnpm payload generate:types 실행(필드 변경 없으면 차이 없음 확인).",
       "verificationCriteria": "pnpm test(staff.test.ts 새 경계값 포함)·tsc·lint 통과. 로컬 개발 서버에서: REST 로 남의 role·본인 role 바꾸기 거부, /api/users/forgot-password·reset-password 403, 로그인 화면에 비밀번호 찾기 링크 없음, 마지막 원장을 스크립트·직접 호출로 원장이 아니게 바꾸거나 지우면 거부. 기존 계정 만들기·지우기 동작 그대로.",
-      "analysisResult": "ROADMAP Task 025 관리자 계정·역할(PRD F020, 16장, 17-1 관리자 로그인·관리자 계정 관리, 19장 계정). 사용자 결정 2026-11-14: 그만둔 계정은 지금처럼 삭제(삭제가 비활성화 역할, 비활성화 화면 없음), 비밀번호 재설정은 원장 임시 비밀번호만(메일 어댑터·새 패키지 없음, 로그인 화면 비밀번호 찾기 없음), 새 계정·역할 변경에서 고를 수 있는 역할은 관리자·원장만(직원 역할은 기존 계정에만). 이미 있는 것: 원장 전용 /admin/staff(목록·새 계정·삭제, 본인·마지막 활성 원장 삭제 차단, 트랜잭션 + pg_advisory_xact_lock), users 의 name·role·isActive(readOnlyInAdmin), isActive 검사(staff-access.ts), 로그인 잠금 5회 15분, 역할별 사이드바(staff-nav-link.tsx)와 콘텐츠 화면 역할 판정(content-roles.ts). 새 DB 필드·마이그레이션·패키지 없음. 확인 필요 2번(정책 값·2단계 인증)·13번(첫 로그인 변경 강제)·42번은 확정하지 않는다. 서버 액션은 payload.auth 로 활성 원장을 다시 검사한 뒤 overrideAccess, 비밀번호·입력값은 로그·응답에 없음. 화면은 와이어프레임 없음 → 기존 staff-accounts.tsx 카드 모양, 확인·입력 창은 admin-popup.tsx. 360→768→1280px·라이트·다크, 가로 스크롤 0, 44px 이상, pnpm lint·tsc·test·check:tokens 통과. 테스트는 로컬 DB 만, 로컬 계정 director@test.com(원장)·test@test.com(직원), 바꾼 값은 되돌림. 하위 작업마다 끝나면 멈추고 보고, 커밋은 Task 025 가 끝날 때 하나로(브랜치, main 직접 푸시 금지)."
+      "analysisResult": "ROADMAP Task 025 관리자 계정·역할(PRD F020, 16장, 17-1 관리자 로그인·관리자 계정 관리, 19장 계정). 사용자 결정 2026-11-14: 그만둔 계정은 지금처럼 삭제(삭제가 비활성화 역할, 비활성화 화면 없음), 비밀번호 재설정은 원장 임시 비밀번호만(메일 어댑터·새 패키지 없음, 로그인 화면 비밀번호 찾기 없음), 새 계정·역할 변경에서 고를 수 있는 역할은 관리자·원장만(직원 역할은 기존 계정에만). 이미 있는 것: 원장 전용 /admin/staff(목록·새 계정·삭제, 본인·마지막 활성 원장 삭제 차단, 트랜잭션 + pg_advisory_xact_lock), users 의 name·role·isActive(readOnlyInAdmin), isActive 검사(staff-access.ts), 로그인 잠금 5회 15분, 역할별 사이드바(staff-nav-link.tsx)와 콘텐츠 화면 역할 판정(content-roles.ts). 새 DB 필드·마이그레이션·패키지 없음. 확인 필요 2번(정책 값·2단계 인증)·13번(첫 로그인 변경 강제)·42번은 확정하지 않는다. 서버 액션은 payload.auth 로 활성 원장을 다시 검사한 뒤 overrideAccess, 비밀번호·입력값은 로그·응답에 없음. 화면은 와이어프레임 없음 → 기존 staff-accounts.tsx 카드 모양, 확인·입력 창은 admin-popup.tsx. 360→768→1280px·라이트·다크, 가로 스크롤 0, 44px 이상, pnpm lint·tsc·test·check:tokens 통과. 테스트는 로컬 DB 만, 로컬 계정 director@test.com(원장)·test@test.com(직원), 바꾼 값은 되돌림. 하위 작업마다 끝나면 멈추고 보고, 커밋은 Task 025 가 끝날 때 하나로(브랜치, main 직접 푸시 금지).",
+      "summary": "staff.ts 에 wouldRemoveLastDirector·checkRoleChange·checkTemporaryPassword 를 더하고 checkDeleteAccount 가 같은 판정을 쓰게 했다(경계값 테스트 12개 추가, 전체 269개 통과). Users.ts: role 필드 update 접근은 활성 원장이고 대상이 본인이 아닐 때만, beforeChange(update)·beforeDelete 에서 같은 트랜잭션으로 다른 활성 원장 수를 세어 0이면 APIError, beforeOperation 에서 forgotPassword·resetPassword 를 같은 문구 403 으로 거절. actions.ts 는 트랜잭션·advisory 잠금을 withStaffAccountLock 으로 묶어 deleteStaffAccount·changeStaffRole·issueTemporaryPassword(비밀번호 변경으로 세션 삭제 + unlock)가 함께 쓴다. custom.scss 로 로그인 화면 비밀번호 찾기 링크 숨김. 개발 서버에서 forgot/reset 403(계정 유무 같은 응답, 토큰 미생성), 되돌리는 트랜잭션 스크립트로 마지막 원장 역할 변경·비활성·삭제 거절, 원장 둘이면 허용, REST 규칙으로 남의 role 거부·본인 role 무시를 확인했다. 필드 정의 변경이 없어 마이그레이션 없음, payload-types 는 프로젝트가 쓰지 않아 생성물 삭제. 로그인 화면 링크·서버 액션 화면 확인은 025-4 에서 한다.",
+      "completedAt": "2026-11-14T13:00:11.235Z"
     },
     {
       "id": "dd4a5162-0a5a-4451-bdbd-5a17acdfaf0d",
       "name": "Task 025-2: 관리자 계정 화면에 역할 바꾸기·임시 비밀번호 정하기",
       "description": "원장 전용 /admin/staff 카드마다 '역할 바꾸기'(관리자/원장)와 '임시 비밀번호 정하기'를 붙인다. 본인 카드에는 두 버튼이 없다(본인 비밀번호는 Payload 계정 화면에서 바꾼다). 직원 역할인 기존 계정은 관리자·원장으로만 바꿀 수 있다. 입력·확인 창은 admin-popup.tsx 의 AdminPopup/AdminConfirm(버튼 근처에 떠서 본문을 밀지 않음). 임시 비밀번호를 정하면 '임시 비밀번호는 직접 전해 주세요. 첫 로그인 뒤 계정 화면에서 바꾸라고 안내해 주세요.'를 보여 주고, 그 계정의 다른 기기 로그인이 끊긴다는 것도 알린다. 화면 머리 설명 문구를 새 기능에 맞게 고친다.",
       "notes": "와이어프레임이 없다. 기존 카드·버튼·FormField·Input·StatusIndicator 만 쓰고 새 색을 만들지 않는다. 팝업은 떠서 뜨는 작은 창(사용자 결정). 화면을 크게 바꾸지 말고 카드 안 버튼 줄에 붙인다.",
-      "status": "pending",
+      "status": "completed",
       "dependencies": [
         {
           "taskId": "c5cf1024-b2ac-4d1d-bbdc-15794de927f9"
         }
       ],
       "createdAt": "2026-11-14T07:35:04.250Z",
-      "updatedAt": "2026-11-14T07:35:04.250Z",
+      "updatedAt": "2026-11-14T13:14:10.487Z",
       "relatedFiles": [
         {
           "path": "src/components/admin/staff-accounts.tsx",
@@ -3129,21 +3131,23 @@
       ],
       "implementationGuide": "staff-accounts.tsx(\"use client\" 그대로, 큰따옴표):\\n- roleChangeRefusalMessages: Record<RoleChangeRefusal, string>, temporaryPasswordRefusalMessages: Record<TemporaryPasswordRefusal, string> (refusalMessages 패턴)\\n- StaffAccountCard 에 isSelf 가 아니면 두 버튼 추가. 역할 바꾸기: 라디오(관리자·원장, 지금 역할 선택됨) + 바꾸기·취소 → changeStaffRole → 성공 시 router.refresh(). 임시 비밀번호: Input type=password autoComplete=new-password minLength=STAFF_PASSWORD_MIN_LENGTH + 정하기·취소 → issueTemporaryPassword → 성공 문구(role=status), 실패 문구(role=alert). 입력값은 성공 뒤 비운다.\\n- 처리 중 표시는 기존 방식(useTransition + 버튼 disabled + 기존 LoadingSpinner 쓰는 곳이 있으면 같은 것), 닫은 뒤 포커스를 연 버튼으로 돌린다(기존 returnFocus 패턴).\\n- 새 계정 폼의 creatableRoles 를 역할 바꾸기에도 재사용한다.",
       "verificationCriteria": "로컬에서 원장으로: 다른 계정 역할 관리자↔원장 바꾸기 성공·목록 반영, 마지막 원장 바꾸기 거절 문구, 본인 카드에 버튼 없음, 임시 비밀번호 10자 미만 거절·정하기 성공 문구. 360·768·1280px × 라이트·다크에서 가로 스크롤 0, 누르는 대상 44px 이상, 팝업이 본문을 밀지 않음. pnpm lint·tsc·check:tokens 통과. 바꾼 계정 값은 되돌린다.",
-      "analysisResult": "ROADMAP Task 025 관리자 계정·역할(PRD F020, 16장, 17-1 관리자 로그인·관리자 계정 관리, 19장 계정). 사용자 결정 2026-11-14: 그만둔 계정은 지금처럼 삭제(삭제가 비활성화 역할, 비활성화 화면 없음), 비밀번호 재설정은 원장 임시 비밀번호만(메일 어댑터·새 패키지 없음, 로그인 화면 비밀번호 찾기 없음), 새 계정·역할 변경에서 고를 수 있는 역할은 관리자·원장만(직원 역할은 기존 계정에만). 이미 있는 것: 원장 전용 /admin/staff(목록·새 계정·삭제, 본인·마지막 활성 원장 삭제 차단, 트랜잭션 + pg_advisory_xact_lock), users 의 name·role·isActive(readOnlyInAdmin), isActive 검사(staff-access.ts), 로그인 잠금 5회 15분, 역할별 사이드바(staff-nav-link.tsx)와 콘텐츠 화면 역할 판정(content-roles.ts). 새 DB 필드·마이그레이션·패키지 없음. 확인 필요 2번(정책 값·2단계 인증)·13번(첫 로그인 변경 강제)·42번은 확정하지 않는다. 서버 액션은 payload.auth 로 활성 원장을 다시 검사한 뒤 overrideAccess, 비밀번호·입력값은 로그·응답에 없음. 화면은 와이어프레임 없음 → 기존 staff-accounts.tsx 카드 모양, 확인·입력 창은 admin-popup.tsx. 360→768→1280px·라이트·다크, 가로 스크롤 0, 44px 이상, pnpm lint·tsc·test·check:tokens 통과. 테스트는 로컬 DB 만, 로컬 계정 director@test.com(원장)·test@test.com(직원), 바꾼 값은 되돌림. 하위 작업마다 끝나면 멈추고 보고, 커밋은 Task 025 가 끝날 때 하나로(브랜치, main 직접 푸시 금지)."
+      "analysisResult": "ROADMAP Task 025 관리자 계정·역할(PRD F020, 16장, 17-1 관리자 로그인·관리자 계정 관리, 19장 계정). 사용자 결정 2026-11-14: 그만둔 계정은 지금처럼 삭제(삭제가 비활성화 역할, 비활성화 화면 없음), 비밀번호 재설정은 원장 임시 비밀번호만(메일 어댑터·새 패키지 없음, 로그인 화면 비밀번호 찾기 없음), 새 계정·역할 변경에서 고를 수 있는 역할은 관리자·원장만(직원 역할은 기존 계정에만). 이미 있는 것: 원장 전용 /admin/staff(목록·새 계정·삭제, 본인·마지막 활성 원장 삭제 차단, 트랜잭션 + pg_advisory_xact_lock), users 의 name·role·isActive(readOnlyInAdmin), isActive 검사(staff-access.ts), 로그인 잠금 5회 15분, 역할별 사이드바(staff-nav-link.tsx)와 콘텐츠 화면 역할 판정(content-roles.ts). 새 DB 필드·마이그레이션·패키지 없음. 확인 필요 2번(정책 값·2단계 인증)·13번(첫 로그인 변경 강제)·42번은 확정하지 않는다. 서버 액션은 payload.auth 로 활성 원장을 다시 검사한 뒤 overrideAccess, 비밀번호·입력값은 로그·응답에 없음. 화면은 와이어프레임 없음 → 기존 staff-accounts.tsx 카드 모양, 확인·입력 창은 admin-popup.tsx. 360→768→1280px·라이트·다크, 가로 스크롤 0, 44px 이상, pnpm lint·tsc·test·check:tokens 통과. 테스트는 로컬 DB 만, 로컬 계정 director@test.com(원장)·test@test.com(직원), 바꾼 값은 되돌림. 하위 작업마다 끝나면 멈추고 보고, 커밋은 Task 025 가 끝날 때 하나로(브랜치, main 직접 푸시 금지).",
+      "summary": "staff-accounts.tsx 카드에 '역할 바꾸기'(관리자·원장 라디오, 직원 계정은 관리자가 처음 선택)·'임시 비밀번호'(password, new-password, 10자 이상)·'삭제' 버튼을 두고, 본인 카드에는 버튼이 없다. 역할·비밀번호 창은 카드 바로 아래에 떠서 뜨는 AdminPopup(본문을 밀지 않음, 비밀번호 창은 바깥 눌러도 안 닫힘), 삭제 확인은 기존 가운데 창. AdminConfirm 에 고르기·입력 칸 자리(children)를 더했다. 고를 수 있는 역할은 staff.ts assignableRoles 한 곳에서 정하고 새 계정 폼·역할 창·서버 액션·checkRoleChange 가 함께 쓴다(직원 추가 여부는 사용자에게 마지막에 묻기). Playwright(임시 원장·관리자·직원 계정): 본인 카드 버튼 0, 관리자↔원장 바꾸기 목록 반영·포커스 복귀, ESC 닫기, 10자 미만 거절 문구(입력 칸 aria-invalid), 정하기 성공 문구, 기존 로그인 끊김, 옛 비밀번호 실패, 5회 잠금 상태에서 임시 비밀번호로 로그인, 360·768·1280 × 라이트·다크 가로 스크롤 0·창 화면 안·44px 미만 0. tsc·lint·check:tokens 통과. 마지막 원장 거절은 서버 판정·훅 점검으로 확인(화면 문구 매핑 있음).",
+      "completedAt": "2026-11-14T13:14:10.475Z"
     },
     {
       "id": "76fa0a8b-17ab-48dc-8b8e-eac8be32cf4d",
       "name": "Task 025-3: PRD 16장 권한표 대비 역할별 권한 점검 테스트",
       "description": "16장 권한표의 지금 있는 기능 행을 코드의 접근 규칙에 대응시켜 세 역할(원장·관리자·직원)과 비활성 계정별 기대값을 표로 검사하는 단위 테스트를 만든다. 대상: 초진접수 공지(notices), 팝업·홈 배너, 진료시간, 사진 업로드·내부시설(media·facility-gallery), 의료진·상담진·번역서·자주 묻는 질문(staff-members·books·faqs·콘텐츠 화면), 병원 기본정보, 초진접수 열기/닫기(intake-settings), 계정 추가·삭제·역할 변경(원장 전용 뷰·서버 액션·role 필드 규칙), 사이드바 메뉴 목록. 어긋나면 코드를 고치지 말고 먼저 보고한다.",
       "notes": "권한표는 잠정값(확인 필요 42·58번)이다. 테스트 기대값은 PRD 16장 현재 표를 그대로 옮기고, 값을 새로 정하지 않는다. content-roles.test.ts 의 가짜 user 패턴을 재사용한다.",
-      "status": "pending",
+      "status": "completed",
       "dependencies": [
         {
           "taskId": "c5cf1024-b2ac-4d1d-bbdc-15794de927f9"
         }
       ],
       "createdAt": "2026-11-14T07:35:04.250Z",
-      "updatedAt": "2026-11-14T07:35:04.250Z",
+      "updatedAt": "2026-11-14T13:16:16.214Z",
       "relatedFiles": [
         {
           "path": "src/collections/role-matrix.test.ts",
@@ -3170,14 +3174,16 @@
       ],
       "implementationGuide": "src/collections/role-matrix.test.ts(작은따옴표, vitest):\\n- 가짜 user: { collection:'users', id, role, isActive } 4종(원장·관리자·직원·비활성 원장)\\n- 행마다 { 이름, 검사 함수(user) => boolean, 기대값: { director, manager, staff, inactive } } 표를 두고 it.each 로 검사\\n- 컬렉션·Global access 함수는 ({ req: { user } }) 로 호출, 콘텐츠 화면은 canUseContentScreen, 계정은 role 필드 access.update·requireDirector 와 같은 판정(원장만)\\n- 사이드바: StaffNavLink 의 메뉴 결정 로직을 순수 함수(staffNavItems(user))로 빼서 테스트할 수 있으면 빼고(staff-nav-link.tsx), 원장=초진접수+콘텐츠4+관리자 계정, 관리자=초진접수+콘텐츠4, 직원=초진접수만\\n- 엑셀 다운로드·감사 로그·오늘접수 대기판·인스타그램·접수 상태 변경·전화번호 검색 행은 Task 026~029 범위라 제외하고 주석에 적는다",
       "verificationCriteria": "pnpm test 에서 권한표 테스트가 모두 통과하고, 표의 행이 PRD 16장 현재 값과 같다. 어긋난 행이 있으면 고치지 않고 보고. lint·tsc 통과.",
-      "analysisResult": "ROADMAP Task 025 관리자 계정·역할(PRD F020, 16장, 17-1 관리자 로그인·관리자 계정 관리, 19장 계정). 사용자 결정 2026-11-14: 그만둔 계정은 지금처럼 삭제(삭제가 비활성화 역할, 비활성화 화면 없음), 비밀번호 재설정은 원장 임시 비밀번호만(메일 어댑터·새 패키지 없음, 로그인 화면 비밀번호 찾기 없음), 새 계정·역할 변경에서 고를 수 있는 역할은 관리자·원장만(직원 역할은 기존 계정에만). 이미 있는 것: 원장 전용 /admin/staff(목록·새 계정·삭제, 본인·마지막 활성 원장 삭제 차단, 트랜잭션 + pg_advisory_xact_lock), users 의 name·role·isActive(readOnlyInAdmin), isActive 검사(staff-access.ts), 로그인 잠금 5회 15분, 역할별 사이드바(staff-nav-link.tsx)와 콘텐츠 화면 역할 판정(content-roles.ts). 새 DB 필드·마이그레이션·패키지 없음. 확인 필요 2번(정책 값·2단계 인증)·13번(첫 로그인 변경 강제)·42번은 확정하지 않는다. 서버 액션은 payload.auth 로 활성 원장을 다시 검사한 뒤 overrideAccess, 비밀번호·입력값은 로그·응답에 없음. 화면은 와이어프레임 없음 → 기존 staff-accounts.tsx 카드 모양, 확인·입력 창은 admin-popup.tsx. 360→768→1280px·라이트·다크, 가로 스크롤 0, 44px 이상, pnpm lint·tsc·test·check:tokens 통과. 테스트는 로컬 DB 만, 로컬 계정 director@test.com(원장)·test@test.com(직원), 바꾼 값은 되돌림. 하위 작업마다 끝나면 멈추고 보고, 커밋은 Task 025 가 끝날 때 하나로(브랜치, main 직접 푸시 금지)."
+      "analysisResult": "ROADMAP Task 025 관리자 계정·역할(PRD F020, 16장, 17-1 관리자 로그인·관리자 계정 관리, 19장 계정). 사용자 결정 2026-11-14: 그만둔 계정은 지금처럼 삭제(삭제가 비활성화 역할, 비활성화 화면 없음), 비밀번호 재설정은 원장 임시 비밀번호만(메일 어댑터·새 패키지 없음, 로그인 화면 비밀번호 찾기 없음), 새 계정·역할 변경에서 고를 수 있는 역할은 관리자·원장만(직원 역할은 기존 계정에만). 이미 있는 것: 원장 전용 /admin/staff(목록·새 계정·삭제, 본인·마지막 활성 원장 삭제 차단, 트랜잭션 + pg_advisory_xact_lock), users 의 name·role·isActive(readOnlyInAdmin), isActive 검사(staff-access.ts), 로그인 잠금 5회 15분, 역할별 사이드바(staff-nav-link.tsx)와 콘텐츠 화면 역할 판정(content-roles.ts). 새 DB 필드·마이그레이션·패키지 없음. 확인 필요 2번(정책 값·2단계 인증)·13번(첫 로그인 변경 강제)·42번은 확정하지 않는다. 서버 액션은 payload.auth 로 활성 원장을 다시 검사한 뒤 overrideAccess, 비밀번호·입력값은 로그·응답에 없음. 화면은 와이어프레임 없음 → 기존 staff-accounts.tsx 카드 모양, 확인·입력 창은 admin-popup.tsx. 360→768→1280px·라이트·다크, 가로 스크롤 0, 44px 이상, pnpm lint·tsc·test·check:tokens 통과. 테스트는 로컬 DB 만, 로컬 계정 director@test.com(원장)·test@test.com(직원), 바꾼 값은 되돌림. 하위 작업마다 끝나면 멈추고 보고, 커밋은 Task 025 가 끝날 때 하나로(브랜치, main 직접 푸시 금지).",
+      "summary": "src/collections/role-matrix.test.ts 에 PRD 16장 권한표 10행(초진접수 공지, 팝업·홈 배너, 진료시간, 사진·내부시설, 사진 읽기, 의료진·상담진·번역서·FAQ, 병원 기본정보, 접수 열기/닫기, 초진접수 조회·원문·답변, 계정 관리)을 컬렉션·Global access 함수·canUseContentScreen·role 필드 규칙에 대응시켜 원장·관리자·직원·비활성·비로그인 5종 기대값을 it.each 로 검사하고, 왼쪽 메뉴(원장 6개, 관리자 5개, 직원 초진접수만, 비활성·비로그인 없음)를 검사한다. 어긋난 행 0. 테스트를 위해 계정 관리 판정을 staff-access.ts canManageStaffAccounts 하나로 모아 서버 액션 requireDirector·관리자 계정 뷰·role 필드·메뉴가 함께 쓰게 했고, 메뉴 목록을 staff-nav-items.ts staffNavItems(user) 순수 함수로 뺐다(동작 같음). 없는 기능 행(인스타그램·엑셀·감사 로그·대기판·전화번호 검색)은 주석으로 제외. tsc·eslint·전체 테스트 283개 통과.",
+      "completedAt": "2026-11-14T13:16:16.207Z"
     },
     {
       "id": "92892703-8db6-4e25-be39-70c7b79ffc17",
       "name": "Task 025-4: Task 025 통합 테스트와 마무리",
       "description": "로컬에서 Playwright 로 Task 025 테스트 체크리스트를 돌리고 ROADMAP 을 체크한다. 시나리오: 원장·관리자·직원 로그인 뒤 첫 화면이 초진접수, 역할별 메뉴, 주소 직접 입력(/admin/staff·/admin/facilities·/admin/doctors·/admin/counselors·/admin/faq) 차단, REST 로 role 바꾸기 거부, 마지막 원장 역할 변경·삭제 거절, 임시 비밀번호 정하기 → 대상의 기존 로그인 끊김·새 비밀번호 로그인 성공·옛 비밀번호 실패·잠긴 계정 풀림, forgot-password 403·로그인 화면에 링크 없음, 3폭 × 라이트·다크. 관리자 테스트 계정은 로컬 DB 에서 scripts/create-staff-user.ts 로 만들고 끝나면 지운다.",
       "notes": "운영 DB·배포 주소는 쓰지 않는다. 확인 못 한 것은 체크하지 않고 이유를 보고한다. docs/manual/user-manual.md 의 '원장 비밀번호를 잊었다'(다른 원장이 지우고 새로 만듦, 394행 부근)와 2-6 계정 절을 새 동작(다른 원장이 임시 비밀번호를 정해 줌, 역할 바꾸기)에 맞춰 고친다. ROADMAP 에는 할 일과 완료 체크만 적는다(우선순위 표시·확인 필요·결정 날짜 없음).",
-      "status": "pending",
+      "status": "completed",
       "dependencies": [
         {
           "taskId": "dd4a5162-0a5a-4451-bdbd-5a17acdfaf0d"
@@ -3187,7 +3193,7 @@
         }
       ],
       "createdAt": "2026-11-14T07:35:04.250Z",
-      "updatedAt": "2026-11-14T07:42:38.827Z",
+      "updatedAt": "2026-11-14T13:21:58.748Z",
       "relatedFiles": [
         {
           "path": "docs/ROADMAP.md",
@@ -3212,7 +3218,9 @@
       ],
       "implementationGuide": "1) pnpm lint·tsc·test·check:tokens\\n2) 개발 서버 또는 로컬 운영 빌드에서 Playwright 스크립트(스크래치패드)로 위 시나리오, 결과 표로 정리\\n3) 바꾼 계정 값 원복(director@test.com 원장, test@test.com 직원 그대로, 임시 관리자 계정 삭제)\\n4) docs/ROADMAP.md Task 025 항목 체크와 한두 줄 결과, 상세는 docs/screen-flow.md 같은 기존 문서에 연결\\n5) 사용자에게 보고하고 멈춤. 커밋은 지시받을 때 Task 025 하나로",
       "verificationCriteria": "Task 025 테스트 체크리스트 두 항목(역할별 메뉴·경로·데이터 변경 권한이 권한표와 일치, 마지막 원장 삭제·역할 변경 차단)과 임시 비밀번호·비밀번호 찾기 차단 시나리오를 이번 세션 Playwright 결과로 확인, 로컬 데이터 원복, 검증 명령 모두 통과.",
-      "analysisResult": "ROADMAP Task 025 관리자 계정·역할(PRD F020, 16장, 17-1 관리자 로그인·관리자 계정 관리, 19장 계정). 사용자 결정 2026-11-14: 그만둔 계정은 지금처럼 삭제(삭제가 비활성화 역할, 비활성화 화면 없음), 비밀번호 재설정은 원장 임시 비밀번호만(메일 어댑터·새 패키지 없음, 로그인 화면 비밀번호 찾기 없음), 새 계정·역할 변경에서 고를 수 있는 역할은 관리자·원장만(직원 역할은 기존 계정에만). 이미 있는 것: 원장 전용 /admin/staff(목록·새 계정·삭제, 본인·마지막 활성 원장 삭제 차단, 트랜잭션 + pg_advisory_xact_lock), users 의 name·role·isActive(readOnlyInAdmin), isActive 검사(staff-access.ts), 로그인 잠금 5회 15분, 역할별 사이드바(staff-nav-link.tsx)와 콘텐츠 화면 역할 판정(content-roles.ts). 새 DB 필드·마이그레이션·패키지 없음. 확인 필요 2번(정책 값·2단계 인증)·13번(첫 로그인 변경 강제)·42번은 확정하지 않는다. 서버 액션은 payload.auth 로 활성 원장을 다시 검사한 뒤 overrideAccess, 비밀번호·입력값은 로그·응답에 없음. 화면은 와이어프레임 없음 → 기존 staff-accounts.tsx 카드 모양, 확인·입력 창은 admin-popup.tsx. 360→768→1280px·라이트·다크, 가로 스크롤 0, 44px 이상, pnpm lint·tsc·test·check:tokens 통과. 테스트는 로컬 DB 만, 로컬 계정 director@test.com(원장)·test@test.com(직원), 바꾼 값은 되돌림. 하위 작업마다 끝나면 멈추고 보고, 커밋은 Task 025 가 끝날 때 하나로(브랜치, main 직접 푸시 금지)."
+      "analysisResult": "ROADMAP Task 025 관리자 계정·역할(PRD F020, 16장, 17-1 관리자 로그인·관리자 계정 관리, 19장 계정). 사용자 결정 2026-11-14: 그만둔 계정은 지금처럼 삭제(삭제가 비활성화 역할, 비활성화 화면 없음), 비밀번호 재설정은 원장 임시 비밀번호만(메일 어댑터·새 패키지 없음, 로그인 화면 비밀번호 찾기 없음), 새 계정·역할 변경에서 고를 수 있는 역할은 관리자·원장만(직원 역할은 기존 계정에만). 이미 있는 것: 원장 전용 /admin/staff(목록·새 계정·삭제, 본인·마지막 활성 원장 삭제 차단, 트랜잭션 + pg_advisory_xact_lock), users 의 name·role·isActive(readOnlyInAdmin), isActive 검사(staff-access.ts), 로그인 잠금 5회 15분, 역할별 사이드바(staff-nav-link.tsx)와 콘텐츠 화면 역할 판정(content-roles.ts). 새 DB 필드·마이그레이션·패키지 없음. 확인 필요 2번(정책 값·2단계 인증)·13번(첫 로그인 변경 강제)·42번은 확정하지 않는다. 서버 액션은 payload.auth 로 활성 원장을 다시 검사한 뒤 overrideAccess, 비밀번호·입력값은 로그·응답에 없음. 화면은 와이어프레임 없음 → 기존 staff-accounts.tsx 카드 모양, 확인·입력 창은 admin-popup.tsx. 360→768→1280px·라이트·다크, 가로 스크롤 0, 44px 이상, pnpm lint·tsc·test·check:tokens 통과. 테스트는 로컬 DB 만, 로컬 계정 director@test.com(원장)·test@test.com(직원), 바꾼 값은 되돌림. 하위 작업마다 끝나면 멈추고 보고, 커밋은 Task 025 가 끝날 때 하나로(브랜치, main 직접 푸시 금지).",
+      "summary": "로컬 개발 서버·DB 에서 Playwright 통합 점검 16개 항목 모두 통과: 원장·관리자·직원 로그인 뒤 첫 화면 초진접수, 역할별 메뉴(6/5/1), 주소 직접 입력(원장 5 열림, 관리자 4 열림·/admin/staff 막힘, 직원 5 막힘), REST 남의 role 403·본인 role 무시, 로그인 화면 비밀번호 찾기 링크 없음, forgot/reset 403, 원장 둘이 동시에 서로를 관리자로 바꾸기·지우기 시 하나만 되고 하나는 거절 문구(다른 원장 3개를 몇 초 비활성 뒤 복구). 025-2 에서 임시 비밀번호(기존 로그인 끊김·옛 비밀번호 실패·잠금 풀림)와 3폭×라이트·다크 확인. 점검용 계정 삭제로 로컬 계정 11개 역할·활성 시작과 같음. user-manual.md 2-2·2-3·2-6·4-5 를 역할 바꾸기·임시 비밀번호에 맞추고, screen-flow.md 19장에 결과 표. tsc·eslint·테스트 283·check:tokens 통과. ROADMAP 체크는 사용자 요청대로 모든 작업 뒤 /update-roadmap 으로 한다.",
+      "completedAt": "2026-11-14T13:21:58.743Z"
     }
   ]
 }

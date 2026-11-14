@@ -25,3 +25,10 @@ export function hasStaffRole(
 /** 원장·관리자만(의료진·상담진·번역서·병원 기본정보 수정) */
 export const directorOrManagerOnly: Access = ({ req }) =>
   hasStaffRole(req.user, ['director', 'manager'])
+
+/**
+ * 계정 추가·삭제·역할 변경·임시 비밀번호 정하기(PRD 16장: 원장만). 관리자 계정 화면·메뉴·서버 액션·role 필드 규칙이 함께 쓴다
+ */
+export function canManageStaffAccounts(user: PayloadRequest['user']): boolean {
+  return hasStaffRole(user, ['director'])
+}
