@@ -10,7 +10,12 @@ import {
 } from "@/collections/staff-access"
 import { isValidPublicId } from "@/lib/ids"
 import { getIntakePayload } from "@/lib/intake/access"
-import { clearIntakeReply, writeIntakeReply } from "@/lib/intake/admin"
+import {
+  clearIntakeReply,
+  writeIntakeReply,
+  type AuditActor,
+} from "@/lib/intake/admin"
+import { hashPhone, normalizePhone } from "@/lib/intake/protect"
 import { parseReplyBody } from "@/lib/intake/reply"
 import {
   checkDeleteAccount,
@@ -47,8 +52,39 @@ export async function setIntakeOpen(
   return { ok: true, isOpen: saved.isOpen !== false }
 }
 
+/** 감사 로그에 남길 사람(볼 때의 역할 포함) */
+function auditActorOf(user: NonNullable<PayloadRequest["user"]>): AuditActor {
+  return {
+    id: Number(user.id),
+    name: typeof user.name === "string" ? user.name : null,
+    email: user.email,
+    role: typeof user.role === "string" ? user.role : null,
+  }
+}
+
+// 접수 글 전화번호 검색(PRD 17-2 초진접수 조회 2차, F030). 모든 역할이 쓴다(PRD 16장).
+// 전체 번호를 받아 해시로 바꿔 돌려주고, 화면은 주소에 해시(?ph=)만 둔다. 번호 평문은 주소·로그·응답에 남기지 않는다.
+// 이름·주민등록번호 앞 7자리는 암호화되어 있어 검색할 수 없다.
+export async function hashIntakePhone(
+  phone: string,
+): Promise<{ ok: true; phoneHash: string } | { ok: false; message: string }> {
+  try {
+    const payload = await getIntakePayload()
+    const { user } = await payload.auth({ headers: await headers() })
+    if (!isActiveStaff(user))
+      return { ok: false, message: "다시 로그인해 주세요." }
+    const digits = normalizePhone(String(phone ?? ""))
+    if (!/^0\d{9,10}$/.test(digits))
+      return { ok: false, message: "전화번호 전체를 입력해 주세요." }
+    return { ok: true, phoneHash: hashPhone(digits) }
+  } catch {
+    return { ok: false, message: "찾지 못했습니다. 다시 시도해 주세요." }
+  }
+}
+
 // 병원 답변 쓰기·고치기·지우기(사용자 결정 2026-11-14: 현재 홈페이지처럼 직원이 글에 답하면 답변완료, 지우면 답변대기).
 // 원장·관리자·직원 모두 쓴다(PRD 16장 상태 변경과 같은 권한). 답변 본문·입력값은 로그와 응답에 담지 않는다.
+// 바꿀 때마다 감사 로그에 상태 변경을 남긴다(admin.ts, 기록이 실패하면 저장하지 않는다).
 // 접수 글 표·공개 게시판은 요청마다 읽으므로 따로 캐시를 비울 것이 없다.
 export async function saveIntakeReply(
   publicId: string,
@@ -66,11 +102,7 @@ export async function saveIntakeReply(
     const saved = await writeIntakeReply(
       payload,
       publicId,
-      {
-        id: Number(user.id),
-        name: typeof user.name === "string" ? user.name : null,
-        email: user.email,
-      },
+      auditActorOf(user),
       parsed.body,
     )
     return saved
@@ -87,11 +119,11 @@ export async function deleteIntakeReply(
   try {
     const payload = await getIntakePayload()
     const { user } = await payload.auth({ headers: await headers() })
-    if (!isActiveStaff(user))
+    if (!isActiveStaff(user) || !user)
       return { ok: false, message: "다시 로그인해 주세요." }
     if (!isValidPublicId(publicId))
       return { ok: false, message: "글을 찾지 못했습니다." }
-    return (await clearIntakeReply(payload, publicId))
+    return (await clearIntakeReply(payload, publicId, auditActorOf(user)))
       ? { ok: true }
       : { ok: false, message: "글을 찾지 못했습니다." }
   } catch {

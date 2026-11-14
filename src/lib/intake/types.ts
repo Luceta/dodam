@@ -211,6 +211,20 @@ export type AdminIntakeDetail = {
 }
 
 /**
+ * 작성자 수정 이력 한 건: 그 수정 전의 내용(PRD 17-2 초진접수 상세 2차, F030).
+ * "수정 이력 보기"를 눌렀을 때만 서버가 복호화해 담고, 먼저 감사 로그에 남긴다(원문 보기와 같다)
+ */
+export type AdminIntakeRevision = {
+  editedAt: IsoDateTime
+  title: string
+  name: string
+  residentIdFront7: string
+  phone: string
+  preferredDoctor?: number
+  memo?: string
+}
+
+/**
  * "원문 보기"를 눌렀을 때만 서버가 복호화해 이 응답에 담는다(캐시 금지).
  * 화면을 열 때 audit-logs 에 한 줄을 남긴다(PRD 13-3).
  */

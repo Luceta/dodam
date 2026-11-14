@@ -1,22 +1,56 @@
 import "server-only"
 
-import type { Payload } from "payload"
+import type { Payload, PayloadRequest } from "payload"
 
 import { isoDateTime } from "../kst"
+import { staffRoles, type StaffRole } from "../staff"
+import { intakeFilterWhere, type IntakeFilter } from "./admin-filter"
 import { decryptField, encryptField } from "./protect"
 import type {
   AdminIntakeDetail,
   AdminIntakeListItem,
   AdminIntakeRawContent,
+  AdminIntakeRevision,
   EncryptedText,
   IntakeStatus,
   PublicId,
 } from "./types"
 
 // 1차 어드민 초진접수 조회(PRD 11-2, 13-3). 부르는 쪽(커스텀 뷰·Server Action)이 로그인·isActive 를 먼저 검사한다.
-// 2차: 병원 답변 쓰기·지우기(writeIntakeReply·clearIntakeReply). 답변을 쓰면 답변완료, 지우면 답변대기다.
-// 목록·상세는 마스킹 값만 담고, 원문은 getAdminRaw 를 부를 때만 복호화한다. 결과는 캐시하지 않는다.
+// 2차: 목록 필터·전화번호 검색(admin-filter.ts), 병원 답변 쓰기·지우기(writeIntakeReply·clearIntakeReply, 답변완료·답변대기),
+// 작성자 수정 이력 열람(getAdminRevisions). 원문 열람·수정 이력 열람·상태 변경은 감사 로그에 행위와 함께 남긴다(PRD 18장).
+// 목록·상세는 마스킹 값만 담고, 원문·수정 이력은 부를 때만 복호화한다. 결과는 캐시하지 않는다.
 // 마스킹 규칙은 확인 필요 10번이라 PRD 예시 모양(홍*, 010-****-1234)만 따른다.
+
+/** 감사 로그에 남기는 사람. role 은 볼 때의 역할이다 */
+export type AuditActor = {
+  id: number
+  name?: string | null
+  email?: string | null
+  role?: string | null
+}
+
+/** 이 파일이 남기는 감사 로그 행위(audit-logs action). 비우면 1차의 상세(마스킹) 열람이다 */
+export type IntakeAuditAction = "raw-view" | "revision-view" | "status-change"
+
+type TransactionReq = Partial<PayloadRequest>
+
+/** 한 트랜잭션 안에서 run 을 하고, 오류가 나면 모두 되돌린다 */
+async function inTransaction<T>(
+  payload: Payload,
+  run: (req: TransactionReq) => Promise<T>,
+): Promise<T> {
+  const transactionID = await payload.db.beginTransaction()
+  if (transactionID === null) return run({})
+  try {
+    const result = await run({ transactionID })
+    await payload.db.commitTransaction(transactionID)
+    return result
+  } catch (error) {
+    await payload.db.rollbackTransaction(transactionID).catch(() => {})
+    throw error
+  }
+}
 
 const decrypt = (value: unknown) =>
   value ? decryptField(String(value) as EncryptedText) : ""
@@ -42,9 +76,15 @@ export async function listAdminIntakes(
   payload: Payload,
   page: number,
   pageSize: number,
-): Promise<{ items: AdminIntakeListItem[]; totalPages: number }> {
+  filter: IntakeFilter = {},
+): Promise<{
+  items: AdminIntakeListItem[]
+  totalPages: number
+  totalDocs: number
+}> {
   const result = await payload.find({
     collection: "intake-requests",
+    where: intakeFilterWhere(filter),
     sort: "-receivedAt",
     page,
     limit: pageSize,
@@ -53,6 +93,7 @@ export async function listAdminIntakes(
   })
   return {
     totalPages: Math.max(1, result.totalPages),
+    totalDocs: result.totalDocs,
     items: result.docs.map((doc) => ({
       publicId: String(doc.publicId) as PublicId,
       receivedAt: iso(doc.receivedAt),
@@ -73,13 +114,18 @@ export async function listAdminIntakes(
 const statusOf = (value: unknown): IntakeStatus =>
   value === "answered" ? "answered" : "waiting"
 
-async function findRequest(payload: Payload, publicId: PublicId) {
+async function findRequest(
+  payload: Payload,
+  publicId: PublicId,
+  req?: TransactionReq,
+) {
   const { docs } = await payload.find({
     collection: "intake-requests",
     where: { publicId: { equals: publicId } },
     limit: 1,
     depth: 0,
     overrideAccess: true,
+    req,
   })
   return docs[0]
 }
@@ -125,56 +171,66 @@ export async function getAdminDetail(
 
 /**
  * 병원 답변을 쓰거나 고친다. 답변완료로 바꾸고 답변한 사람(처리자)·답변 일시(처리 일시)를 남긴다.
+ * 바꾸기와 감사 로그(상태 변경)를 한 트랜잭션으로 남겨, 기록이 실패하면 답변도 저장하지 않는다.
  * 글이 없으면 false. 본문 검증(reply.ts)은 부르는 쪽이 먼저 한다. 접수 글 내용은 건드리지 않는다
  */
 export async function writeIntakeReply(
   payload: Payload,
   publicId: PublicId,
-  actor: { id: number; name?: string | null; email?: string | null },
+  actor: AuditActor,
   body: string,
 ): Promise<boolean> {
-  const doc = await findRequest(payload, publicId)
-  if (!doc) return false
-  await payload.update({
-    collection: "intake-requests",
-    id: doc.id,
-    overrideAccess: true,
-    depth: 0,
-    data: {
-      replyBody: encryptField(body),
-      repliedAt: new Date().toISOString(),
-      repliedBy: actor.id,
-      repliedByName: actor.name || actor.email || "",
-      status: "answered",
-    },
+  return inTransaction(payload, async (req) => {
+    const doc = await findRequest(payload, publicId, req)
+    if (!doc) return false
+    await payload.update({
+      collection: "intake-requests",
+      id: doc.id,
+      overrideAccess: true,
+      depth: 0,
+      req,
+      data: {
+        replyBody: encryptField(body),
+        repliedAt: new Date().toISOString(),
+        repliedBy: actor.id,
+        repliedByName: actor.name || actor.email || "",
+        status: "answered",
+      },
+    })
+    await recordIntakeView(payload, actor, Number(doc.id), "status-change", req)
+    return true
   })
-  return true
 }
 
-/** 병원 답변을 지우고 답변대기로 되돌린다. 글이 없으면 false */
+/** 병원 답변을 지우고 답변대기로 되돌린다. 감사 로그(상태 변경)와 한 트랜잭션이다. 글이 없으면 false */
 export async function clearIntakeReply(
   payload: Payload,
   publicId: PublicId,
+  actor: AuditActor,
 ): Promise<boolean> {
-  const doc = await findRequest(payload, publicId)
-  if (!doc) return false
-  await payload.update({
-    collection: "intake-requests",
-    id: doc.id,
-    overrideAccess: true,
-    depth: 0,
-    data: {
-      replyBody: null,
-      repliedAt: null,
-      repliedBy: null,
-      repliedByName: null,
-      status: "waiting",
-    },
+  return inTransaction(payload, async (req) => {
+    const doc = await findRequest(payload, publicId, req)
+    if (!doc) return false
+    await payload.update({
+      collection: "intake-requests",
+      id: doc.id,
+      overrideAccess: true,
+      depth: 0,
+      req,
+      data: {
+        replyBody: null,
+        repliedAt: null,
+        repliedBy: null,
+        repliedByName: null,
+        status: "waiting",
+      },
+    })
+    await recordIntakeView(payload, actor, Number(doc.id), "status-change", req)
+    return true
   })
-  return true
 }
 
-/** 원문 보기: 이 응답에만 복호화한 값을 담는다 */
+/** 원문 보기: 이 응답에만 복호화한 값을 담는다. 부르는 쪽이 먼저 감사 로그(raw-view)를 남긴다 */
 export async function getAdminRaw(
   payload: Payload,
   publicId: PublicId,
@@ -190,21 +246,74 @@ export async function getAdminRaw(
   }
 }
 
-/** 상세 열람 한 줄 기록(PRD 13-3, F032 1차): 시각·계정 id·글 id 만. 글 내용·전화번호 해시는 넣지 않는다 */
+/**
+ * 작성자 수정 이력(최근 수정이 위). 수정마다 그 수정 전의 내용을 복호화해 이 응답에만 담는다.
+ * 부르는 쪽이 먼저 감사 로그(revision-view)를 남긴다. 풀 수 없는 이력은 건너뛰지 않고 빈 값으로 보인다
+ */
+export async function getAdminRevisions(
+  payload: Payload,
+  requestId: number,
+): Promise<AdminIntakeRevision[]> {
+  const { docs } = await payload.find({
+    collection: "intake-request-revisions",
+    where: { request: { equals: requestId } },
+    sort: "-editedAt",
+    limit: 100,
+    depth: 0,
+    overrideAccess: true,
+  })
+  return docs.map((doc) => {
+    let before: Record<string, unknown> = {}
+    try {
+      before = JSON.parse(decrypt(doc.previousContent)) as Record<
+        string,
+        unknown
+      >
+    } catch {
+      // 복호화·해석에 실패하면 일시만 보인다
+    }
+    const text = (value: unknown) => (typeof value === "string" ? value : "")
+    return {
+      editedAt: iso(doc.editedAt),
+      title: text(before.title),
+      name: text(before.name),
+      residentIdFront7: text(before.residentIdFront7),
+      phone: text(before.phone),
+      preferredDoctor:
+        typeof before.preferredDoctor === "number"
+          ? before.preferredDoctor
+          : undefined,
+      memo: text(before.memo) || undefined,
+    }
+  })
+}
+
+/**
+ * 감사 로그 한 줄(PRD 13-3·18장, F032): 시각·계정·볼 때의 역할·행위·글 id. 글 내용·전화번호 해시는 넣지 않는다.
+ * action 을 비우면 1차의 상세(마스킹) 열람이다. req 를 넘기면 부르는 쪽 트랜잭션 안에서 남긴다
+ */
 export async function recordIntakeView(
   payload: Payload,
-  actor: { id: number; name?: string | null; email?: string | null },
+  actor: AuditActor,
   requestId: number,
+  action?: IntakeAuditAction,
+  req?: TransactionReq,
 ) {
+  const role = staffRoles.includes(actor.role as StaffRole)
+    ? (actor.role as StaffRole)
+    : undefined
   await payload.create({
     collection: "audit-logs",
     overrideAccess: true,
     depth: 0,
+    req,
     data: {
       occurredAt: new Date().toISOString(),
       actor: actor.id,
       actorName: actor.name ?? "",
       actorEmail: actor.email ?? "",
+      actorRole: role,
+      action,
       request: requestId,
     },
   })

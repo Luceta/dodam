@@ -8,6 +8,7 @@ import { doctorLabel } from "@/lib/intake/doctor-label"
 import type {
   AdminIntakeDetail as AdminIntakeDetailData,
   AdminIntakeRawContent,
+  AdminIntakeRevision,
 } from "@/lib/intake/types"
 import { formatKstDateTime } from "@/lib/kst"
 
@@ -18,6 +19,7 @@ import { formatKstDateTime } from "@/lib/kst"
 // 원문 보기는 접수 담당자가 바로 찾게 제목 아래 주 버튼으로 두고, 원문일 때는 이름·주민번호·전화번호 옆에 복사 버튼과
 // 다시 가리는 링크를 둔다(사용자 결정 2026-11-06). 접수 글 내용의 수정·삭제 버튼은 두지 않는다.
 // 2차: 처리 상태(답변대기·답변완료)를 보이고, 아래 병원 답변 상자에서 답하면 답변완료가 된다(intake-reply.tsx, 사용자 결정 2026-11-14).
+// 작성자가 고친 글은 "수정 이력 보기"로 수정마다 고치기 전 내용을 본다(PRD 17-2, 원문 보기처럼 열람 기록이 남는다).
 function AdminIntakeDetail({
   detail,
   doctors,
@@ -25,6 +27,8 @@ function AdminIntakeDetail({
   raw,
   rawHref,
   maskedHref,
+  revisions,
+  revisionsHref,
 }: {
   detail: AdminIntakeDetailData
   doctors: readonly StaffMember[]
@@ -34,8 +38,12 @@ function AdminIntakeDetail({
   raw?: AdminIntakeRawContent
   /** 원문 보기 주소 */
   rawHref?: string
-  /** 원문에서 다시 가린 화면으로 가는 주소 */
+  /** 원문·수정 이력에서 다시 가린 화면으로 가는 주소 */
   maskedHref?: string
+  /** 수정 이력 보기를 눌렀을 때만 서버가 복호화해 넘긴다(최근 수정이 위) */
+  revisions?: readonly AdminIntakeRevision[]
+  /** 수정 이력 보기 주소. 작성자가 고친 글에만 있다 */
+  revisionsHref?: string
 }) {
   // 있음·없음, 예·아니오 같은 표시 글자는 원문이 없어 잠정이다
   const rows = [
@@ -105,24 +113,39 @@ function AdminIntakeDetail({
       <h1 className="font-heading text-display-2 font-bold text-foreground">
         초진접수 상세
       </h1>
-      {raw ? (
+      {raw || revisions ? (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-body font-semibold text-brand-accent-text">
-            원문을 보는 중입니다
+            {raw ? "원문을 보는 중입니다" : "수정 이력을 보는 중입니다"}
           </p>
           {maskedHref ? (
             <LinkButton href={maskedHref} variant="outline">
-              다시 가리기
+              {raw ? "다시 가리기" : "이력 닫기"}
             </LinkButton>
           ) : null}
         </div>
       ) : rawHref ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <LinkButton href={rawHref}>원문 보기</LinkButton>
-          <p className="text-label text-muted-foreground">
-            이름·주민등록번호·전화번호 전체가 보입니다. 열람 기록이 남습니다.
-          </p>
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <LinkButton href={rawHref}>원문 보기</LinkButton>
+            <p className="text-label text-muted-foreground">
+              이름·주민등록번호·전화번호 전체가 보입니다. 열람 기록이 남습니다.
+            </p>
+          </div>
+          {revisionsHref ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <LinkButton href={revisionsHref} variant="outline">
+                수정 이력 보기
+              </LinkButton>
+              <p className="text-label text-muted-foreground">
+                작성자가 고치기 전 내용이 보입니다. 열람 기록이 남습니다.
+              </p>
+            </div>
+          ) : null}
         </div>
+      ) : null}
+      {revisions ? (
+        <IntakeRevisionList revisions={revisions} doctors={doctors} />
       ) : null}
       <SiteCard>
         <dl className="text-body">
@@ -146,6 +169,69 @@ function AdminIntakeDetail({
       </SiteCard>
       <IntakeReplyBox publicId={detail.publicId} reply={detail.reply} />
     </div>
+  )
+}
+
+// 수정 이력: 수정마다 고친 일시와 그 수정 전 내용. 최근 수정이 위다
+function IntakeRevisionList({
+  revisions,
+  doctors,
+}: {
+  revisions: readonly AdminIntakeRevision[]
+  doctors: readonly StaffMember[]
+}) {
+  return (
+    <section
+      aria-labelledby="intake-revisions-title"
+      className="flex flex-col gap-3"
+    >
+      <h2
+        id="intake-revisions-title"
+        className="text-body-lg font-bold text-foreground"
+      >
+        작성자 수정 이력 {revisions.length}건
+      </h2>
+      {revisions.length === 0 ? (
+        <p className="text-body text-muted-foreground">수정 이력이 없습니다.</p>
+      ) : (
+        <ol className="flex flex-col gap-3">
+          {revisions.map((revision, index) => (
+            <li key={`${revision.editedAt}-${index}`}>
+              <SiteCard>
+                <h3 className="text-body font-bold text-foreground">
+                  {formatKstDateTime(revision.editedAt)}에 고치기 전 내용
+                </h3>
+                <dl className="mt-2 text-body">
+                  {[
+                    ["제목", revision.title],
+                    ["이름", revision.name],
+                    ["주민등록번호 앞 7자리", revision.residentIdFront7],
+                    ["전화번호", revision.phone],
+                    [
+                      "희망 의사",
+                      doctorLabel(doctors, revision.preferredDoctor),
+                    ],
+                    ["기타 특이사항", revision.memo ?? "없음"],
+                  ].map(([label, value]) => (
+                    <div
+                      key={label}
+                      className="grid gap-1 border-b border-border py-3 last:border-b-0 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-3"
+                    >
+                      <dt className="text-label text-muted-foreground md:text-body">
+                        {label}
+                      </dt>
+                      <dd className="min-w-0 wrap-anywhere text-foreground">
+                        {value || "—"}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </SiteCard>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   )
 }
 

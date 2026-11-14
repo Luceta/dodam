@@ -6,9 +6,15 @@ import { Pagination } from "@/components/site/pagination"
 import { StatusIndicator } from "@/components/site/status-indicator"
 import type { IsoDateTime, StaffMember } from "@/lib/content/types"
 import { doctorLabel } from "@/lib/intake/doctor-label"
+import {
+  hasIntakeFilter,
+  intakeFilterQuery,
+  type IntakeFilter,
+} from "@/lib/intake/admin-filter"
 import type { AdminIntakeListItem, PublicId } from "@/lib/intake/types"
 import { formatKstDateTime } from "@/lib/kst"
 
+import { IntakeFilters } from "./intake-filters"
 import { IntakeNoticeBox } from "./intake-notice-box"
 import type { AdminIntakeNotice } from "./intake-notice-input"
 import { IntakeSchedule } from "./intake-schedule"
@@ -19,7 +25,8 @@ import { IntakeSwitch } from "./intake-switch"
 // 위쪽에 접수 상태(색 점 + 글자)와 접수 마감하기·열기, 그 아래 다음 초진 접수 일시·마감 안내문 고치기(사용자 결정 2026-11-14),
 // 초진접수 공지 상자, 접수 글 표(마스킹 값만, 360px 카드형)를 둔다.
 // 접수 글 표는 와이어프레임 5열에 처리 상태 열을 앞에 더한다(중복 의심·작성자 수정 표시는 두지 않는다, 사용자 확정 2026-11-14).
-// 접수 글에는 수정·삭제가 없다. 필터·검색·처리 상태·엑셀은 Task 026 의 남은 항목이다.
+// 접수 글 표 위에 기간·처리 상태·희망 의사 필터와 전화번호 검색을 둔다(intake-filters.tsx, PRD 17-2 2차).
+// 쪽 번호는 조건을 이어 간다. 접수 글에는 수정·삭제가 없다. 엑셀 다운로드 버튼은 다운로드 화면(Task 027)과 함께 붙인다.
 
 const columns = [
   // 처리 상태(PRD 17-2 "목록 열에 처리 상태 추가"). 상세에서 병원 답변을 쓰면 답변완료로 바뀐다
@@ -39,6 +46,8 @@ function AdminContentIntake({
   doctors,
   currentPage,
   totalPages,
+  totalDocs,
+  filter,
   detailHref,
 }: {
   /** 접수 열림 여부(intake-settings.isOpen) */
@@ -56,6 +65,10 @@ function AdminContentIntake({
   doctors: readonly StaffMember[]
   currentPage: number
   totalPages: number
+  /** 지금 조건에 맞는 글 수 */
+  totalDocs: number
+  /** 주소에서 읽은 목록 조건(admin-filter.ts) */
+  filter: IntakeFilter
   detailHref: (publicId: PublicId) => string
 }) {
   return (
@@ -78,8 +91,17 @@ function AdminContentIntake({
         >
           접수 글
         </h2>
+        <IntakeFilters
+          filter={filter}
+          doctors={doctors}
+          totalDocs={totalDocs}
+        />
         {items.length === 0 ? (
-          <EmptyState>아직 접수된 초진 신청 글이 없습니다.</EmptyState>
+          <EmptyState>
+            {hasIntakeFilter(filter)
+              ? "조건에 맞는 접수 글이 없습니다."
+              : "아직 접수된 초진 신청 글이 없습니다."}
+          </EmptyState>
         ) : (
           <>
             {/* 360px 에서는 행이 카드(제목 한 줄 + 다음 줄 나머지)로 바뀐다(ListTable) */}
@@ -123,7 +145,7 @@ function AdminContentIntake({
             <Pagination
               current={currentPage}
               total={totalPages}
-              hrefFor={(page) => `?page=${page}`}
+              hrefFor={(page) => `/admin${intakeFilterQuery(filter, page)}`}
             />
           </>
         )}
