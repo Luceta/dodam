@@ -6,7 +6,7 @@ import {
   appendFacilityPhoto,
   checkFacilityPhotoInput,
   focusAfterRemove,
-  placeBeside,
+  placeBelow,
   removeFacilityPhoto,
   toFacilityGalleryItems,
 } from "./facility-gallery-edit"
@@ -98,35 +98,33 @@ describe("checkFacilityPhotoInput", () => {
   })
 })
 
-describe("placeBeside", () => {
+describe("placeBelow", () => {
   const bounds = { left: 100, right: 1000 }
 
-  it("오른쪽에 자리가 있으면 오른쪽에 둔다", () => {
-    expect(placeBeside({ left: 100, right: 280 }, bounds, 288, 12)).toEqual({
-      side: "right",
+  it("자리가 있으면 창 왼쪽 끝을 타일 왼쪽 끝에 맞춘다", () => {
+    expect(placeBelow({ left: 100, right: 280 }, bounds, 256)).toEqual({
+      left: 0,
+      width: 256,
     })
   })
 
-  it("오른쪽이 좁으면 왼쪽에 둔다", () => {
-    expect(placeBeside({ left: 820, right: 1000 }, bounds, 288, 12)).toEqual({
-      side: "left",
+  it("마지막 열 타일은 구역 오른쪽 끝을 넘는 만큼만 왼쪽으로 민다", () => {
+    expect(placeBelow({ left: 820, right: 1000 }, bounds, 256)).toEqual({
+      left: -76,
+      width: 256,
     })
   })
 
-  it("양쪽 다 좁으면 타일 아래에 구역 폭으로 둔다", () => {
+  it("오른쪽 끝에 딱 맞으면 밀지 않는다", () => {
+    expect(placeBelow({ left: 744, right: 924 }, bounds, 256)).toEqual({
+      left: 0,
+      width: 256,
+    })
+  })
+
+  it("좁은 구역(2열 격자)에서는 구역 폭 전체로 둔다", () => {
     expect(
-      placeBeside(
-        { left: 250, right: 386 },
-        { left: 100, right: 386 },
-        288,
-        12,
-      ),
-    ).toEqual({ side: "below", left: -150, width: 286 })
-  })
-
-  it("딱 맞으면 옆에 둔다", () => {
-    expect(placeBeside({ left: 100, right: 700 }, bounds, 288, 12)).toEqual({
-      side: "right",
-    })
+      placeBelow({ left: 250, right: 386 }, { left: 100, right: 386 }, 256),
+    ).toEqual({ left: -150, width: 286 })
   })
 })

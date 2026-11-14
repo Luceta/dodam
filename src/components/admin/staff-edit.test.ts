@@ -4,27 +4,38 @@ import { describe, expect, it } from "vitest"
 import type { AdminCounselor, AdminDoctor } from "./content-types"
 import {
   appendCareerLine,
+  applyCreatedIds,
+  counselorHeading,
   cycleDoctorDay,
+  doctorHeading,
   dropBlankCareerLines,
   focusAfterCareerRemove,
+  focusAfterPersonRemove,
+  newCounselor,
+  newDoctor,
   nextScheduleStatus,
-  photoAltFor,
   removeCareerLine,
+  removePerson,
+  renamePerson,
   replacePhoto,
   setCareerLine,
+  staffPhotoAlt,
   toCounselorSaveInput,
   toDoctorSaveInput,
   toEditableCounselors,
   toggleCareerOpen,
   toggleCounselingDay,
+  vacantRooms,
 } from "./staff-edit"
 
 const doctor = (id: number, photoMediaId: number | null): AdminDoctor => ({
   id,
-  displayName: `원장${id} 원장`,
+  name: `원장${id}`,
+  title: "원장",
+  roomNumber: id,
+  summary: `약력${id}`,
   photoMediaId,
   photo: { src: `/api/media/file/d${id}.jpg`, alt: `원장${id}` },
-  defaultPhotoAlt: `원장${id} 원장`,
   days: [
     { day: "mon", label: "월", status: "open" },
     { day: "tue", label: "화", status: "morningOnly" },
@@ -37,10 +48,10 @@ const doctor = (id: number, photoMediaId: number | null): AdminDoctor => ({
 
 const counselor = (id: number): AdminCounselor => ({
   id,
-  displayName: `상담${id} 선생님`,
+  name: `상담${id}`,
+  title: "임상심리사",
   photoMediaId: id + 10,
   photo: { src: `/api/media/file/c${id}.jpg`, alt: `상담${id}` },
-  defaultPhotoAlt: `상담${id} 임상심리사`,
   days: [
     { day: "mon", label: "월", isOn: true },
     { day: "tue", label: "화", isOn: false },
@@ -69,13 +80,52 @@ describe("사진", () => {
     expect(next[0]).toBe(doctors[0])
   })
 
-  it("설명 글은 지금 사진 것 → 없으면 이름 + 직함", () => {
-    expect(photoAltFor({ src: "/a.jpg", alt: "임미정 원장" }, "기본")).toBe(
-      "임미정 원장",
-    )
-    expect(photoAltFor({ src: "", alt: "  " }, "임미정 원장")).toBe(
-      "임미정 원장",
-    )
+  it("설명 글은 지금 이름으로 '이름 직함 사진', 이름이 비면 '직함 사진'", () => {
+    expect(staffPhotoAlt(" 임미정 ", "원장")).toBe("임미정 원장 사진")
+    expect(staffPhotoAlt("", "임상심리사")).toBe("임상심리사 사진")
+    expect(staffPhotoAlt("", "")).toBe("사진")
+  })
+})
+
+describe("이름·추가·삭제", () => {
+  it("줄 제목: 이름 + 직함(상담진은 선생님), 이름이 비면 '새 …'", () => {
+    expect(doctorHeading(doctor(1, 4))).toBe("원장1 원장")
+    expect(doctorHeading(newDoctor(-1, 2))).toBe("새 원장")
+    expect(counselorHeading(counselor(1))).toBe("상담1 선생님")
+    expect(counselorHeading(newCounselor(-1))).toBe("새 상담진")
+  })
+
+  it("이름은 고른 사람만 바뀐다", () => {
+    const doctors = [doctor(1, 4), doctor(2, 5)]
+    const next = renamePerson(doctors, 2, "새이름")
+    expect(next[1].name).toBe("새이름")
+    expect(next[0]).toBe(doctors[0])
+  })
+
+  it("빈 진료실은 1·2·3 중 원장이 없는 곳", () => {
+    expect(vacantRooms([doctor(1, 4), doctor(3, 5)])).toEqual([2])
+    expect(vacantRooms([doctor(1, 4), doctor(2, 5), doctor(3, 6)])).toEqual([])
+  })
+
+  it("새 원장은 진료 요일 모두 진료, 사진 없음", () => {
+    const fresh = newDoctor(-1, 2)
+    expect(fresh.roomNumber).toBe(2)
+    expect(fresh.photoMediaId).toBeNull()
+    expect(fresh.days.every(({ status }) => status === "open")).toBe(true)
+  })
+
+  it("× 뒤 포커스: 다음 사람 → 앞 사람 → 추가 버튼", () => {
+    const list = [doctor(1, 4), doctor(2, 5)]
+    expect(focusAfterPersonRemove(list, 1)).toEqual({ kind: "person", id: 2 })
+    expect(focusAfterPersonRemove(list, 2)).toEqual({ kind: "person", id: 1 })
+    expect(focusAfterPersonRemove([doctor(1, 4)], 1)).toEqual({ kind: "add" })
+    expect(removePerson(list, 1).map(({ id }) => id)).toEqual([2])
+  })
+
+  it("저장 뒤 새 사람의 임시 id 를 만든 id 로 순서대로 바꾼다", () => {
+    const list = [doctor(1, 4), newDoctor(-1, 2), newDoctor(-2, 3)]
+    expect(applyCreatedIds(list, [7, 8]).map(({ id }) => id)).toEqual([1, 7, 8])
+    expect(applyCreatedIds(list, [7, 8])[0]).toBe(list[0])
   })
 })
 
@@ -94,10 +144,22 @@ describe("진료 요일", () => {
     expect(next[1]).toBe(doctors[1])
   })
 
+  it("새 원장은 id 없이 진료실·한 줄 약력을 함께 보낸다", () => {
+    const fresh = { ...newDoctor(-1, 2), name: "새원장", summary: "약력" }
+    expect(toDoctorSaveInput([fresh])[0]).toEqual({
+      name: "새원장",
+      roomNumber: 2,
+      summary: "약력",
+      photoMediaId: 0,
+      weeklySchedule: fresh.days.map(({ day }) => ({ day, status: "open" })),
+    })
+  })
+
   it("저장 값은 월~토 순서, 사진이 빈 원장은 0(서버가 거부)", () => {
     expect(toDoctorSaveInput([doctor(1, 4), doctor(2, null)])).toEqual([
       {
         id: 1,
+        name: "원장1",
         photoMediaId: 4,
         weeklySchedule: [
           { day: "mon", status: "open" },
@@ -185,6 +247,7 @@ describe("상담진", () => {
     const list = appendCareerLine(start(), 1, "affiliation", "blank")
     expect(toCounselorSaveInput(list)[0]).toEqual({
       id: 1,
+      name: "상담1",
       photoMediaId: 11,
       counselingDays: ["mon", "wed"],
       careers: [
@@ -193,6 +256,17 @@ describe("상담진", () => {
         { category: "affiliation", content: "" },
         { category: "career", content: "경력 B" },
       ],
+    })
+  })
+
+  it("새 상담진은 id 없이 직함을 함께 보낸다", () => {
+    const fresh = { ...newCounselor(-1), name: "새상담", title: "상담심리사" }
+    expect(toCounselorSaveInput([fresh])[0]).toEqual({
+      name: "새상담",
+      title: "상담심리사",
+      photoMediaId: 0,
+      counselingDays: [],
+      careers: [],
     })
   })
 

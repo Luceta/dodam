@@ -72,16 +72,26 @@ export type AdminScheduleDay = {
   status: WeeklyScheduleStatus
 }
 
+// 진료실은 1·2·3 세 곳으로 고정이다(사용자 확인 2026-11-14). 원장이 바뀌어도 진료실 번호는 그대로이고,
+// 초진 접수 글의 희망 의사도 진료실 번호로 저장한다. 새 원장은 비어 있는 진료실 하나를 골라 들어간다
+export const clinicRooms = [1, 2, 3] as const
+
+/** 새로 추가하는 원장의 직함 */
+export const NEW_DOCTOR_TITLE = "원장"
+
 export type AdminDoctor = {
-  /** staff-members 문서 id */
+  /** staff-members 문서 id. 화면에서 새로 추가해 아직 저장하지 않은 원장은 음수 임시 id */
   id: number
-  /** 화면에 보이는 이름. 예: "임미정 원장" */
-  displayName: string
-  /** 지금 사진(media) 문서 id. 사진이 지워져 관계가 비면 null */
+  name: string
+  /** 직함. 예: "원장" */
+  title: string
+  /** 진료실 번호(1·2·3). 새로 추가할 때 비어 있는 진료실을 고르기 전에는 null */
+  roomNumber: number | null
+  /** 한 줄 약력(홈·의료진 카드에 보인다). 새로 추가할 때만 화면에서 입력한다 */
+  summary: string
+  /** 지금 사진(media) 문서 id. 사진이 지워졌거나 새 원장이 아직 사진을 고르지 않았으면 null */
   photoMediaId: number | null
   photo: StaticImage
-  /** 사진 바꾸기에서 지금 사진에 설명 글이 없을 때 쓰는 설명 글. "이름 + 직함"(예: "임미정 원장") */
-  defaultPhotoAlt: string
   days: readonly AdminScheduleDay[]
 }
 
@@ -108,15 +118,14 @@ export type AdminCareerGroup = {
 }
 
 export type AdminCounselor = {
-  /** staff-members 문서 id */
+  /** staff-members 문서 id. 화면에서 새로 추가해 아직 저장하지 않은 상담진은 음수 임시 id */
   id: number
-  /** 화면에 보이는 이름. 예: "장수진 선생님" */
-  displayName: string
-  /** 지금 사진(media) 문서 id. 사진이 지워져 관계가 비면 null */
+  name: string
+  /** 직함. 예: "임상심리사". 새로 추가할 때만 화면에서 입력한다 */
+  title: string
+  /** 지금 사진(media) 문서 id. 사진이 지워졌거나 새 상담진이 아직 사진을 고르지 않았으면 null */
   photoMediaId: number | null
   photo: StaticImage
-  /** 사진 바꾸기에서 지금 사진에 설명 글이 없을 때 쓰는 설명 글. "이름 + 직함"(예: "장수진 임상심리사") */
-  defaultPhotoAlt: string
   days: readonly AdminCounselingDay[]
   careerGroups: readonly AdminCareerGroup[]
   /** 약력 줄 편집이 펼쳐진 상태인지. 와이어프레임처럼 한 분만 펼쳐 둔다 */

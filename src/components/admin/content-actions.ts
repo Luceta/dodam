@@ -7,14 +7,18 @@ import { getContentPayload } from "@/lib/content/payload-client"
 import type { CareerCategory } from "@/lib/content/types"
 
 import {
+  checkDoctorRooms,
   mergeCounselorCareers,
   parseCounselors,
   parseDoctors,
   parseFacilityItems,
   parseFaqItems,
   planFaqSave,
+  planStaffSave,
 } from "./content-input"
 import { canUseContentScreen, type ContentScreen } from "./content-roles"
+import { NEW_DOCTOR_TITLE } from "./content-types"
+import type { CounselorSaveRow, DoctorSaveRow } from "./staff-edit"
 
 // 2차 콘텐츠 관리 화면의 저장 Server Action(Task 024-1). 화면 동작(Task 024-2)이 저장 버튼에서 부른다.
 // 흐름은 1차 actions.ts 와 같다: 로그인·isActive·역할 재검사 → 입력 검증(content-input.ts) → Local API 저장 → 결과 반환.
@@ -26,6 +30,10 @@ import { canUseContentScreen, type ContentScreen } from "./content-roles"
 // - 사진 파일은 여기로 받지 않는다. 브라우저가 /api/media(또는 Blob 직접 업로드)로 먼저 올리고 media id 만 넘긴다.
 
 export type ContentSaveResult = { ok: true } | { ok: false; message: string }
+
+/** 의료진·상담진 저장 결과. 성공하면 새로 만든 사람의 id 를 화면 목록의 새 사람 순서대로 돌려준다 */
+export type StaffSaveResult =
+  { ok: true; createdIds: number[] } | { ok: false; message: string }
 
 /** 자주 묻는 질문 저장 결과. 성공하면 저장된 목록(표시 순서대로, 새 질문의 id 포함)을 돌려준다(Task 024-4) */
 export type FaqSaveResult =
@@ -148,32 +156,31 @@ export async function saveFacilityGallery(
 // 의료진·상담진
 // ---------------------------------------------------------------------------
 
-/** 고칠 문서가 모두 있고 구분(kind)이 맞는지. 맞으면 문서별 지금 약력을 돌려준다 */
-async function readStaffKinds(
+/** 같은 구분(원장·상담진)의 지금 문서. 문서별 진료실 번호와 약력을 돌려준다 */
+async function readStaffOfKind(
   payload: Payload,
-  ids: readonly number[],
   kind: "doctor" | "counselor",
   req: Partial<PayloadRequest>,
 ) {
   const { docs } = await payload.find({
     collection: "staff-members",
-    where: { id: { in: [...ids] } },
+    where: { kind: { equals: kind } },
     depth: 0,
     pagination: false,
-    select: { kind: true, careers: true },
+    select: { roomNumber: true, careers: true },
     req,
   })
   // select 로 고른 칸만 오므로 필요한 꼴로 맞춘다
   const rows = docs as unknown as {
     id: number
-    kind?: string
+    roomNumber?: number | null
     careers?: { category: string; content: string }[] | null
   }[]
-  const byId = new Map(
+  return new Map(
     rows.map((doc) => [
       Number(doc.id),
       {
-        kind: doc.kind,
+        roomNumber: doc.roomNumber ?? null,
         careers: (doc.careers ?? []).map(({ category, content }) => ({
           category: category as CareerCategory,
           content,
@@ -181,18 +188,35 @@ async function readStaffKinds(
       },
     ]),
   )
-  const allMatch = ids.every((id) => byId.get(id)?.kind === kind)
-  return allMatch ? byId : null
 }
 
-/** 원장별 사진·진료 요일(월~토)을 한 번에 저장한다. 원장이 아닌 문서 id 가 섞이면 아무것도 저장하지 않는다 */
+/** 새 상담진의 표시 순서: 지금 가장 뒤(의료진·상담진 전체에서 가장 큰 순서) 다음 */
+async function nextStaffOrder(
+  payload: Payload,
+  req: Partial<PayloadRequest>,
+): Promise<number> {
+  const { docs } = await payload.find({
+    collection: "staff-members",
+    sort: "-order",
+    limit: 1,
+    depth: 0,
+    select: { order: true },
+    req,
+  })
+  const last = Number((docs[0] as { order?: unknown } | undefined)?.order)
+  return Number.isFinite(last) ? last + 1 : 1
+}
+
+/**
+ * 원장 목록을 통째로 저장한다(이름·사진·진료 요일). 지금 DB 의 원장과 대조해
+ * 목록에서 빠진 원장은 지우고(완전 삭제, 사용자 결정 2026-11-14), id 없는 줄은 새 원장으로 만든다.
+ * 진료실은 1·2·3 고정이라 기존 원장의 진료실은 바꾸지 않고, 새 원장은 비어 있는 진료실에 넣는다.
+ * 원장의 표시 순서는 진료실 번호와 같다(지우고 새로 넣어도 같은 자리에 보인다).
+ * 지운 원장의 번역서 연결은 함께 빠진다(books 관계 ON DELETE CASCADE). 사진 media 문서는 지우지 않는다
+ */
 export async function saveDoctors(
-  doctors: {
-    id: number
-    photoMediaId: number
-    weeklySchedule: { day: string; status: string }[]
-  }[],
-): Promise<ContentSaveResult> {
+  doctors: DoctorSaveRow[],
+): Promise<StaffSaveResult> {
   let auth: Auth | null = null
   try {
     auth = await requireScreen("doctors")
@@ -200,10 +224,16 @@ export async function saveDoctors(
     const parsed = parseDoctors(doctors)
     if (!parsed.ok) return parsed
     const { payload, user } = auth
-    return await inTransaction(auth, async (req) => {
-      const ids = parsed.value.map(({ id }) => id)
-      if (!(await readStaffKinds(payload, ids, "doctor", req)))
-        return { ok: false, message: "원장이 아닌 정보가 섞여 있습니다." }
+    return await inTransaction<StaffSaveResult>(auth, async (req) => {
+      const current = await readStaffOfKind(payload, "doctor", req)
+      const plan = planStaffSave([...current.keys()], parsed.value, "원장")
+      if (!plan.ok) return plan
+      const { creates, updates, deletes } = plan.value
+      const roomProblem = checkDoctorRooms(
+        updates.map(({ id }) => current.get(id)?.roomNumber ?? null),
+        creates.map(({ roomNumber }) => roomNumber ?? 0),
+      )
+      if (roomProblem) return { ok: false, message: roomProblem }
       if (
         !(await allMediaExist(
           payload,
@@ -212,21 +242,44 @@ export async function saveDoctors(
         ))
       )
         return { ok: false, message: MISSING_PHOTO }
-      for (const doctor of parsed.value) {
+      const options = { depth: 0, overrideAccess: false, user, req } as const
+      for (const id of deletes) {
+        await payload.delete({ collection: "staff-members", id, ...options })
+      }
+      for (const doctor of updates) {
         await payload.update({
           collection: "staff-members",
           id: doctor.id,
           data: {
+            name: doctor.name,
             photo: doctor.photoMediaId,
             weeklySchedule: doctor.weeklySchedule,
           },
-          depth: 0,
-          overrideAccess: false,
-          user,
-          req,
+          ...options,
         })
       }
-      return { ok: true }
+      const createdIds: number[] = []
+      for (const doctor of creates) {
+        const room = doctor.roomNumber ?? 0
+        const created = await payload.create({
+          collection: "staff-members",
+          data: {
+            kind: "doctor",
+            name: doctor.name,
+            title: NEW_DOCTOR_TITLE,
+            roomNumber: room,
+            photo: doctor.photoMediaId,
+            summary: doctor.summary ?? "",
+            careers: [],
+            weeklySchedule: doctor.weeklySchedule,
+            order: room,
+            isVisible: true,
+          },
+          ...options,
+        })
+        createdIds.push(Number(created.id))
+      }
+      return { ok: true, createdIds }
     })
   } catch (error) {
     logFailure(auth?.payload, "의료진", error)
@@ -235,17 +288,13 @@ export async function saveDoctors(
 }
 
 /**
- * 상담진별 사진·상담 요일(월~토)·약력(자격·경력)을 한 번에 저장한다. 상담진이 아닌 문서 id 가 섞이면 아무것도 저장하지 않는다.
+ * 상담진 목록을 통째로 저장한다(이름·사진·상담 요일·약력). 지금 DB 의 상담진과 대조해
+ * 목록에서 빠진 상담진은 지우고(완전 삭제), id 없는 줄은 새 상담진으로 만들어 맨 뒤에 둔다.
  * 약력의 빈 줄은 빼고 저장한다. 화면에 없는 약력 구분(학력·수련, 수상·논문) 줄은 그대로 둔다
  */
 export async function saveCounselors(
-  counselors: {
-    id: number
-    photoMediaId: number
-    counselingDays: string[]
-    careers: { category: string; content: string }[]
-  }[],
-): Promise<ContentSaveResult> {
+  counselors: CounselorSaveRow[],
+): Promise<StaffSaveResult> {
   let auth: Auth | null = null
   try {
     auth = await requireScreen("counselors")
@@ -253,11 +302,11 @@ export async function saveCounselors(
     const parsed = parseCounselors(counselors)
     if (!parsed.ok) return parsed
     const { payload, user } = auth
-    return await inTransaction(auth, async (req) => {
-      const ids = parsed.value.map(({ id }) => id)
-      const current = await readStaffKinds(payload, ids, "counselor", req)
-      if (!current)
-        return { ok: false, message: "상담진이 아닌 정보가 섞여 있습니다." }
+    return await inTransaction<StaffSaveResult>(auth, async (req) => {
+      const current = await readStaffOfKind(payload, "counselor", req)
+      const plan = planStaffSave([...current.keys()], parsed.value, "상담진")
+      if (!plan.ok) return plan
+      const { creates, updates, deletes } = plan.value
       if (
         !(await allMediaExist(
           payload,
@@ -266,23 +315,47 @@ export async function saveCounselors(
         ))
       )
         return { ok: false, message: MISSING_PHOTO }
-      for (const counselor of parsed.value) {
+      const options = { depth: 0, overrideAccess: false, user, req } as const
+      for (const id of deletes) {
+        await payload.delete({ collection: "staff-members", id, ...options })
+      }
+      for (const counselor of updates) {
         const existing = current.get(counselor.id)?.careers ?? []
         await payload.update({
           collection: "staff-members",
           id: counselor.id,
           data: {
+            name: counselor.name,
             photo: counselor.photoMediaId,
             counselingDays: counselor.counselingDays,
             careers: mergeCounselorCareers(existing, counselor.careers),
           },
-          depth: 0,
-          overrideAccess: false,
-          user,
-          req,
+          ...options,
         })
       }
-      return { ok: true }
+      const createdIds: number[] = []
+      let order = creates.length > 0 ? await nextStaffOrder(payload, req) : 0
+      for (const counselor of creates) {
+        const title = counselor.title ?? ""
+        const created = await payload.create({
+          collection: "staff-members",
+          data: {
+            kind: "counselor",
+            name: counselor.name,
+            title,
+            photo: counselor.photoMediaId,
+            // 한 줄 약력은 스키마 필수인데 공개 상담진 화면은 쓰지 않는다(상담 요일 문구는 요일에서 만든다). 직함으로 채운다
+            summary: title,
+            counselingDays: counselor.counselingDays,
+            careers: mergeCounselorCareers([], counselor.careers),
+            order: order++,
+            isVisible: true,
+          },
+          ...options,
+        })
+        createdIds.push(Number(created.id))
+      }
+      return { ok: true, createdIds }
     })
   } catch (error) {
     logFailure(auth?.payload, "상담진", error)

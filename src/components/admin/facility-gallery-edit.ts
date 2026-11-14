@@ -85,27 +85,27 @@ export function checkFacilityPhotoInput({
   return errors
 }
 
-export type BesidePlacement =
-  | { side: "right" }
-  | { side: "left" }
-  | { side: "below"; left: number; width: number }
+export type BelowPlacement = { left: number; width: number }
 
 /**
- * "+ 추가" 타일 옆에 입력 창을 둘 자리를 정한다: 오른쪽에 자리가 있으면 오른쪽, 없으면 왼쪽.
- * 좁은 화면처럼 양쪽 다 자리가 없으면 타일 바로 아래에 구역 폭으로 둔다(left 는 타일 왼쪽 끝 기준 이동 값).
- * tile·bounds 는 같은 기준(화면)의 가로 좌표다. bounds 는 창이 넘지 말아야 할 구역(사진 격자가 있는 구역)이다
+ * "+ 추가" 타일 바로 아래에 둘 입력 창의 가로 자리를 정한다. 창은 모든 폭에서 타일 아래에 뜬다.
+ * 옆에 띄우면 첫 열·마지막 열 타일에서 방향이 바뀌어 일관되지 않았다(디자인 리뷰).
+ * - 창 왼쪽 끝을 타일 왼쪽 끝에 맞추고, 구역 오른쪽 끝을 넘으면 넘는 만큼만 왼쪽으로 민다(왼쪽으로 뒤집지 않는다).
+ * - 구역에 타일 하나와 창이 나란히 들어갈 폭도 없으면(좁은 화면의 2열 격자) 구역 폭 전체로 둔다.
+ * tile·bounds 는 같은 기준(화면)의 가로 좌표다. bounds 는 창이 넘지 말아야 할 구역(사진 격자가 있는 구역)이다.
+ * left 는 타일 왼쪽 끝 기준 이동 값이다
  */
-export function placeBeside(
+export function placeBelow(
   tile: { left: number; right: number },
   bounds: { left: number; right: number },
   popupWidth: number,
-  gap: number,
-): BesidePlacement {
-  if (tile.right + gap + popupWidth <= bounds.right) return { side: "right" }
-  if (tile.left - gap - popupWidth >= bounds.left) return { side: "left" }
+): BelowPlacement {
+  const boundsWidth = bounds.right - bounds.left
+  if (boundsWidth < popupWidth + (tile.right - tile.left)) {
+    return { left: bounds.left - tile.left, width: boundsWidth }
+  }
   return {
-    side: "below",
-    left: bounds.left - tile.left,
-    width: bounds.right - bounds.left,
+    left: Math.min(0, bounds.right - tile.left - popupWidth),
+    width: popupWidth,
   }
 }

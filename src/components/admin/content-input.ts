@@ -1,6 +1,7 @@
 import type { CareerCategory, FacilityZone } from "@/lib/content/types"
 
 import {
+  clinicRooms,
   counselorCareerGroups,
   facilityZoneLabels,
   workdays,
@@ -92,24 +93,94 @@ export function parseFacilityItems(
 }
 
 // ---------------------------------------------------------------------------
-// 의료진: 원장별 사진·진료 요일(월~토 하나씩)
+// 의료진·상담진 공통: 목록 통째로. id 가 없는 줄이 새 사람이고, 목록에 없는 기존 사람은 지운다
+// (사용자 결정 2026-11-14: 이름 고치기·추가·삭제, 삭제는 완전 삭제)
+// ---------------------------------------------------------------------------
+
+/** 기존 사람이면 문서 id, 새 사람이면 undefined. id 칸이 있는데 문서 id 꼴이 아니면 null */
+function optionalId(raw: Record<string, unknown>): number | undefined | null {
+  if (raw.id == null) return undefined
+  return isDocId(raw.id) ? raw.id : null
+}
+
+export type StaffSavePlan<T extends { id?: number }> = {
+  creates: Omit<T, "id">[]
+  updates: (T & { id: number })[]
+  deletes: number[]
+}
+
+/**
+ * 지금 DB 의 사람 id(같은 구분만)와 화면 목록을 대조해 만들기·고치기·지우기로 나눈다(planFaqSave 와 같은 규칙).
+ * 화면 목록에 DB 에 없는 id 가 있으면(다른 사람이 먼저 지운 경우) 거부한다
+ */
+export function planStaffSave<T extends { id?: number }>(
+  existingIds: readonly number[],
+  items: readonly T[],
+  noun: string,
+): Parsed<StaffSavePlan<T>> {
+  const existing = new Set(existingIds)
+  const plan: StaffSavePlan<T> = { creates: [], updates: [], deletes: [] }
+  for (const [index, item] of items.entries()) {
+    const { id, ...rest } = item
+    if (id === undefined) {
+      plan.creates.push(rest)
+    } else if (existing.has(id)) {
+      plan.updates.push({ ...item, id })
+    } else {
+      return fail(
+        `${index + 1}번째 ${noun}은 이미 지워졌습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.`,
+      )
+    }
+  }
+  const kept = new Set(plan.updates.map(({ id }) => id))
+  plan.deletes = existingIds.filter((id) => !kept.has(id))
+  return { ok: true, value: plan }
+}
+
+// ---------------------------------------------------------------------------
+// 의료진: 원장별 이름·사진·진료 요일(월~토 하나씩). 새 원장은 진료실·한 줄 약력도
 // ---------------------------------------------------------------------------
 
 export type DoctorInput = {
-  id: number
+  /** 기존 원장이면 문서 id. 새 원장이면 없다 */
+  id?: number
+  name: string
+  /** 새 원장만. 1·2·3 중 하나 */
+  roomNumber?: number
+  /** 새 원장만 */
+  summary?: string
   photoMediaId: number
   weeklySchedule: { day: Workday; status: ScheduleStatus }[]
 }
 
-/** 진료 요일은 월~토가 한 번씩 모두 있어야 한다. 저장은 월→토 순서로 한다 */
+/**
+ * 진료 요일은 월~토가 한 번씩 모두 있어야 한다. 저장은 월→토 순서로 한다.
+ * 원장은 한 명 이상 남아야 한다(0명이면 의료진 화면·홈 의료진·희망 의사 선택이 모두 빈다).
+ * 새 원장의 진료실은 1·2·3 중 하나다. 진료실이 겹치는지는 DB 의 기존 원장과 함께 checkDoctorRooms 가 본다
+ */
 export function parseDoctors(input: unknown): Parsed<DoctorInput[]> {
   if (!Array.isArray(input) || input.length === 0)
-    return fail("저장할 원장 정보가 없습니다.")
+    return fail("원장이 한 명 이상 있어야 합니다.")
   const doctors: DoctorInput[] = []
   for (const [index, raw] of input.entries()) {
     const at = `${index + 1}번째 원장`
-    if (!isRecord(raw) || !isDocId(raw.id))
-      return fail(`${at} 정보를 읽지 못했습니다.`)
+    if (!isRecord(raw)) return fail(`${at} 정보를 읽지 못했습니다.`)
+    const id = optionalId(raw)
+    if (id === null) return fail(`${at} 정보를 읽지 못했습니다.`)
+    const name = trimmed(raw.name)
+    if (!name) return fail(`${at}: 이름을 입력해 주세요.`)
+    let fields: Pick<DoctorInput, "roomNumber" | "summary"> = {}
+    if (id === undefined) {
+      const room = raw.roomNumber
+      if (
+        typeof room !== "number" ||
+        !(clinicRooms as readonly number[]).includes(room)
+      )
+        return fail(`${at}: 진료실을 골라 주세요.`)
+      const summary = trimmed(raw.summary)
+      if (!summary) return fail(`${at}: 한 줄 약력을 입력해 주세요.`)
+      fields = { roomNumber: room, summary }
+    }
     if (!isDocId(raw.photoMediaId)) return fail(`${at}: 사진을 골라 주세요.`)
     if (!Array.isArray(raw.weeklySchedule))
       return fail(`${at}: 진료 요일을 읽지 못했습니다.`)
@@ -129,7 +200,9 @@ export function parseDoctors(input: unknown): Parsed<DoctorInput[]> {
     if (statusByDay.size !== workdays.length)
       return fail(`${at}: 월~토 진료 요일을 모두 정해 주세요.`)
     doctors.push({
-      id: raw.id,
+      ...(id === undefined ? {} : { id }),
+      name,
+      ...fields,
       photoMediaId: raw.photoMediaId,
       weeklySchedule: workdays.map((day) => ({
         day,
@@ -137,9 +210,29 @@ export function parseDoctors(input: unknown): Parsed<DoctorInput[]> {
       })),
     })
   }
-  const duplicate = duplicateId(doctors.map(({ id }) => id))
+  const duplicate = duplicateId(
+    doctors.flatMap(({ id }) => (id === undefined ? [] : [id])),
+  )
   if (duplicate !== undefined) return fail("같은 원장이 두 번 있습니다.")
   return { ok: true, value: doctors }
+}
+
+/**
+ * 저장 뒤 진료실이 겹치지 않는지. 기존 원장의 진료실은 DB 값(화면에서 바꾸지 않는다), 새 원장은 고른 값이다.
+ * 진료실은 1·2·3 고정이라 한 진료실에 원장은 한 명이다(초진 접수 희망 의사가 진료실 번호로 저장된다)
+ */
+export function checkDoctorRooms(
+  keptRooms: readonly (number | null)[],
+  newRooms: readonly number[],
+): string | null {
+  const seen = new Set<number>()
+  for (const room of [...keptRooms, ...newRooms]) {
+    if (room == null) continue
+    if (seen.has(room))
+      return `${room}진료실에 원장이 이미 있습니다. 비어 있는 진료실을 골라 주세요.`
+    seen.add(room)
+  }
+  return null
 }
 
 // ---------------------------------------------------------------------------
@@ -147,7 +240,11 @@ export function parseDoctors(input: unknown): Parsed<DoctorInput[]> {
 // ---------------------------------------------------------------------------
 
 export type CounselorInput = {
-  id: number
+  /** 기존 상담진이면 문서 id. 새 상담진이면 없다 */
+  id?: number
+  name: string
+  /** 새 상담진만. 예: "임상심리사" */
+  title?: string
   photoMediaId: number
   counselingDays: Workday[]
   careers: { category: CounselorCareerCategory; content: string }[]
@@ -156,16 +253,23 @@ export type CounselorInput = {
 /**
  * 상담 요일은 켠 요일만 보낸다. 중복은 하나로 합치고 월→토 순서로 저장한다(0개면 상담 요일 문구·표에서 빠진다).
  * 약력 줄은 앞뒤 공백을 지우고, 비어 있는 줄은 저장하지 않고 뺀다("+ 줄 추가" 후 비워 둔 줄).
- * 약력 구분은 상담진 화면이 고치는 자격·경력만 받는다
+ * 약력 구분은 상담진 화면이 고치는 자격·경력만 받는다. 상담진은 모두 지워도 된다(상담진 화면이 빈다)
  */
 export function parseCounselors(input: unknown): Parsed<CounselorInput[]> {
-  if (!Array.isArray(input) || input.length === 0)
-    return fail("저장할 상담진 정보가 없습니다.")
+  if (!Array.isArray(input)) return fail("상담진 목록을 읽지 못했습니다.")
   const counselors: CounselorInput[] = []
   for (const [index, raw] of input.entries()) {
     const at = `${index + 1}번째 상담진`
-    if (!isRecord(raw) || !isDocId(raw.id))
-      return fail(`${at} 정보를 읽지 못했습니다.`)
+    if (!isRecord(raw)) return fail(`${at} 정보를 읽지 못했습니다.`)
+    const id = optionalId(raw)
+    if (id === null) return fail(`${at} 정보를 읽지 못했습니다.`)
+    const name = trimmed(raw.name)
+    if (!name) return fail(`${at}: 이름을 입력해 주세요.`)
+    let title: string | undefined
+    if (id === undefined) {
+      title = trimmed(raw.title) ?? ""
+      if (!title) return fail(`${at}: 직함을 입력해 주세요.`)
+    }
     if (!isDocId(raw.photoMediaId)) return fail(`${at}: 사진을 골라 주세요.`)
     if (
       !Array.isArray(raw.counselingDays) ||
@@ -188,13 +292,17 @@ export function parseCounselors(input: unknown): Parsed<CounselorInput[]> {
       })
     }
     counselors.push({
-      id: raw.id,
+      ...(id === undefined ? {} : { id }),
+      name,
+      ...(title === undefined ? {} : { title }),
       photoMediaId: raw.photoMediaId,
       counselingDays: workdays.filter((day) => onDays.has(day)),
       careers,
     })
   }
-  const duplicate = duplicateId(counselors.map(({ id }) => id))
+  const duplicate = duplicateId(
+    counselors.flatMap(({ id }) => (id === undefined ? [] : [id])),
+  )
   if (duplicate !== undefined) return fail("같은 상담진이 두 번 있습니다.")
   return { ok: true, value: counselors }
 }

@@ -95,10 +95,12 @@ export async function loadAdminDoctors(
   const rows = await readStaffDocs(payload, user, "doctor")
   return rows.map(({ member, photoMediaId }) => ({
     id: member.id,
-    displayName: `${member.name} ${member.title}`,
+    name: member.name,
+    title: member.title,
+    roomNumber: member.roomNumber ?? null,
+    summary: member.summary,
     photoMediaId,
     photo: member.photo,
-    defaultPhotoAlt: `${member.name} ${member.title}`,
     // 진료 요일이 비어 있는 요일은 "진료"로 보여 준다(1차 더미와 같다). 저장하면 월~토가 모두 채워진다
     days: workdayLabels.map(({ day, label }) => ({
       day,
@@ -117,10 +119,10 @@ export async function loadAdminCounselors(
   const rows = await readStaffDocs(payload, user, "counselor")
   return rows.map(({ member, photoMediaId }, index) => ({
     id: member.id,
-    displayName: `${member.name} 선생님`,
+    name: member.name,
+    title: member.title,
     photoMediaId,
     photo: member.photo,
-    defaultPhotoAlt: `${member.name} ${member.title}`,
     days: workdayLabels.map(({ day, label }) => ({
       day,
       label,

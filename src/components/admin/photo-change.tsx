@@ -56,14 +56,17 @@ function usePhotoChange(
 }
 
 // "사진 바꾸기" 버튼 + 숨긴 파일 칸 + 올리는 중 표시 + 오류 문구. PersonRow 의 사진 아래에 둔다
+// 사진이 아직 없는 새 사람은 label="사진 고르기"로 부른다
 function PhotoChangeButton({
   displayName,
+  label = "사진 바꾸기",
   disabled,
   uploading,
   error,
   onPick,
 }: {
   displayName: string
+  label?: string
   /** 업로드·저장 중이면 true */
   disabled: boolean
   /** 이 사람의 사진을 올리는 중인지 */
@@ -91,12 +94,12 @@ function PhotoChangeButton({
         type="button"
         variant="outline"
         className="px-2"
-        aria-label={`${displayName} 사진 바꾸기`}
+        aria-label={`${displayName} ${label}`}
         aria-describedby={error ? errorId : undefined}
         disabled={disabled}
         onClick={() => inputRef.current?.click()}
       >
-        사진 바꾸기
+        {label}
       </Button>
       {/* 파일 칸은 보이지 않게 두고 위 버튼으로 연다. 같은 파일을 다시 골라도 change 가 오도록 값을 비운다 */}
       <input
