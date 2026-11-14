@@ -16,10 +16,18 @@ import { isValidNoticeId, isValidPublicId } from "@/lib/ids";
 export async function proxy(request: NextRequest) {
   const [, section, id = ""] = request.nextUrl.pathname.split("/");
 
-  // 초진 접수 글 주소는 publicId 형식만 본다(글이 있는지는 페이지가 본다). /intake/new 는 글쓰기다
+  // 초진 접수: /intake/new 는 글쓰기다. 글마다의 주소(/intake/{publicId}, ?view=, /edit)는 없앴다.
+  // 글은 게시판 목록 위 비밀번호 팝업에서 열고 같은 자리에서 고친다(사용자 결정 2026-11-14).
+  // 즐겨찾기·방문 기록의 예전 주소는 404 대신 목록으로 보낸다. 형식이 틀린 id 는 지금처럼 첫 요청부터 404 다
   if (section === "intake") {
-    if (id === "new" || isValidPublicId(id)) return NextResponse.next();
-    return NextResponse.rewrite(new URL("/_intake-not-found", request.url));
+    if (id === "new") return NextResponse.next();
+    if (!isValidPublicId(id)) {
+      return NextResponse.rewrite(new URL("/_intake-not-found", request.url));
+    }
+    if (request.method === "GET" || request.method === "HEAD") {
+      return NextResponse.redirect(new URL("/intake", request.url));
+    }
+    return NextResponse.next();
   }
 
   const notice = isValidNoticeId(id)

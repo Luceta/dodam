@@ -4,7 +4,10 @@ import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
 import { headers } from "next/headers"
 
 import { isActiveStaff } from "@/collections/staff-access"
+import { isValidPublicId } from "@/lib/ids"
 import { getIntakePayload } from "@/lib/intake/access"
+import { clearIntakeReply, writeIntakeReply } from "@/lib/intake/admin"
+import { parseReplyBody } from "@/lib/intake/reply"
 import {
   checkDeleteAccount,
   createStaffUser,
@@ -33,6 +36,58 @@ export async function setIntakeOpen(
     depth: 0,
   })
   return { ok: true, isOpen: saved.isOpen !== false }
+}
+
+// 병원 답변 쓰기·고치기·지우기(사용자 결정 2026-11-14: 현재 홈페이지처럼 직원이 글에 답하면 답변완료, 지우면 답변대기).
+// 원장·관리자·직원 모두 쓴다(PRD 16장 상태 변경과 같은 권한). 답변 본문·입력값은 로그와 응답에 담지 않는다.
+// 접수 글 표·공개 게시판은 요청마다 읽으므로 따로 캐시를 비울 것이 없다.
+export async function saveIntakeReply(
+  publicId: string,
+  body: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const payload = await getIntakePayload()
+    const { user } = await payload.auth({ headers: await headers() })
+    if (!isActiveStaff(user) || !user)
+      return { ok: false, message: "다시 로그인해 주세요." }
+    if (!isValidPublicId(publicId))
+      return { ok: false, message: "글을 찾지 못했습니다." }
+    const parsed = parseReplyBody(body)
+    if (!parsed.ok) return parsed
+    const saved = await writeIntakeReply(
+      payload,
+      publicId,
+      {
+        id: Number(user.id),
+        name: typeof user.name === "string" ? user.name : null,
+        email: user.email,
+      },
+      parsed.body,
+    )
+    return saved
+      ? { ok: true }
+      : { ok: false, message: "글을 찾지 못했습니다." }
+  } catch {
+    return { ok: false, message: "저장하지 못했습니다. 다시 시도해 주세요." }
+  }
+}
+
+export async function deleteIntakeReply(
+  publicId: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const payload = await getIntakePayload()
+    const { user } = await payload.auth({ headers: await headers() })
+    if (!isActiveStaff(user))
+      return { ok: false, message: "다시 로그인해 주세요." }
+    if (!isValidPublicId(publicId))
+      return { ok: false, message: "글을 찾지 못했습니다." }
+    return (await clearIntakeReply(payload, publicId))
+      ? { ok: true }
+      : { ok: false, message: "글을 찾지 못했습니다." }
+  } catch {
+    return { ok: false, message: "지우지 못했습니다. 다시 시도해 주세요." }
+  }
 }
 
 // 다음 초진 접수 일시·마감 안내문 저장(사용자 결정 2026-11-14: 2개월마다 바뀌어 직원이 관리자 초진접수 화면에서 고친다).

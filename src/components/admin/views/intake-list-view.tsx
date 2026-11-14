@@ -10,7 +10,7 @@ import { renderStamp } from "@/lib/render-stamp"
 import { requireActiveStaff, StaffViewBody } from "./staff-view"
 
 // 초진접수(PRD 17-2 초진접수 조회, 어드민 와이어프레임 #intake): 로그인 직후 첫 화면(관리자 대시보드 자리).
-// 접수 상태·마감 버튼, 다음 초진 접수 일시·마감 안내문, 초진접수 공지, 접수 글 표(접수 일시 순, 마스킹 값만, 쪽 나누기)를
+// 접수 상태·마감 버튼, 다음 초진 접수 일시·마감 안내문, 초진접수 공지, 접수 글 표(최신 접수가 위, 마스킹 값만, 쪽 나누기)를
 // 요청마다 읽어 그린다(캐시 없음).
 // 목록 보기는 열람 기록을 남기지 않는다(PRD 13-3).
 const PAGE_SIZE = 20

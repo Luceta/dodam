@@ -74,15 +74,19 @@ describe("checkIntakePassword", () => {
         reason: "invalid",
       })
     }
-    expect(await at(minutes(start, MAX_FAILURES))).toEqual({
+    // 잠금 결과에는 풀리는 시각이 함께 온다(화면이 남은 시간을 보인다)
+    const lockedAt = minutes(start, MAX_FAILURES)
+    const lockedUntil = minutes(lockedAt, LOCK_MINUTES).toISOString()
+    expect(await at(lockedAt)).toEqual({
       ok: false,
       reason: "locked",
+      lockedUntil,
     })
-    // 잠긴 동안은 맞는 비밀번호도 거부
-    const lockedAt = minutes(start, MAX_FAILURES)
+    // 잠긴 동안은 맞는 비밀번호도 거부하고, 풀리는 시각은 늘어나지 않는다
     expect(await at(minutes(lockedAt, LOCK_MINUTES - 1), "1234")).toEqual({
       ok: false,
       reason: "locked",
+      lockedUntil,
     })
     // 잠금 시각이 지나면 다시 확인한다
     expect(await at(minutes(lockedAt, LOCK_MINUTES), "1234")).toEqual({
@@ -103,19 +107,28 @@ describe("checkIntakePassword", () => {
     expect([...limits.values()].map((row) => row.count)).toEqual([0, 0])
   })
 
-  it("없는 글도 같은 방식으로 세어 잠금으로 존재 여부가 드러나지 않는다", async () => {
-    const { store } = memoryStore({})
-    const id = createPublicId()
-    let last
-    for (let i = 0; i < MAX_FAILURES; i++) {
-      last = await checkIntakePassword(store, {
-        publicId: id,
-        password: "x",
-        ip,
-        now: start,
-      })
+  it("없는 글도 같은 방식으로 세어 잠금(풀리는 시각 포함)으로 존재 여부가 드러나지 않는다", async () => {
+    const existing = createPublicId()
+    const { store } = memoryStore({ [existing]: await hashPassword("1234") })
+    const fail = async (publicId: string) => {
+      let last
+      for (let i = 0; i < MAX_FAILURES; i++) {
+        last = await checkIntakePassword(store, {
+          publicId,
+          password: "x",
+          ip,
+          now: start,
+        })
+      }
+      return last
     }
-    expect(last).toEqual({ ok: false, reason: "locked" })
+    const expected = {
+      ok: false,
+      reason: "locked",
+      lockedUntil: minutes(start, LOCK_MINUTES).toISOString(),
+    }
+    expect(await fail(createPublicId())).toEqual(expected)
+    expect(await fail(existing)).toEqual(expected)
   })
 
   it("시도 기록에 IP 원문이 없다", async () => {
@@ -161,12 +174,51 @@ describe("checkIntakePassword", () => {
       })
     let last
     for (let n = 1; n <= POST_MAX_FAILURES; n++) last = await from(n)
-    expect(last).toEqual({ ok: false, reason: "locked" })
+    const lockedUntil = minutes(start, POST_LOCK_MINUTES).toISOString()
+    expect(last).toEqual({ ok: false, reason: "locked", lockedUntil })
     expect(limits.get(postRateLimitKey(id))?.count).toBe(POST_MAX_FAILURES)
     // 처음 보는 IP 의 맞는 비밀번호도 잠긴 동안은 거부
-    expect(await from(200, "1234")).toEqual({ ok: false, reason: "locked" })
+    expect(await from(200, "1234")).toEqual({
+      ok: false,
+      reason: "locked",
+      lockedUntil,
+    })
     expect(await from(201, "1234", minutes(start, POST_LOCK_MINUTES))).toEqual({
       ok: true,
+    })
+  })
+
+  it("IP 키와 글 키가 함께 잠기면 늦게 풀리는 쪽 시각을 준다", async () => {
+    const id = createPublicId()
+    const { store } = memoryStore({ [id]: await hashPassword("1234") })
+    const at = (now: Date) =>
+      checkIntakePassword(store, { publicId: id, password: "0000", ip, now })
+    // 같은 IP 에서 계속 틀리면 IP 키가 먼저(LOCK_MINUTES) 잠기고, 글 키는 POST_MAX_FAILURES 번째에 잠긴다
+    let last
+    for (let i = 1; i <= POST_MAX_FAILURES; i++) last = await at(start)
+    expect(last).toEqual({
+      ok: false,
+      reason: "locked",
+      lockedUntil: minutes(start, POST_LOCK_MINUTES).toISOString(),
+    })
+    // IP 키만 잠긴 동안(글 키는 아직 한도 전)은 IP 키 시각이다
+    const other = createPublicId()
+    const { store: second } = memoryStore({
+      [other]: await hashPassword("1234"),
+    })
+    let ipOnly
+    for (let i = 1; i <= MAX_FAILURES + 1; i++) {
+      ipOnly = await checkIntakePassword(second, {
+        publicId: other,
+        password: "0000",
+        ip,
+        now: start,
+      })
+    }
+    expect(ipOnly).toEqual({
+      ok: false,
+      reason: "locked",
+      lockedUntil: minutes(start, LOCK_MINUTES).toISOString(),
     })
   })
 })

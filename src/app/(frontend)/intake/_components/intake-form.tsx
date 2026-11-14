@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/site/checkbox";
 import { FieldError, FormField } from "@/components/site/form-field";
 import { Input, Textarea } from "@/components/site/input";
 import { LinkButton } from "@/components/site/link-button";
+import { ButtonSpinner } from "@/components/site/loading-spinner";
 import type { IntakeCopy, StaffMember } from "@/lib/content/types";
 import type { AuthorIntakeView } from "@/lib/intake/types";
 import { PASSWORD_MIN_LENGTH } from "@/lib/intake/policy";
@@ -55,6 +56,7 @@ function IntakeForm({
   values,
   errors = {},
   cancelHref = "/intake",
+  onCancel,
   action,
   pending = false,
   submissionKey,
@@ -72,6 +74,8 @@ function IntakeForm({
   values?: AuthorIntakeView;
   errors?: IntakeFormErrors;
   cancelHref?: string;
+  /** 있으면 취소가 주소 이동 대신 이 함수를 부른다(같은 화면에서 수정할 때) */
+  onCancel?: () => void;
   /** Server Action(useActionState 의 action) */
   action?: (form: FormData) => void;
   pending?: boolean;
@@ -162,16 +166,21 @@ function IntakeForm({
         {submissionKey ? (
           <>
             <input type="hidden" name="submissionKey" value={submissionKey} />
-            {/* 남용 방지 함정 칸(new/actions.ts): 사람에게는 보이지 않고 읽히지도, 포커스되지도 않는다.
-                자동 제출 프로그램이 채우면 저장하지 않는다 */}
-            <div aria-hidden="true" className="sr-only">
+            {/* 남용 방지 함정 칸(new/actions.ts HONEYPOT_FIELD): 사람에게는 보이지 않고 읽히지도, 포커스되지도 않는다.
+                자동 제출 프로그램이 채우면 저장하지 않는다. 브라우저 자동 완성·비밀번호 관리자가 채우면 실제 글이 조용히 버려지므로
+                (사용자 지적 2026-11-14) 뜻 없는 이름을 쓰고, 그리지 않으며(hidden), 자동 완성 도구가 건너뛰는 표시를 붙인다 */}
+            <div hidden aria-hidden="true">
               <label>
-                website
+                이 칸은 비워 두세요
                 <input
                   type="text"
-                  name="website"
+                  name="intake_hp"
                   tabIndex={-1}
                   autoComplete="off"
+                  data-1p-ignore
+                  data-lpignore="true"
+                  data-bwignore
+                  data-form-type="other"
                   defaultValue=""
                 />
               </label>
@@ -370,11 +379,31 @@ function IntakeForm({
         </div>
 
         <div className="flex flex-wrap justify-end gap-2">
-          <LinkButton href={cancelHref} variant="outline">
-            취소
-          </LinkButton>
-          <Button type={action ? "submit" : "button"} disabled={pending}>
-            {isEdit ? "저장" : "신청 글 올리기"}
+          {/* 수정 모드는 같은 화면의 글 보기로 돌아간다(onCancel). 새 글은 목록 주소로 간다 */}
+          {onCancel ? (
+            <Button type="button" variant="outline" onClick={onCancel}>
+              취소
+            </Button>
+          ) : (
+            <LinkButton href={cancelHref} variant="outline">
+              취소
+            </LinkButton>
+          )}
+          {/* 올리는 동안 버튼에 로딩 표시와 "올리는 중…"을 바로 보인다(개발 서버 첫 제출처럼 몇 초 걸릴 수 있다).
+              반응이 없으면 실패한 줄 알고 화면을 떠나 요청이 끊길 수 있다(사용자 지적 2026-11-14) */}
+          <Button
+            type={action ? "submit" : "button"}
+            disabled={pending}
+            aria-busy={pending || undefined}
+          >
+            {pending ? <ButtonSpinner /> : null}
+            {pending
+              ? isEdit
+                ? "저장하는 중…"
+                : "올리는 중…"
+              : isEdit
+                ? "저장"
+                : "신청 글 올리기"}
           </Button>
         </div>
       </form>

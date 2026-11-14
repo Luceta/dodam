@@ -41,7 +41,8 @@ function NoticeBadge({ className }: { className?: string }) {
 
 // 접수 게시판(PRD 11-1): 고정 공지(구분 "초진접수") → 글 목록 → 페이지 번호 + 글쓰기.
 // PC 는 표(상태·제목·작성자·작성일), 모바일은 카드 두 줄(제목 / 상태·작성자·작성일).
-// 마감 중에도 목록과 기존 글은 그대로 보이고 열 수 있다. 공지·글은 펼치지 않고 각 화면으로 간다.
+// 마감 중에도 목록과 기존 글은 그대로 보이고 열 수 있다. 공지는 공지 화면으로 가고,
+// 글은 페이지를 옮기지 않고 비밀번호 팝업을 연다(onOpenItem, fresh-intake-board.tsx. 사용자 결정 2026-11-14).
 // 0건 안내 문구는 확인 필요 30번 반영 문구다. 쪽 이동·0건 판단은 Task 014.
 function IntakeBoard({
   isOpen,
@@ -51,6 +52,7 @@ function IntakeBoard({
   items,
   currentPage,
   totalPages,
+  onOpenItem,
 }: {
   isOpen: boolean;
   // 고정 공지 작성자 칸(기관명). 부르는 쪽이 병원 기본정보에서 넘긴다
@@ -60,6 +62,8 @@ function IntakeBoard({
   items: readonly PublicIntakeListItem[];
   currentPage: number;
   totalPages: number;
+  /** 글 제목을 눌렀을 때. 없으면(검토 화면) 누르는 동작이 없다 */
+  onOpenItem?: (item: PublicIntakeListItem, trigger: HTMLElement) => void;
 }) {
   // 한 화면에 여러 상태를 그리는 검토 페이지에서도 id 가 겹치지 않게 한다
   const titleId = useId();
@@ -118,9 +122,17 @@ function IntakeBoard({
                   </StatusIndicator>
                 </ListCell>
                 <ListCell className="order-first w-full md:order-none md:w-auto">
-                  <Link
-                    href={`/intake/${item.publicId}`}
-                    className="flex min-h-11 items-center gap-2 text-foreground transition-colors hover:text-main-hover focus-visible:ring-2 focus-visible:ring-ring active:text-main-hover"
+                  {/* 글마다의 주소는 없다. 누르면 페이지를 옮기지 않고 비밀번호 팝업이 뜬다(사용자 결정 2026-11-14) */}
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    data-public-id={item.publicId}
+                    onClick={
+                      onOpenItem
+                        ? (event) => onOpenItem(item, event.currentTarget)
+                        : undefined
+                    }
+                    className="flex min-h-11 w-full cursor-pointer scroll-mt-24 items-center gap-2 text-left text-foreground transition-colors hover:text-main-hover focus-visible:ring-2 focus-visible:ring-ring active:text-main-hover"
                   >
                     {item.isSecret ? (
                       <>
@@ -134,7 +146,7 @@ function IntakeBoard({
                     ) : null}
                     {/* 띄어쓰기 없는 긴 제목이 표·카드를 화면 밖으로 밀지 않게 폭 0 에서 시작해 남는 자리만 쓴다 */}
                     <span className="w-0 grow truncate">{item.title}</span>
-                  </Link>
+                  </button>
                 </ListCell>
                 <ListCell className="inline-block text-label text-muted-foreground md:table-cell md:text-body md:text-foreground">
                   {item.maskedAuthor}

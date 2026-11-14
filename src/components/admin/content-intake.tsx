@@ -3,6 +3,7 @@ import Link from "next/link"
 import { EmptyState } from "@/components/site/empty-state"
 import { ListCell, ListRow, ListTable } from "@/components/site/list-table"
 import { Pagination } from "@/components/site/pagination"
+import { StatusIndicator } from "@/components/site/status-indicator"
 import type { IsoDateTime, StaffMember } from "@/lib/content/types"
 import { doctorLabel } from "@/lib/intake/doctor-label"
 import type { AdminIntakeListItem, PublicId } from "@/lib/intake/types"
@@ -17,10 +18,12 @@ import { IntakeSwitch } from "./intake-switch"
 // Payload 커스텀 뷰(views/intake-list-view.tsx)가 로그인·isActive 를 확인한 뒤 그린다. 활성 직원이면 역할과 상관없이 쓴다.
 // 위쪽에 접수 상태(색 점 + 글자)와 접수 마감하기·열기, 그 아래 다음 초진 접수 일시·마감 안내문 고치기(사용자 결정 2026-11-14),
 // 초진접수 공지 상자, 접수 글 표(마스킹 값만, 360px 카드형)를 둔다.
-// 접수 글 표는 와이어프레임대로 5열이다(중복 의심·작성자 수정 표시는 두지 않는다, 사용자 확정 2026-11-14).
+// 접수 글 표는 와이어프레임 5열에 처리 상태 열을 앞에 더한다(중복 의심·작성자 수정 표시는 두지 않는다, 사용자 확정 2026-11-14).
 // 접수 글에는 수정·삭제가 없다. 필터·검색·처리 상태·엑셀은 Task 026 의 남은 항목이다.
 
 const columns = [
+  // 처리 상태(PRD 17-2 "목록 열에 처리 상태 추가"). 상세에서 병원 답변을 쓰면 답변완료로 바뀐다
+  { key: "status", header: "상태", className: "w-28" },
   { key: "receivedAt", header: "접수 일시", className: "w-48" },
   { key: "title", header: "제목" },
   { key: "name", header: "이름", className: "w-20" },
@@ -48,7 +51,7 @@ function AdminContentIntake({
   }
   /** 구분이 초진접수인 공지, 최근 게시일 순 */
   notices: readonly AdminIntakeNotice[]
-  /** 접수 일시 순으로 정렬해 넘긴다 */
+  /** 최신 접수가 위로 오게 정렬해 넘긴다 */
   items: readonly AdminIntakeListItem[]
   doctors: readonly StaffMember[]
   currentPage: number
@@ -86,6 +89,13 @@ function AdminContentIntake({
                   key={item.publicId}
                   className="flex flex-wrap items-center gap-x-3 md:table-row"
                 >
+                  <ListCell className="inline-block whitespace-nowrap md:table-cell">
+                    <StatusIndicator
+                      tone={item.status === "answered" ? "open" : "break"}
+                    >
+                      {item.status === "answered" ? "답변완료" : "답변대기"}
+                    </StatusIndicator>
+                  </ListCell>
                   <ListCell className="inline-block text-label whitespace-nowrap text-muted-foreground md:table-cell md:text-body md:text-foreground">
                     {formatKstDateTime(item.receivedAt)}
                   </ListCell>
