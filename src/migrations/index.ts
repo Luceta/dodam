@@ -5,6 +5,7 @@ import * as migration_20261114_031606_media_storage from "./20261114_031606_medi
 import * as migration_20261114_085036_intake_schedule from "./20261114_085036_intake_schedule";
 import * as migration_20261114_090820_intake_reply from "./20261114_090820_intake_reply";
 import * as migration_20261114_132807_audit_actions from "./20261114_132807_audit_actions";
+import * as migration_20261114_162223_treatment_programs from "./20261114_162223_treatment_programs";
 
 export const migrations = [
   {
@@ -41,5 +42,10 @@ export const migrations = [
     up: migration_20261114_132807_audit_actions.up,
     down: migration_20261114_132807_audit_actions.down,
     name: "20261114_132807_audit_actions",
+  },
+  {
+    up: migration_20261114_162223_treatment_programs.up,
+    down: migration_20261114_162223_treatment_programs.down,
+    name: "20261114_162223_treatment_programs",
   },
 ];

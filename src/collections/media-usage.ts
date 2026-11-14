@@ -16,7 +16,8 @@ import {
 // 문서가 있으면 삭제를 막고 쓰는 곳을 알려 준다. 필드 목록을 손으로 적지 않고 설정에서 찾으므로 나중에
 // media 를 가리키는 필드(예: 인스타그램 소식 image)가 생겨도 이 파일을 고치지 않아도 된다.
 // 찾지 않는 것: 본문(richText) 안에 넣은 사진, blocks 안 필드, 여러 컬렉션을 가리키는 upload, 버전 기록.
-// 지금 media 를 가리키는 필드는 staff-members.photo, books.cover, banners.image, facility-gallery.items.photo 다.
+// 지금 media 를 가리키는 필드는 staff-members.photo, books.cover, banners.image, facility-gallery.items.photo,
+// treatment-programs.items.photo 다.
 
 const MEDIA_SLUG = 'media'
 // 오류 문구에 이름을 몇 개까지 적을지. 나머지는 "외 N곳"으로 줄인다

@@ -8,6 +8,7 @@ import {
   parseDoctors,
   parseFacilityItems,
   parseFaqItems,
+  parseProgramItems,
   planFaqSave,
   planStaffSave,
 } from "./content-input"
@@ -274,6 +275,69 @@ describe("mergeCounselorCareers", () => {
       { category: "education", content: "학력" },
       { category: "award", content: "수상" },
     ])
+  })
+})
+
+describe("parseProgramItems", () => {
+  const program = (patch: Record<string, unknown> = {}) => ({
+    photoMediaId: 4,
+    name: "rTMS",
+    description: "자기장 치료",
+    target: "우울증",
+    ...patch,
+  })
+
+  it("공백을 지우고, 비운 이런 분께는 빼고 받는다", () => {
+    expect(
+      parseProgramItems(
+        [
+          program({ name: " rTMS ", description: " 자기장 치료 " }),
+          program({ photoMediaId: 5, target: "  " }),
+        ],
+        2,
+      ),
+    ).toEqual({
+      ok: true,
+      value: [
+        {
+          photoMediaId: 4,
+          name: "rTMS",
+          description: "자기장 치료",
+          target: "우울증",
+        },
+        { photoMediaId: 5, name: "rTMS", description: "자기장 치료" },
+      ],
+    })
+  })
+
+  it("이름·설명이 비거나 사진이 없으면 몇 번째인지 알려 준다", () => {
+    expect(parseProgramItems([program(), program({ name: " " })], 2)).toEqual({
+      ok: false,
+      message: "2번째 프로그램: 이름을 입력해 주세요.",
+    })
+    expect(parseProgramItems([program({ description: "" })], 1)).toEqual({
+      ok: false,
+      message: "1번째 프로그램: 설명을 입력해 주세요.",
+    })
+    expect(parseProgramItems([program({ photoMediaId: 0 })], 1)).toEqual({
+      ok: false,
+      message: "1번째 프로그램: 사진을 골라 주세요.",
+    })
+  })
+
+  it("지금 프로그램 수와 다르면(더하기·빼기) 거부한다", () => {
+    const result = parseProgramItems([program()], 4)
+    expect(result.ok).toBe(false)
+    expect(!result.ok && result.message).toContain("새로 고친 뒤")
+    expect(parseProgramItems([], 0).ok).toBe(false)
+  })
+
+  it("타입이 다른 값은 읽지 못한 것으로 본다", () => {
+    expect(parseProgramItems("x", 1).ok).toBe(false)
+    expect(parseProgramItems([program({ target: 3 })], 1)).toEqual({
+      ok: false,
+      message: "1번째 프로그램을 읽지 못했습니다.",
+    })
   })
 })
 

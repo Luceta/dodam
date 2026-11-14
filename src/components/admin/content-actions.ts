@@ -13,6 +13,7 @@ import {
   parseDoctors,
   parseFacilityItems,
   parseFaqItems,
+  parseProgramItems,
   planFaqSave,
   planStaffSave,
 } from "./content-input"
@@ -359,6 +360,71 @@ export async function saveCounselors(
     })
   } catch (error) {
     logFailure(auth?.payload, "상담진", error)
+    return { ok: false, message: FAILED }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 치료 프로그램
+// ---------------------------------------------------------------------------
+
+/**
+ * 치료 프로그램 목록을 통째로 저장한다(사진·이름·설명·"이런 분께"). 목록 순서가 번호(01~) 순서다.
+ * 프로그램 수는 지금 DB 와 같아야 한다(더하거나 빼지 않는다, parseProgramItems).
+ * 옛 사진 media 문서는 지우지 않는다(의료진 사진 바꾸기와 같다)
+ */
+export async function saveTreatmentPrograms(
+  programs: {
+    photoMediaId: number
+    name: string
+    description: string
+    target?: string
+  }[],
+): Promise<ContentSaveResult> {
+  let auth: Auth | null = null
+  try {
+    auth = await requireScreen("programs")
+    if (!auth) return { ok: false, message: DENIED }
+    const { payload, user } = auth
+    return await inTransaction(auth, async (req) => {
+      // 같은 트랜잭션에서 지금 프로그램 수를 읽어 대조한다
+      const current = (await payload.findGlobal({
+        slug: "treatment-programs",
+        depth: 0,
+        req,
+      })) as { items?: unknown[] | null }
+      const parsed = parseProgramItems(programs, current.items?.length ?? 0)
+      if (!parsed.ok) return parsed
+      if (
+        !(await allMediaExist(
+          payload,
+          parsed.value.map(({ photoMediaId }) => photoMediaId),
+          req,
+        ))
+      )
+        return { ok: false, message: MISSING_PHOTO }
+      await payload.updateGlobal({
+        slug: "treatment-programs",
+        data: {
+          items: parsed.value.map(
+            ({ photoMediaId, name, description, target }) => ({
+              photo: photoMediaId,
+              name,
+              description,
+              // 비운 "이런 분께"는 빈 값(null)으로 저장한다
+              target: target ?? null,
+            }),
+          ),
+        },
+        depth: 0,
+        overrideAccess: false,
+        user,
+        req,
+      })
+      return { ok: true }
+    })
+  } catch (error) {
+    logFailure(auth?.payload, "치료 프로그램", error)
     return { ok: false, message: FAILED }
   }
 }

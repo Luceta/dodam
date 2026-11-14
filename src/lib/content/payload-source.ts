@@ -32,6 +32,7 @@ import type {
   PublishedNotice,
   StaffMember,
   StaticImage,
+  TreatmentProgram,
   Weekday,
   WeeklyScheduleStatus,
 } from "./types"
@@ -366,6 +367,27 @@ export function toFacilityGallery(doc: Doc): FacilityGallery {
   }
 }
 
+/** 목록 순서에서 만든 프로그램 번호. 1 → "01" */
+export function programNumber(index: number): string {
+  return String(index + 1).padStart(2, "0")
+}
+
+/** 치료 프로그램. 번호는 목록 순서에서 만들고, "이런 분께"가 비어 있으면 1차처럼 undefined 로 둔다 */
+export function toTreatmentPrograms(doc: Doc): TreatmentProgram[] {
+  assertSaved(doc, "treatment-programs")
+  const where = "treatment-programs"
+  return rows(doc, "items", where).map((row, index) => {
+    const target = optStr(row, "target", where)?.trim()
+    return {
+      number: programNumber(index),
+      image: toStaticImage(row.photo, where),
+      name: str(row, "name", where),
+      description: str(row, "description", where),
+      target: target || undefined,
+    }
+  })
+}
+
 // ---------------------------------------------------------------------------
 // 조회: 1차 queries.ts 와 같은 거르기·순서. 순서가 같은 문서는 id 순(만든 순서)으로 둔다
 // ---------------------------------------------------------------------------
@@ -473,4 +495,9 @@ export async function readIntakeCopy(payload: Payload) {
 export async function readFacilityGallery(payload: Payload) {
   const doc = await payload.findGlobal({ slug: "facility-gallery", depth: 1 })
   return toFacilityGallery(doc as unknown as Doc)
+}
+
+export async function readTreatmentPrograms(payload: Payload) {
+  const doc = await payload.findGlobal({ slug: "treatment-programs", depth: 1 })
+  return toTreatmentPrograms(doc as unknown as Doc)
 }

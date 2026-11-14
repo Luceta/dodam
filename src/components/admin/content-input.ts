@@ -328,6 +328,55 @@ export function mergeCounselorCareers(
 }
 
 // ---------------------------------------------------------------------------
+// 치료 프로그램: 목록 통째로. 프로그램을 더하거나 빼지 않고 사진·이름·설명·"이런 분께"만 고친다
+// ---------------------------------------------------------------------------
+
+export type ProgramItemInput = {
+  photoMediaId: number
+  name: string
+  description: string
+  /** 비우면 undefined(공개 화면에 "이런 분께" 줄이 없다) */
+  target?: string
+}
+
+/**
+ * 이름·설명은 treatment-programs 스키마에서 필수라 비우면 거부한다. "이런 분께"는 비워도 된다.
+ * 프로그램 수는 지금 DB 와 같아야 한다(관리 화면은 프로그램을 더하거나 빼지 않는다). 수가 다르면
+ * 다른 사람이 그 사이 목록을 바꾼 것이라 덮어쓰지 않고 거부한다
+ */
+export function parseProgramItems(
+  input: unknown,
+  currentCount: number,
+): Parsed<ProgramItemInput[]> {
+  if (!Array.isArray(input) || input.length === 0)
+    return fail("치료 프로그램 목록을 읽지 못했습니다.")
+  if (input.length !== currentCount)
+    return fail(
+      "치료 프로그램 목록이 바뀌었습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.",
+    )
+  const items: ProgramItemInput[] = []
+  for (const [index, raw] of input.entries()) {
+    const at = `${index + 1}번째 프로그램`
+    if (!isRecord(raw)) return fail(`${at}을 읽지 못했습니다.`)
+    if (!isDocId(raw.photoMediaId)) return fail(`${at}: 사진을 골라 주세요.`)
+    const name = trimmed(raw.name)
+    if (!name) return fail(`${at}: 이름을 입력해 주세요.`)
+    const description = trimmed(raw.description)
+    if (!description) return fail(`${at}: 설명을 입력해 주세요.`)
+    if (raw.target != null && typeof raw.target !== "string")
+      return fail(`${at}을 읽지 못했습니다.`)
+    const target = trimmed(raw.target)
+    items.push({
+      photoMediaId: raw.photoMediaId,
+      name,
+      description,
+      ...(target ? { target } : {}),
+    })
+  }
+  return { ok: true, value: items }
+}
+
+// ---------------------------------------------------------------------------
 // 자주 묻는 질문: 목록 통째로. 목록 순서가 표시 순서다
 // ---------------------------------------------------------------------------
 

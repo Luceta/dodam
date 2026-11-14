@@ -21,6 +21,7 @@ import {
   readPublishedNoticeById,
   readPublishedNotices,
   readStaffMembers,
+  readTreatmentPrograms,
 } from "./payload-source"
 import type { ContentProvider } from "./provider"
 import { contentTags } from "./tags"
@@ -101,6 +102,14 @@ export async function getFacilityGallery() {
   return readFacilityGallery(await getContentPayload())
 }
 
+/** 치료 프로그램, 표시 순서대로(번호 01~ 포함). 직원이 관리 화면에서 사진·내용을 고친다 */
+export async function getTreatmentPrograms() {
+  "use cache"
+  cacheLife("max")
+  cacheTag(contentTags.treatmentPrograms)
+  return readTreatmentPrograms(await getContentPayload())
+}
+
 /**
  * 초진 접수 문구. 다음 접수 일시·마감 안내문은 intake-settings 에서(직원이 관리자 초진접수 화면에서 고침),
  * 나머지는 코드 데이터에서 읽는다. 저장하면 intake-settings 훅이 태그를 비운다(revalidate.ts).
@@ -132,6 +141,7 @@ export const contentProvider = {
   getClinicHours,
   getClinicInfo,
   getFacilityGallery,
+  getTreatmentPrograms,
   getIntakeCopy,
   getFaqs,
 } satisfies ContentProvider

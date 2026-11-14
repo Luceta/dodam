@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { Photo } from "@/components/site/photo";
 import { ProgramName } from "@/components/site/program-name";
-import { programs } from "@/lib/content/data/programs";
+import { getTreatmentPrograms } from "@/lib/content/queries";
 import { HomeSection } from "./home-section";
 
 const textLink =
@@ -10,7 +10,8 @@ const textLink =
 
 // 치료 프로그램 카드 4장(같은 크기) + 자세히 + 진료 안내 링크. 배치는 와이어프레임 HomeJFix:
 // "치료 프로그램 자세히"는 제목 줄 오른쪽 글자 링크, 카드 전체가 치료 프로그램 페이지 링크, 모바일도 2열.
-export function ProgramsSection() {
+export async function ProgramsSection() {
+  const programs = await getTreatmentPrograms();
   return (
     <HomeSection
       id="programs"
@@ -37,7 +38,7 @@ export function ProgramsSection() {
               <h3 className="text-body font-bold break-keep wrap-anywhere text-foreground md:text-body-lg">
                 <ProgramName name={program.name} />
               </h3>
-              <p className="line-clamp-4 text-label text-muted-foreground">
+              <p className="line-clamp-4 text-label whitespace-pre-line text-muted-foreground">
                 {program.description}
               </p>
               {program.target ? (
