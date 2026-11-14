@@ -8,15 +8,18 @@ import { formatKstDateTime } from "@/lib/kst";
 
 // 접수 상태 상자: 마감일 때만 보인다. 색 점 + 글자(색만으로 구분하지 않는다).
 // 열림 상태는 상자 없이 글쓰기 버튼이 역할을 한다(사용자 결정 2026-11-03, 현재 도담 홈페이지와 같다).
-function IntakeStatusBox({ nextOpenAt }: { nextOpenAt: IsoDateTime }) {
+// 다음 접수 일시가 없거나 지났으면(부르는 쪽이 next-open.ts 로 거른 값이 null) 그 줄을 숨긴다
+function IntakeStatusBox({ nextOpenAt }: { nextOpenAt: IsoDateTime | null }) {
   return (
     <SiteCard className="flex flex-col gap-1 border-input p-4 md:p-4">
       <StatusIndicator tone="closed" className="font-bold">
         지금은 접수 마감
       </StatusIndicator>
-      <p className="text-body text-foreground">
-        다음 초진 접수 · {formatKstDateTime(nextOpenAt)}부터
-      </p>
+      {nextOpenAt ? (
+        <p className="text-body text-foreground">
+          다음 초진 접수 · {formatKstDateTime(nextOpenAt)}부터
+        </p>
+      ) : null}
     </SiteCard>
   );
 }

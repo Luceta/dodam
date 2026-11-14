@@ -88,13 +88,20 @@ function IntakeWriteButton({
             />
             초진접수가 마감되었습니다
           </DialogTitle>
-          <DialogDescription>
-            다음 초진 접수는 <b>{formatKstDateTime(copy.nextOpenAt)}</b>
-            부터입니다.
-          </DialogDescription>
-          <p className="mt-2 text-label text-muted-foreground">
-            {copy.closedNotice}
-          </p>
+          {/* 다음 접수 일시가 없거나 지났으면 그 줄을 빼고 안내문을 창 설명으로 읽게 한다(next-open.ts) */}
+          {copy.nextOpenAt ? (
+            <>
+              <DialogDescription>
+                다음 초진 접수는 <b>{formatKstDateTime(copy.nextOpenAt)}</b>
+                부터입니다.
+              </DialogDescription>
+              <p className="mt-2 text-label text-muted-foreground">
+                {copy.closedNotice}
+              </p>
+            </>
+          ) : (
+            <DialogDescription>{copy.closedNotice}</DialogDescription>
+          )}
           <div className="mt-6 flex justify-end">
             <DialogClose render={<Button />}>확인</DialogClose>
           </div>

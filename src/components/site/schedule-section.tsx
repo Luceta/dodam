@@ -9,6 +9,7 @@ import {
   getIntakeCopy,
   getPopups,
 } from "@/lib/content/queries"
+import { upcomingOpenAt } from "@/lib/intake/next-open"
 import { getIntakeIsOpen } from "@/lib/intake/settings"
 
 // 진료 일정 팝업 자리(PRD F004). 노출 기간과 접수 마감 여부를 요청 시점에 판단하므로
@@ -49,7 +50,10 @@ export async function ScheduleSection({ mode }: { mode: "home" | "line" }) {
       body={popup.body}
       closureLines={closureLines}
       doctorLines={doctorLines}
-      intakeLine={intakeLine(isOpen, intakeCopy.nextOpenAt)}
+      intakeLine={intakeLine(
+        isOpen,
+        upcomingOpenAt(intakeCopy.nextOpenAt, now.getTime()),
+      )}
       allowHideToday={popup.allowHideToday}
       allowHideForever={popup.allowHideForever}
       summary={

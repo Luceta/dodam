@@ -61,6 +61,21 @@ export type IntakeRequestStored = {
   submissionKey: string
   editedAt?: IsoDateTime
   editCount: number
+  /**
+   * 병원 답변(사용자 결정 2026-11-14: 현재 홈페이지처럼 직원이 글에 답하면 답변완료). 글 하나에 하나, 고치고 지울 수 있다.
+   * 환자 이름·예약 일시 같은 개인정보가 들어갈 수 있어 이름·전화번호처럼 암호화한다
+   */
+  replyBody?: EncryptedText
+  repliedAt?: IsoDateTime
+  /** 답변한 직원 계정. 계정을 지우면 비고(ON DELETE SET NULL) 이름은 repliedByName 에 남는다 */
+  repliedBy?: number
+  repliedByName?: string
+}
+
+/** 화면에 보이는 병원 답변. 작성자는 비밀번호 확인 뒤(2단계)에만, 직원은 상세 화면에서 본다 */
+export type IntakeReply = {
+  body: string
+  repliedAt: IsoDateTime
 }
 
 /** intake-request-revisions (수정 이력) — F013. 삭제하지 않는다 */
@@ -154,6 +169,8 @@ export type AuthorIntakeView = {
   /** 수정 횟수. 수정 폼이 열 때의 값을 돌려보내 동시 수정 충돌을 알아낸다 */
   editCount: number
   isSecret: boolean
+  /** 병원 답변. 없으면 답변대기 */
+  reply?: IntakeReply
 }
 
 /** 1차 어드민 목록의 한 줄. 이름·전화번호는 마스킹 값(규칙은 확인 필요 10번) */
@@ -168,6 +185,8 @@ export type AdminIntakeListItem = {
   preferredDoctor?: number
   isDuplicateSuspect: boolean
   isEditedByAuthor: boolean
+  /** 답변대기·답변완료 */
+  status: IntakeStatus
 }
 
 /** 1차 어드민 상세의 기본 화면(마스킹 상태). 원문은 AdminIntakeRawContent 로 따로 받는다 */
@@ -186,6 +205,9 @@ export type AdminIntakeDetail = {
   consentVersion: number
   isEditedByAuthor: boolean
   editedAt?: IsoDateTime
+  status: IntakeStatus
+  /** 병원 답변과 답변한 사람(처리자)·답변 일시(처리 일시). 직원이 쓴 글이라 원문 보기 없이 보인다 */
+  reply?: IntakeReply & { repliedByName: string }
 }
 
 /**

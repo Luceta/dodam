@@ -2,8 +2,33 @@
 
 import { connection } from "next/server";
 
+import { getDoctors, getIntakeCopy } from "@/lib/content/queries";
+import { isValidPublicId } from "@/lib/ids";
+import {
+  isValidEditGrant,
+  issueEditGrant,
+  verifyIntakePassword,
+} from "@/lib/intake/access";
 import { readIntakeBoard, type IntakeBoardData } from "@/lib/intake/board";
+import { clientIp } from "@/lib/intake/client-ip";
+import {
+  getAuthorView,
+  getLockedView,
+  updateIntakeRequest,
+} from "@/lib/intake/requests";
 import { getIntakeIsOpen } from "@/lib/intake/settings";
+import type {
+  AuthorIntakeLockedView,
+  AuthorIntakeView,
+} from "@/lib/intake/types";
+import {
+  validateIntakeForm,
+  type IntakeDraft,
+  type IntakeFieldErrors,
+} from "@/lib/intake/validate";
+
+// 초진 접수 게시판 화면(/intake)의 Server Action. 누구나 직접 부를 수 있는 입구라 함수 안에서 모두 다시 검사한다.
+// 입력값·비밀번호는 로그에 남기지 않는다. 어느 함수도 캐시하지 않는다.
 
 // 글쓰기 버튼을 누른 순간의 접수 열림 여부(PRD 13-2). 목록 화면은 처음 그릴 때의 값을 들고 있어
 // 직원이 그 뒤에 스위치를 바꾸면 낡는다. 읽기만 하고 캐시하지 않는다.
@@ -12,11 +37,117 @@ export async function checkIntakeOpen(): Promise<boolean> {
   return getIntakeIsOpen();
 }
 
-// 게시판 내용만 다시 읽는다(fresh-intake-board.tsx). 브라우저가 기억한 게시판이 다시 떴을 때 뒤에서 부른다.
+// 게시판 내용만 다시 읽는다(fresh-intake-board.tsx). 브라우저가 기억한 게시판이 다시 떴을 때, 글을 고친 뒤에 부른다.
 // 목록 화면과 같은 공개 정보만 돌려준다(PRD 13-1). 재검증 함수를 부르지 않아 브라우저가 기억한 화면은 지우지 않는다.
 export async function reloadIntakeBoard(
   requested: number,
 ): Promise<IntakeBoardData> {
   await connection();
   return readIntakeBoard(requested);
+}
+
+// ---------------------------------------------------------------------------
+// 글 비밀번호 팝업과 내 글 수정(PRD 11-1, 13-1, 13-2, 사용자 결정 2026-11-14)
+// 목록에서 글을 누르면 페이지를 옮기지 않고 비밀번호 팝업이 뜨고, 맞으면 목록 자리에 수정 화면이 펼쳐진다.
+// 본문은 비밀번호 확인·수정 저장 결과에만 담는다. 쿠키를 쓰지 않아 화면을 다시 그리지 않고, 결과는 화면 상태로만 남는다.
+// ---------------------------------------------------------------------------
+
+/**
+ * 팝업에 보일 공개 정보: 제목·상태, 비밀글이 아니면 기타 특이사항. 이름·주민번호·전화번호는 없다(getLockedView).
+ * 비밀글이 아닌 글을 누를 때만 부른다. 형식이 틀리거나 없는 글은 null.
+ */
+export async function readIntakePreview(
+  publicId: string,
+): Promise<AuthorIntakeLockedView | null> {
+  await connection();
+  if (!isValidPublicId(publicId)) return null;
+  return (await getLockedView(publicId)) ?? null;
+}
+
+export type UnlockResult =
+  | { status: "invalid" }
+  | {
+      status: "locked";
+      /** 다시 확인할 수 있는 시각(UTC ISO, 서버 시계) */
+      lockedUntil: string;
+      /** 그때까지 남은 시간(ms). 화면은 기기 시계가 달라도 맞도록 이 값으로 센다 */
+      retryAfterMs: number;
+    }
+  | { status: "unlocked"; view: AuthorIntakeView; editGrant: string };
+
+/**
+ * 글 비밀번호 확인(시도 제한 포함). 맞으면 본문과 수정 저장 권한값(그 글 하나, 30분)을 결과로만 돌려준다.
+ * 비밀번호는 맞았는데 글을 읽지 못하면(그 사이 사라짐) 틀린 비밀번호와 같은 답이다(PRD 13-1: 글이 있는지 새지 않게).
+ */
+export async function unlockIntake(form: FormData): Promise<UnlockResult> {
+  const publicId = String(form.get("publicId") ?? "");
+  const result = await verifyIntakePassword({
+    publicId,
+    password: String(form.get("password") ?? ""),
+    ip: await clientIp(),
+  });
+  if (!result.ok) {
+    return result.reason === "locked"
+      ? {
+          status: "locked",
+          lockedUntil: result.lockedUntil,
+          retryAfterMs: Math.max(
+            0,
+            new Date(result.lockedUntil).getTime() - Date.now(),
+          ),
+        }
+      : { status: "invalid" };
+  }
+  if (!isValidPublicId(publicId)) return { status: "invalid" };
+  const view = await getAuthorView(publicId);
+  if (!view) return { status: "invalid" };
+  return { status: "unlocked", view, editGrant: issueEditGrant(publicId) };
+}
+
+export type EditResult =
+  | { status: "invalid"; errors: IntakeFieldErrors; draft: IntakeDraft }
+  | { status: "expired" }
+  | { status: "conflict"; view: AuthorIntakeView }
+  | { status: "saved"; view: AuthorIntakeView };
+
+/**
+ * 수정 저장: 마감 여부와 관계없다. 수정 저장 권한값(폼 값 editGrant, 그 글 하나, 30분)을 확인한 뒤 등록과 같은 검증을 한다.
+ * 권한값이 없거나·다른 글 것이거나·만료·변조면 "expired"다.
+ * 폼을 연 뒤 다른 곳(다른 탭)에서 먼저 저장됐으면 덮어쓰지 않고 "conflict"와 최신 본문을 돌려준다(requests.ts updateIntakeRequest).
+ */
+export async function saveIntakeEdit(form: FormData): Promise<EditResult> {
+  const publicId = String(form.get("publicId") ?? "");
+  if (
+    !isValidPublicId(publicId) ||
+    !isValidEditGrant(String(form.get("editGrant") ?? ""), publicId)
+  ) {
+    return { status: "expired" };
+  }
+  const [doctors, copy] = await Promise.all([getDoctors(), getIntakeCopy()]);
+  const result = validateIntakeForm(form, {
+    mode: "edit",
+    doctorRooms: doctors.flatMap((doctor) =>
+      doctor.roomNumber === undefined ? [] : [doctor.roomNumber],
+    ),
+    consentVersion: copy.consentVersion,
+  });
+  if (!result.ok) {
+    return { status: "invalid", errors: result.errors, draft: result.draft };
+  }
+  const expectedEditCount = Number(form.get("editCount"));
+  const saved =
+    Number.isInteger(expectedEditCount) && expectedEditCount >= 0
+      ? await updateIntakeRequest(
+          publicId,
+          result.input,
+          new Date(),
+          expectedEditCount,
+        )
+      : "conflict";
+  if (saved === "missing") return { status: "expired" };
+  const view = await getAuthorView(publicId);
+  if (!view) return { status: "expired" };
+  return saved === "conflict"
+    ? { status: "conflict", view }
+    : { status: "saved", view };
 }

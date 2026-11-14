@@ -1,58 +1,59 @@
-// ContentProvider 의 1차 구현: 코드 데이터(src/lib/content/data)를 읽는다(PRD 12-2, 13-5).
+// ContentProvider 의 구현(PRD 12-2, 13-5). 2차(Task 023-5)부터 Payload Local API 로 읽는다.
 // 규약은 provider.ts 머리 주석을 따른다. 모든 함수는 "use cache" + cacheLife("max") + contentTags 의 cacheTag 다.
-// 2차에는 함수 안쪽만 Payload 조회로 바뀌고, 같은 태그를 Payload 저장 훅이 만료시킨다. 화면 코드는 그대로다.
+// 같은 태그를 Payload 저장·삭제 훅(revalidate.ts)이 즉시 만료해 저장 뒤 첫 새로고침에 반영된다. 화면 코드는 그대로다.
+// 조회·변환은 payload-source.ts 가 한다(1차와 같은 거르기·순서, media → { src, alt }).
+// Payload 에 컬렉션이 없는 휴진(closures)·초진 접수 문구(intake-copy)는 1차 코드 데이터를 그대로 읽는다(사용자 확정 2026-11-14).
 // 함수 안에서 new Date()·cookies()·headers() 를 쓰지 않는다. 현재 시각 비교는 부르는 쪽이 요청 시점에 한다.
+// 빌드 때 generateStaticParams·정적 셸이 이 함수로 DB 를 읽는다(빌드 때 DB 접속 허용, 사용자 확정 2026-11-14).
 import { cacheLife, cacheTag } from "next/cache"
 
-import { banners } from "./data/banners"
-import { books } from "./data/books"
-import { clinicHours } from "./data/clinic-hours"
-import { clinicInfo } from "./data/clinic-info"
 import { closures } from "./data/closures"
-import { facilityGallery } from "./data/facility-gallery"
-import { faqs } from "./data/faqs"
-import { intakeCopy } from "./data/intake-copy"
-import { notices } from "./data/notices"
-import { popups } from "./data/popups"
-import { staffMembers } from "./data/staff-members"
+import { getContentPayload } from "./payload-client"
+import {
+  readActivePopups,
+  readBanners,
+  readBooks,
+  readClinicHours,
+  readClinicInfo,
+  readFacilityGallery,
+  readFaqs,
+  readIntakeCopy,
+  readPublishedNoticeById,
+  readPublishedNotices,
+  readStaffMembers,
+} from "./payload-source"
 import type { ContentProvider } from "./provider"
 import { contentTags } from "./tags"
-import type { NoticeId, PublishedNotice } from "./types"
-
-const byOrder = <T extends { order: number }>(items: readonly T[]) =>
-  [...items].sort((a, b) => a.order - b.order)
-
-const isPublished = (
-  notice: (typeof notices)[number],
-): notice is PublishedNotice => notice.status === "published"
+import type { NoticeId } from "./types"
 
 /** 공개 대상(isVisible)인 의료진·상담진, 표시 순서대로 */
 export async function getStaffMembers() {
   "use cache"
   cacheLife("max")
   cacheTag(contentTags.staffMembers)
-  return byOrder(staffMembers.filter((member) => member.isVisible))
+  return readStaffMembers(await getContentPayload())
 }
 
 export async function getBooks() {
   "use cache"
   cacheLife("max")
   cacheTag(contentTags.books)
-  return byOrder(books)
+  return readBooks(await getContentPayload())
 }
 
+/** 게시 상태 공지만. 초안은 내보내지 않는다 */
 export async function getNotices() {
   "use cache"
   cacheLife("max")
   cacheTag(contentTags.notices)
-  return notices.filter(isPublished)
+  return readPublishedNotices(await getContentPayload())
 }
 
 export async function getNoticeById(id: NoticeId) {
   "use cache"
   cacheLife("max")
   cacheTag(contentTags.notices)
-  return notices.filter(isPublished).find((notice) => notice.id === id)
+  return readPublishedNoticeById(await getContentPayload(), id)
 }
 
 /** 공개 대상(isVisible)인 홈 사진, 표시 순서대로 */
@@ -60,7 +61,7 @@ export async function getBanners() {
   "use cache"
   cacheLife("max")
   cacheTag(contentTags.banners)
-  return byOrder(banners.filter((banner) => banner.isVisible))
+  return readBanners(await getContentPayload())
 }
 
 /** 켜진 팝업, 우선순위 순서대로. 노출 기간은 부르는 쪽이 요청 시점에 거른다 */
@@ -68,11 +69,10 @@ export async function getPopups() {
   "use cache"
   cacheLife("max")
   cacheTag(contentTags.popups)
-  return popups
-    .filter((popup) => popup.isActive)
-    .sort((a, b) => a.priority - b.priority)
+  return readActivePopups(await getContentPayload())
 }
 
+/** 코드 데이터(Payload 컬렉션 없음, ROADMAP 범위 밖 54번) */
 export async function getClosures() {
   "use cache"
   cacheLife("max")
@@ -84,35 +84,40 @@ export async function getClinicHours() {
   "use cache"
   cacheLife("max")
   cacheTag(contentTags.clinicHours)
-  return clinicHours
+  return readClinicHours(await getContentPayload())
 }
 
 export async function getClinicInfo() {
   "use cache"
   cacheLife("max")
   cacheTag(contentTags.clinicInfo)
-  return clinicInfo
+  return readClinicInfo(await getContentPayload())
 }
 
 export async function getFacilityGallery() {
   "use cache"
   cacheLife("max")
   cacheTag(contentTags.facilityGallery)
-  return facilityGallery
+  return readFacilityGallery(await getContentPayload())
 }
 
+/**
+ * 초진 접수 문구. 다음 접수 일시·마감 안내문은 intake-settings 에서(직원이 관리자 초진접수 화면에서 고침),
+ * 나머지는 코드 데이터에서 읽는다. 저장하면 intake-settings 훅이 태그를 비운다(revalidate.ts).
+ * 지난 다음 접수 일시는 여기서 거르지 않는다(캐시 안에서는 현재 시각을 쓰지 않는다). 보여 주는 쪽이 요청 시점에 거른다
+ */
 export async function getIntakeCopy() {
   "use cache"
   cacheLife("max")
   cacheTag(contentTags.intakeCopy)
-  return intakeCopy
+  return readIntakeCopy(await getContentPayload())
 }
 
 export async function getFaqs() {
   "use cache"
   cacheLife("max")
   cacheTag(contentTags.faqs)
-  return byOrder(faqs)
+  return readFaqs(await getContentPayload())
 }
 
 // 계약(provider.ts)을 지키는지 타입으로 확인한다

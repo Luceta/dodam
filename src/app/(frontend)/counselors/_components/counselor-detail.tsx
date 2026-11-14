@@ -5,21 +5,20 @@ import { AnchorButton } from "@/components/site/link-button";
 import { Photo } from "@/components/site/photo";
 import type { StaffMember } from "@/lib/content/types";
 import { getClinicInfo, getCounselors } from "@/lib/content/queries";
-import { counselingMatrix, counselingWeekdays } from "./counseling-schedule";
+import {
+  counselingRowOf,
+  counselingWeekdays,
+  type CounselingRow,
+  type CounselingWeekdayLabel,
+} from "./counseling-schedule";
 import { cn } from "@/lib/utils";
 
 // 상담진 2안(와이어프레임 CounselorE2*) 본문 조각. 모두 서버 컴포넌트다.
 // 선생님 선택은 /counselors/[id] 경로로 나눈다(탭 = 링크, 전환 동작 없이 페이지 이동).
+// 요일 표·담당 줄은 상담진 데이터의 상담 요일에서 만든다(counseling-schedule.ts).
 
-type Weekday = (typeof counselingWeekdays)[number];
-type ScheduleRow = (typeof counselingMatrix)[number];
-
-function scheduleOf(memberId: number): ScheduleRow | undefined {
-  return counselingMatrix.find((row) => row.memberId === memberId);
-}
-
-function noteOf(row: ScheduleRow | undefined, day: Weekday) {
-  return (row?.days as Partial<Record<Weekday, string>> | undefined)?.[day];
+function noteOf(row: CounselingRow | undefined, day: CounselingWeekdayLabel) {
+  return row?.days[day];
 }
 
 // 칸이 좁으면(360px, 1280px 의 옆 열 표) "검사·" / "상담" 두 줄로 나뉘게 줄바꿈 자리를 둔다(셀에 break-keep 을 함께 줘야 음절 중간에서 끊기지 않는다)
@@ -67,7 +66,7 @@ export async function CounselingMatrixTable() {
       </thead>
       <tbody>
         {counselorMembers.map((member) => {
-          const row = scheduleOf(member.id);
+          const row = counselingRowOf(member);
           return (
             <tr key={member.id}>
               <th
@@ -150,7 +149,7 @@ export async function CounselorProfile({ member }: { member: StaffMember }) {
   const labKakao = clinicInfo.kakaoChannels.find(
     (channel) => channel.name === "연구소",
   );
-  const row = scheduleOf(member.id);
+  const row = counselingRowOf(member);
 
   return (
     <section
@@ -309,7 +308,7 @@ export async function OtherCounselors({ current }: { current: StaffMember }) {
       </h2>
       <ul className="grid gap-3 md:grid-cols-2">
         {others.map((member) => {
-          const row = scheduleOf(member.id);
+          const row = counselingRowOf(member);
           return (
             <li key={member.id}>
               <Link

@@ -56,5 +56,11 @@ export const IntakeRequests: CollectionConfig = {
     },
     { name: 'editedAt', type: 'date' },
     { name: 'editCount', type: 'number', required: true, defaultValue: 0 },
+    // 병원 답변(사용자 결정 2026-11-14). 답변을 쓰면 status 를 answered, 지우면 waiting 으로 같이 바꾼다(lib/intake/admin.ts).
+    // 본문은 암호화한 문자열만 저장한다. 답변한 계정을 지워도 누가 답했는지는 repliedByName 에 남는다(audit-logs 와 같은 방식)
+    { name: 'replyBody', type: 'text' },
+    { name: 'repliedAt', type: 'date' },
+    { name: 'repliedBy', type: 'relationship', relationTo: 'users' },
+    { name: 'repliedByName', type: 'text' },
   ],
 }

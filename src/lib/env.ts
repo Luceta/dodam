@@ -19,6 +19,13 @@ export function getCoreEnv() {
   }
 }
 
+// 사진 저장소 Vercel Blob 토큰(Task 023-2). 선택 항목이라 비어 있으면 오류 대신 undefined 를 돌려준다.
+// undefined 면 Blob 플러그인이 꺼지고 media 는 로컬 디스크(프로젝트의 media/ 폴더)에 저장된다.
+export function getBlobToken(): string | undefined {
+  const value = process.env.BLOB_READ_WRITE_TOKEN?.trim()
+  return value ? value : undefined
+}
+
 // 키 이름은 제안안이다(확정 전). 길이·형식 규칙은 근거가 없어 두지 않는다.
 export function getIntakeKeys() {
   const keys = {

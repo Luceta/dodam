@@ -2,10 +2,8 @@ import "server-only"
 
 import config from "@payload-config"
 import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
-import { cookies } from "next/headers"
 import { getPayload, type Payload } from "payload"
 
-import { isValidPublicId } from "../ids"
 import {
   checkIntakePassword,
   type PasswordCheckResult,
@@ -16,11 +14,11 @@ import { signViewToken, verifyViewToken } from "./protect"
 import type { CounterRow, CounterStore } from "./rate-limit"
 import type { PublicId } from "./types"
 
-// 초진 접수 글 비밀번호 확인과 열람 토큰(PRD 13-1). 서버 코드만 부른다.
+// 초진 접수 글 비밀번호 확인과 수정 저장 권한값(PRD 13-1). 서버 코드만 부른다.
 // 접수 컬렉션은 access 가 전부 false 라, 검사를 이 파일에서 마친 뒤 Local API 를 overrideAccess: true 로 부른다.
 // 글 내용 응답은 캐시하지 않는다(부르는 쪽에서 "use cache" 금지).
-
-const VIEW_COOKIE = "dodam_intake_view"
+// 글 보기는 들어올 때마다 비밀번호를 받는다(사용자 결정 2026-11-14: 글은 캐시 없이, 게시판 목록만 예외).
+// 그래서 열람 토큰 쿠키는 쓰지 않는다. 쿠키가 있으면 새로 고침·뒤로 가기·다시 들어오기에서 본문이 다시 보였다.
 
 type CounterSqlRow = {
   fail_count: string | number
@@ -130,10 +128,7 @@ export async function getIntakePayload() {
   return getPayload({ config })
 }
 
-/**
- * 글 비밀번호를 확인한다. 성공하면 열람 토큰 쿠키를 준다.
- * Server Action 안에서만 부른다(쿠키 쓰기는 Server Function·Route Handler 에서만 된다).
- */
+/** 글 비밀번호를 확인한다(시도 제한 포함). 성공해도 쿠키는 주지 않는다 */
 export async function verifyIntakePassword(input: {
   publicId: string
   password: string
@@ -145,27 +140,20 @@ export async function verifyIntakePassword(input: {
     ...input,
     now,
   })
-  if (result.ok && isValidPublicId(input.publicId)) {
-    await issueViewToken(input.publicId)
-  }
   await pruneExpiredCounters(payload, now)
   return result
 }
 
-/** 그 글 하나에만 유효한 열람 토큰을 쿠키로 준다(VIEW_TOKEN_MINUTES 분) */
-export async function issueViewToken(publicId: PublicId) {
-  const expiresAt = Date.now() + VIEW_TOKEN_MINUTES * 60_000
-  ;(await cookies()).set(VIEW_COOKIE, signViewToken(publicId, expiresAt), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/intake",
-    expires: new Date(expiresAt),
-  })
+/**
+ * 비밀번호를 확인한 응답에만 담아 보내는 수정 저장 권한값. 그 글 하나에만, VIEW_TOKEN_MINUTES 분 동안 유효한
+ * HMAC 서명이다(protect.ts signViewToken). 쿠키·주소·브라우저 저장소에 두지 않고 화면 상태로만 들고 있다가
+ * 저장할 때 폼 값으로 돌려보낸다. 화면을 떠나거나 새로 고치면 사라져 다시 비밀번호를 받는다.
+ */
+export function issueEditGrant(publicId: PublicId): string {
+  return signViewToken(publicId, Date.now() + VIEW_TOKEN_MINUTES * 60_000)
 }
 
-/** 지금 요청이 이 글의 유효한 열람 토큰을 가졌는지. 다른 글·만료·변조 토큰은 false */
-export async function hasViewToken(publicId: PublicId): Promise<boolean> {
-  const token = (await cookies()).get(VIEW_COOKIE)?.value
-  return token ? verifyViewToken(token, publicId, Date.now()) : false
+/** 저장 요청의 권한값이 이 글의 것이고 만료 전인지. 없음·다른 글·만료·변조는 false */
+export function isValidEditGrant(grant: string, publicId: PublicId): boolean {
+  return grant !== "" && verifyViewToken(grant, publicId, Date.now())
 }

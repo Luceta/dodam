@@ -6,7 +6,6 @@ import type { FormEvent } from "react"
 
 import { Button } from "@/components/site/button"
 import { SiteCard } from "@/components/site/card"
-import { FloatingCard } from "@/components/site/floating-card"
 import { FieldError, FormField } from "@/components/site/form-field"
 import { Input } from "@/components/site/input"
 import { StatusIndicator } from "@/components/site/status-indicator"
@@ -17,10 +16,12 @@ import {
 } from "@/lib/staff"
 
 import { createStaffAccount, deleteStaffAccount } from "./actions"
+import { AdminConfirm, AdminPopup } from "./admin-popup"
 
 // 원장 전용 관리자 계정 화면(사용자 결정 2026-11-07). 원장이 어드민을 운영할 관리자를 정해 계정을 만들고,
 // 관리자가 그만두면 계정을 지운다. 목록·새 계정 추가·삭제만 한다. 열람 기록에는 볼 때의 이름·이메일이 남는다.
 // 지우기 전에 확인 질문을 띄우고, 지운 뒤 화면을 다시 읽는다(intake-switch.tsx 와 같은 방식).
+// 확인 질문은 화면 가운데에 떠서 뜨는 작은 창이다(admin-popup.tsx). 계정 목록을 밀어내지 않는다(사용자 결정 2026-11-14).
 export type StaffAccountRow = {
   id: number
   name: string
@@ -159,37 +160,51 @@ function StaffAccountCard({
           type="button"
           variant="outline"
           className="md:min-w-32"
+          aria-haspopup="dialog"
           aria-expanded={confirming}
           disabled={pending}
-          onClick={() => setConfirming(true)}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={() => setConfirming((open) => !open)}
         >
           삭제
         </Button>
       )}
       {confirming ? (
-        <FloatingCard
-          title={`${account.name || account.email} 계정을 지울까요? 지우면 되돌릴 수 없습니다. 열람 기록에는 이름·이메일이 남습니다.`}
-          titleId={titleId}
-          actions={
-            <>
-              <Button
-                ref={cancelRef}
-                type="button"
-                variant="outline"
-                disabled={pending}
-                onClick={() => {
-                  setConfirming(false)
-                  deleteRef.current?.focus()
-                }}
-              >
-                취소
-              </Button>
-              <Button type="button" disabled={pending} onClick={confirm}>
-                삭제
-              </Button>
-            </>
-          }
-        />
+        <AdminPopup
+          labelledBy={titleId}
+          onClose={(reason) => {
+            setConfirming(false)
+            if (reason !== "outside") deleteRef.current?.focus()
+          }}
+          closeOnOutside
+          locked={pending}
+          className="fixed top-1/2 left-1/2 w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 shadow-lg"
+        >
+          <AdminConfirm
+            titleId={titleId}
+            title={`${account.name || account.email} 계정을 지울까요?`}
+            description="지우면 되돌릴 수 없습니다. 열람 기록에는 이름·이메일이 남습니다."
+            actions={
+              <>
+                <Button
+                  ref={cancelRef}
+                  type="button"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => {
+                    setConfirming(false)
+                    deleteRef.current?.focus()
+                  }}
+                >
+                  취소
+                </Button>
+                <Button type="button" disabled={pending} onClick={confirm}>
+                  삭제
+                </Button>
+              </>
+            }
+          />
+        </AdminPopup>
       ) : null}
     </SiteCard>
   )

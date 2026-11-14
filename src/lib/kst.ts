@@ -85,6 +85,37 @@ export function toKstDate(instant: Date | IsoDateTime): KstDate {
 }
 
 // ---------------------------------------------------------------------------
+// 입력 칸(<input type="datetime-local">)의 한국 시각 "YYYY-MM-DDTHH:mm" ↔ 저장값(UTC ISO)
+// 관리자가 고르는 다음 접수 일시처럼 사람이 한국 시각으로 넣는 값에 쓴다. 한국은 서머타임이 없어 항상 UTC+9 다
+// ---------------------------------------------------------------------------
+
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000
+const KST_LOCAL_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/
+
+/** 한국 시각 "2026-01-10T11:00" → "2026-01-10T02:00:00.000Z". 형식이 틀리거나 달력에 없는 날이면 null */
+export function kstLocalToIso(value: string): IsoDateTime | null {
+  const match = KST_LOCAL_PATTERN.exec(value)
+  if (!match) return null
+  const [year, month, day, hour, minute] = match.slice(1, 6).map(Number)
+  if (hour > 23 || minute > 59) return null
+  const local = new Date(Date.UTC(year, month - 1, day, hour, minute))
+  if (
+    local.getUTCFullYear() !== year ||
+    local.getUTCMonth() !== month - 1 ||
+    local.getUTCDate() !== day
+  )
+    return null
+  return new Date(local.getTime() - KST_OFFSET_MS).toISOString() as IsoDateTime
+}
+
+/** 저장값(UTC ISO) → 입력 칸에 넣을 한국 시각 "YYYY-MM-DDTHH:mm" */
+export function isoToKstLocal(instant: IsoDateTime): string {
+  return new Date(new Date(instant).getTime() + KST_OFFSET_MS)
+    .toISOString()
+    .slice(0, 16)
+}
+
+// ---------------------------------------------------------------------------
 // 표시용 문구. 저장하지 않고 화면에 그릴 때만 만든다.
 // ---------------------------------------------------------------------------
 

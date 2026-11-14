@@ -6,8 +6,6 @@ import {
   createCounterStore,
   createIntakePasswordStore,
   getIntakePayload,
-  hasViewToken,
-  issueViewToken,
 } from "@/lib/intake/access";
 import {
   checkIntakePassword,
@@ -33,8 +31,9 @@ import {
 
 // 글 비밀번호 확인·시도 제한·열람 토큰을 실제 로컬 DB 로 점검하는 개발 전용 주소(Task 012-3).
 // production 은 404 다. 가짜 데이터만 쓰고, 만든 글은 지우지 않는다(삭제 경로 없음, 제목 "[테스트]").
-// ?step=check: 비밀번호 확인·잠금·해제 시나리오(시각은 주입), ?step=issue: 열람 토큰 쿠키 발급,
-// ?step=token&id=…: 쿠키가 그 글에 유효한지, ?step=submit-twice: 멱등 키·중복 의심(Task 014-1),
+// ?step=check: 비밀번호 확인·잠금·해제 시나리오(시각은 주입), ?step=submit-twice: 멱등 키·중복 의심(Task 014-1),
+// (열람 토큰 쿠키 단계 issue·token 은 지웠다. 글 보기가 쿠키 없이 들어올 때마다 비밀번호를 받는다, 사용자 결정 2026-11-14.
+//  수정 저장 권한값 서명은 protect.test.ts 가 확인한다)
 // ?step=set-open&value=false|true: 로컬 마감 스위치 바꾸기(Task 014 점검용).
 // 리뷰 보완: ?step=parallel(동시 틀린 시도 10건), ?step=post-limit(IP 를 바꾼 대입),
 // ?step=submit-limit(같은 IP 제출 4건), ?step=conflict(같은 글 동시 수정 2건).
@@ -73,11 +72,6 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const step = url.searchParams.get("step");
 
-  if (step === "issue") {
-    const id = createPublicId();
-    await issueViewToken(id);
-    return Response.json({ issuedFor: id, other: createPublicId() });
-  }
   if (step === "submit-twice") {
     // 같은 멱등 키로 두 번 저장 → 한 건만. 같은 전화번호 → 중복 의심
     const key = createPublicId();
@@ -218,11 +212,6 @@ export async function GET(request: Request) {
       revisions: revisions.totalDocs,
     });
   }
-  if (step === "token") {
-    const id = url.searchParams.get("id") ?? "";
-    return Response.json({ valid: await hasViewToken(id as never) });
-  }
-
   const payload = await getIntakePayload();
   const store = createIntakePasswordStore(payload);
   const { publicId } = await createTestPost(

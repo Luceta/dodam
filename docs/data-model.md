@@ -9,7 +9,9 @@ PRD 12장 데이터 모델의 타입 계약이다. 필드 이름은 PRD 표와 �
 | `src/lib/content/types.ts` | PRD 12-2 코드 데이터 11종 타입 |
 | `src/lib/content/tags.ts` | 조회 함수의 `cacheTag` 이름 상수 |
 | `src/lib/content/provider.ts` | 콘텐츠 조회 인터페이스(`ContentProvider`) |
-| `src/lib/content/queries.ts` | `ContentProvider` 1차 구현(코드 데이터 조회). 화면은 이 파일의 함수만 부른다 |
+| `src/lib/content/queries.ts` | `ContentProvider` 구현. 2차(Task 023-5)부터 Payload Local API 조회, 휴진·초진 접수 문구만 코드 데이터. 화면은 이 파일의 함수만 부른다 |
+| `src/lib/content/payload-source.ts` | Payload 문서 → 위 타입 변환과 조회(캐시 없음). `queries.ts`와 `src/proxy.ts`가 쓴다 |
+| `src/lib/content/counseling.ts` | 상담 요일(`counselingDays`·`offersTesting`) → 상담 요일 문구·요일 표 값 |
 | `src/lib/content/data/` | PRD 7장 원문 코드 데이터 11종과 코드 고정 값(`programs`, `care-areas`) |
 | `src/lib/content/hours.ts` | 진료시간으로 화면 문구("오전 10:00 - 오후 07:00")를 만드는 함수 |
 | `src/lib/intake/types.ts` | PRD 12-1·12-3 저장 모델과 화면별 응답 타입 |
@@ -37,7 +39,17 @@ PRD 12장 데이터 모델의 타입 계약이다. 필드 이름은 PRD 표와 �
 
 - 사진 필드는 `StaticImage { src, alt }`다. 2차에는 `media.id` 관계로 바뀐다.
 - 날짜·시각 표기는 아래 "날짜와 시각"을 따른다.
-- 내부 id는 코드 데이터에 숫자로 직접 둔다. 2차에 Payload로 옮기면 같은 값이 DB id(Payload Postgres 기본 `serial` 정수)가 된다.
+- 내부 id는 코드 데이터에 숫자로 직접 둔다. 2차 DB id(Payload Postgres 기본 `serial` 정수)는 이 값을 이어받지 않고 DB가 새로 매긴다(사용자 확정 2026-11-14). 문서 사이 참조는 시드가 옛 id → 새 id로 잇는다.
+
+### 2차 이전 시드 (Task 023-3)
+
+`pnpm seed:content`(`scripts/seed-content.ts`)가 코드 데이터와 `public/images` 사진을 media·컬렉션·Global로 옮긴다.
+
+- 다시 돌려도 중복이 없다. 이미 있으면 건너뛰고 덮어쓰지 않는다(관리 화면에서 고친 값을 되돌리지 않게). 같은 문서인지는 자연 키로 본다: media `filename`(`<폴더>-<파일>`, 예 `home-1.jpg`), staff-members `kind`+`name`, books `title`, notices `category`+`title`, banners `locationLabel`, popups `title`, faqs `question`. Global은 한 번이라도 저장됐으면(`updatedAt` 있음) 건너뛴다.
+- users·초진 접수·열람 기록(audit_logs) 등 1차 데이터에는 쓰지 않는다. 계정·접수·열람 기록은 같은 DB에 그대로 남아 이어진다.
+- 상담 요일 문구(`schedule`)는 옮기지 않고 `counselingDays`·`offersTesting`을 `data/counseling-days.ts`(1차 상담 요일 표)에서 옮긴다. 공개 화면은 이 두 값에서 문구·요일 표를 만든다(`counseling.ts`). 공지 본문은 빈 줄 단위 문단으로 나눈 Lexical 서식 텍스트가 된다.
+- 운영 적용 순서: ① 운영 DB에 마이그레이션 `20261114_030418_content_collections`·`20261114_031606_media_storage` 적용 → ② 운영 `DATABASE_URL`·`PAYLOAD_SECRET`·`BLOB_READ_WRITE_TOKEN`(없으면 사진이 실행한 컴퓨터의 `media/`에 저장되어 배포에서 보이지 않는다)을 넣고 저장소 루트에서 `pnpm seed:content` → ③ 출력의 옛 id → 새 id 표를 확인한다(`/doctors/[id]`·`/counselors/[id]` 주소에 쓰인다). 사진 원본은 저장소의 `public/images/{doctors,counselor,books,home,facilities}`다. 시드는 시작할 때 접속 DB 호스트를 출력하므로 대상이 맞는지 먼저 본다.
+- 개발 모드(`NODE_ENV`가 production이 아님)로 실행하면 Payload가 시작할 때 DB 스키마를 맞추는(push) 단계가 돈다. 운영 DB에 실행할 때는 `NODE_ENV=production`을 함께 준다(로컬이 아닌 DB에 이 값 없이 실행하면 시드가 시작 전에 멈춘다).
 
 ## 날짜와 시각
 
@@ -94,7 +106,7 @@ PRD 11-1은 공개 목록에 비밀글 잠금 표시를 요구하므로 `PublicI
 | --- | --- | --- |
 | `/notices/[id]` | DB id와 같은 양의 정수. 앞자리 0·부호 없음, `serial` 상한(2147483647) 이하 | `isValidNoticeId` |
 | `/intake/[id]` | 128비트 무작위 값의 base64url 22자 | `isValidPublicId` |
-| `/doctors/[id]` | 직원 id(1~3). 진료실 번호가 아니다(사용자 결정 2026-11-06) | 목록에 없으면 `notFound()` |
+| `/doctors/[id]`, `/counselors/[id]` | 직원 DB id. 진료실 번호가 아니다(사용자 결정 2026-11-06). 코드에 숫자로 두지 않고 데이터의 id로 링크를 만든다(머리말 "의료진"은 1진료실 원장의 id, `nav-items.ts`) | 목록에 없으면 `notFound()` |
 
 - 접수 글은 순번을 쓰지 않는다(PRD 13-1 추측 불가). 없는 `publicId`와 틀린 비밀번호의 응답은 같게 한다.
 - `/intake/new`는 화면 주소다. `publicId`가 22자라 `new`와 겹치지 않는다.
@@ -103,7 +115,7 @@ PRD 11-1은 공개 목록에 비밀글 잠금 표시를 요구하므로 `PublicI
 
 화면 컴포넌트는 Payload나 데이터 모듈을 직접 import하지 않고 `ContentProvider`의 함수만 부른다. 1차에는 코드 데이터를 읽고 2차에는 같은 함수가 Payload 조회로 바뀐다. 화면 코드는 바뀌지 않는다(PRD 13-5).
 
-구현체는 `src/lib/content/queries.ts`다(Task 009). 그 규약은 다음과 같다.
+구현체는 `src/lib/content/queries.ts`다(Task 009, 2차 Payload 전환 Task 023-5). 그 규약은 다음과 같다.
 
 - 모든 함수는 `async`이고 `"use cache"`를 둔다. `cacheLife("max")`와 `contentTags`의 `cacheTag`를 함께 쓴다.
 - 인자와 반환값은 직렬화 가능해야 한다.
@@ -111,6 +123,8 @@ PRD 11-1은 공개 목록에 비밀글 잠금 표시를 요구하므로 `PublicI
 - 데이터를 못 읽었을 때 조용히 빈 배열이나 빈 객체를 돌려주지 않는다.
 - `getNotices`와 `getNoticeById`는 게시 상태 공지(`PublishedNotice`)만 돌려준다. 게시일이 미래인지는 호출하는 쪽이 요청 시점에 `toKstDate`로 비교한다.
 - 2차에 저장 훅이 같은 태그를 만료시켜 갱신한다(F028).
+- 2차 사진은 media 를 채워 읽어 `{ src: media.url, alt: media.alt }`로 바꾼다. 다른 문서 참조(번역자, 팝업 연결 공지)는 1차처럼 id만 담아 상대 문서를 고쳐도 이쪽 캐시를 만료할 필요가 없다. 서식 텍스트 본문(공지·팝업)은 평문으로 바꾼다(문단은 빈 줄).
+- 빌드 때 `generateStaticParams`와 정적 셸이 DB를 읽는다(사용자 확정 2026-11-14). 공지 상세의 404 검사는 `src/proxy.ts`가 Payload Local API로 공지 한 줄을 읽는다.
 - 원문이 없는 일반 공지·휴진·팝업은 빈 배열로 둔다(사용자 결정 2026-11-03). 실제 내용을 받으면 `src/lib/content/data/`에 추가한다. 여러 건·페이지 상태는 개발 전용 `/dev/screen-states`의 더미로 본다.
 
 ## 진료 상태

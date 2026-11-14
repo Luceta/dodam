@@ -142,7 +142,8 @@ function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
               alt={photo.photo.alt}
               fill
               sizes="(min-width: 1400px) 1200px, (min-width: 768px) 90vw, 100vw"
-              className="object-cover"
+              // 직원이 올리는 사진은 비율이 제각각이라 자르지 않고 칸 안에 줄여 넣는다. 남는 자리는 칸 바탕(bg-muted)
+              className="object-contain"
             />
           </DialogTrigger>
           {/* 크게 보기: 카드 팝업이 아니라 화면 전체를 어둡게 덮고 사진만 잘리지 않게 띄운다 */}
@@ -227,7 +228,7 @@ function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
                   aria-pressed={isSelected}
                   onClick={() => setSelectedPhotoIndex(index)}
                   className={cn(
-                    "relative block aspect-[3/2] w-28 overflow-hidden rounded-md border-2 transition-colors focus-visible:ring-2 focus-visible:ring-ring md:w-30",
+                    "relative block aspect-[3/2] w-28 overflow-hidden rounded-md border-2 bg-muted transition-colors focus-visible:ring-2 focus-visible:ring-ring md:w-30",
                     isSelected
                       ? "border-primary"
                       : "border-border hover:border-main-hover",
@@ -238,7 +239,8 @@ function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
                     alt={item.photo.alt}
                     fill
                     sizes="120px"
-                    className="object-cover"
+                    // 큰 사진과 같이 자르지 않는다
+                    className="object-contain"
                   />
                 </button>
               </li>

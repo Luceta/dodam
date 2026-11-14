@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import {
-  IntakeAuthorView,
+  IntakeEditSummary,
   IntakeLockedView,
 } from "@/app/(frontend)/intake/_components/intake-view";
 import { IntakeBoard } from "@/app/(frontend)/intake/_components/intake-board";
@@ -14,7 +14,6 @@ import {
   editedAuthorView,
   intakeItems,
   lockedView,
-  pinnedIntakeNotices,
 } from "@/app/(frontend)/intake/_dummy";
 import {
   Accordion,
@@ -25,14 +24,14 @@ import {
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { EmptyState } from "@/components/site/empty-state";
 import { ListCell, ListRow, ListTable } from "@/components/site/list-table";
-import { clinicInfo } from "@/lib/content/data/clinic-info";
-import { intakeCopy } from "@/lib/content/data/intake-copy";
-import { staffMembers } from "@/lib/content/data/staff-members";
+import {
+  getClinicInfo,
+  getDoctors,
+  getIntakeCopy,
+  getNotices,
+} from "@/lib/content/queries";
 import { cn } from "@/lib/utils";
 import { notices } from "./_dummy";
-
-// 개발 전용 화면이라 코드 데이터를 직접 읽는다(공개 화면은 src/lib/content/queries 를 쓴다)
-const doctorMembers = staffMembers.filter((m) => m.kind === "doctor");
 
 // Task 005 상태 검토 페이지: 목록·상세·작성·마감 안내·빈 상태·오류 상태를 더미 데이터로 한 화면에 그린다.
 // 초진 접수 블록은 Task 008 화면과 같은 컴포넌트를 상태별 값으로 그린다(마크업을 두 벌 두지 않는다).
@@ -70,8 +69,21 @@ function StateSection({
   );
 }
 
-export default function Page() {
+export default async function Page() {
   if (isProduction) notFound();
+
+  // 병원 정보·원장·접수 문구·고정 공지는 공개 화면과 같은 조회 함수로 읽는다(Task 023-5). 접수 글·공지 목록은 더미다.
+  // 고정 공지는 게시일 비교 없이 구분·고정만 본다(검토용이라 현재 시각에 따라 바뀌지 않게)
+  const [clinicInfo, doctorMembers, intakeCopy, publishedNotices] =
+    await Promise.all([
+      getClinicInfo(),
+      getDoctors(),
+      getIntakeCopy(),
+      getNotices(),
+    ]);
+  const pinnedIntakeNotices = publishedNotices.filter(
+    (notice) => notice.category === "intake" && notice.isPinned,
+  );
 
   return (
     <main
@@ -174,8 +186,12 @@ export default function Page() {
         <EmptyState>아직 올라온 공지가 없습니다.</EmptyState>
       </StateSection>
 
-      {/* 글 보기는 /intake/[id] 와 같은 컴포넌트다. 2단계·오류는 이 페이지에서만 본다 */}
-      <StateSection id="state-detail" title="상세 — 내 글 보기 (1단계)">
+      {/* 글 비밀번호 확인은 목록 위 팝업, 내 글 수정은 목록 자리에서 연다(사용자 결정 2026-11-14).
+          여기서는 팝업 안의 내용을 카드로 펼쳐 보이고, 오류·잠금 상태는 이 페이지에서만 본다 */}
+      <StateSection
+        id="state-detail"
+        title="상세 — 글 비밀번호 팝업 내용(기본 · 오류 · 잠금)"
+      >
         <div className="grid gap-6 lg:grid-cols-2">
           <IntakeLockedView view={lockedView} clinicPhone={clinicInfo.phone} />
           <IntakeLockedView
@@ -183,17 +199,28 @@ export default function Page() {
             clinicPhone={clinicInfo.phone}
             error="비밀번호가 맞지 않습니다. 확인하고 다시 입력해 주세요."
           />
+          <IntakeLockedView
+            view={lockedView}
+            clinicPhone={clinicInfo.phone}
+            lockedNotice="비밀번호를 여러 번 틀려 잠시 확인을 막았습니다. 15분 뒤에 다시 시도할 수 있습니다."
+          />
         </div>
       </StateSection>
 
-      <StateSection id="state-detail-open" title="상세 — 내 글 보기 (2단계)">
+      <StateSection
+        id="state-detail-open"
+        title="상세 — 내 글 수정 머리(제목 · 상태 · 병원 답변)"
+      >
         <div className="flex flex-col gap-6">
-          <IntakeAuthorView view={authorView} doctors={doctorMembers} />
-          <IntakeAuthorView view={editedAuthorView} doctors={doctorMembers} />
+          <IntakeEditSummary view={authorView} headingId="state-edit-head-1" />
+          <IntakeEditSummary
+            view={editedAuthorView}
+            headingId="state-edit-head-2"
+          />
         </div>
       </StateSection>
 
-      {/* 글쓰기는 /intake/new·/intake/[id]/edit 와 같은 컴포넌트다. 오류 문구는 검토용 예시다 */}
+      {/* 글쓰기는 /intake/new·/intake 의 내 글 수정과 같은 컴포넌트다. 오류 문구는 검토용 예시다 */}
       <StateSection id="state-write" title="작성 — 글쓰기 (새 글 · 오류 상태)">
         <IntakeForm
           mode="new"
@@ -214,7 +241,7 @@ export default function Page() {
           copy={intakeCopy}
           doctors={doctorMembers}
           values={authorView}
-          cancelHref={`/intake/${authorView.publicId}`}
+          cancelHref="/intake"
         />
       </StateSection>
 

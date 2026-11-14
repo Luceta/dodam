@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { LoadingSpinner } from "@/components/site/loading-spinner";
-import { getClinicInfo, getIntakeCopy } from "@/lib/content/queries";
+import {
+  getClinicInfo,
+  getDoctors,
+  getIntakeCopy,
+} from "@/lib/content/queries";
 import { readIntakeBoard } from "@/lib/intake/board";
+import { upcomingOpenAt } from "@/lib/intake/next-open";
+import { renderStamp } from "@/lib/render-stamp";
 import { pageMetadata } from "@/lib/metadata";
 import { FreshIntakeBoard } from "./_components/fresh-intake-board";
 import { IntakeStatusBox, IntakeSteps } from "./_components/intake-guide";
@@ -83,13 +90,22 @@ async function IntakeContent({
   searchParams,
 }: Pick<PageProps<"/intake">, "searchParams">) {
   const requested = pageOf((await searchParams).page);
-  const [intakeCopy, clinicInfo, { board, renderedAt }] = await Promise.all([
-    getIntakeCopy(),
-    getClinicInfo(),
-    loadBoard(requested),
-  ]);
+  const [intakeCopy, clinicInfo, doctors, { board, renderedAt }] =
+    await Promise.all([
+      getIntakeCopy(),
+      getClinicInfo(),
+      getDoctors(),
+      loadBoard(requested),
+    ]);
+  // 지난 다음 접수 일시는 상태 상자·마감 안내창에 보이지 않게 요청 시점에 거른다.
+  // 이 화면은 미리 받기(prefetch "partial")로 미리 그려질 수 있어, 현재 시각을 쓰기 전에 요청 시점으로 미룬다
+  // (next 문서 caching.md "Random values and timestamps": connection() + Suspense)
+  await connection();
+  const nextOpenAt = upcomingOpenAt(intakeCopy.nextOpenAt, renderStamp());
 
-  // 기억한 화면이 다시 뜨면 FreshIntakeBoard 가 게시판 내용만 새로 받아 바꾼다
+  // 기억한 화면이 다시 뜨면 FreshIntakeBoard 가 게시판 내용만 새로 받아 바꾼다.
+  // 글 비밀번호 팝업·내 글 수정도 이 화면 안에서 한다(사용자 결정 2026-11-14). 수정 폼에 쓰는 공개 문구·의료진만 넘기고,
+  // 글 본문은 넘기지 않는다(비밀번호 확인 Server Action 결과로만 받는다)
   return (
     <FreshIntakeBoard
       key={`${requested}:${renderedAt}`}
@@ -98,11 +114,17 @@ async function IntakeContent({
       initial={board}
       noticeAuthor={clinicInfo.clinicNames[0]}
       copy={{
-        nextOpenAt: intakeCopy.nextOpenAt,
+        nextOpenAt,
         closedNotice: intakeCopy.closedNotice,
       }}
+      formCopy={{
+        formNotice: intakeCopy.formNotice,
+        consentText: intakeCopy.consentText,
+      }}
+      doctors={doctors}
+      clinicPhone={clinicInfo.phone}
       heading={<IntakeHeading />}
-      statusBox={<IntakeStatusBox nextOpenAt={intakeCopy.nextOpenAt} />}
+      statusBox={<IntakeStatusBox nextOpenAt={nextOpenAt} />}
       steps={<IntakeSteps />}
     />
   );

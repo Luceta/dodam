@@ -3,16 +3,18 @@ import "server-only"
 import type { Payload } from "payload"
 
 import { isoDateTime } from "../kst"
-import { decryptField } from "./protect"
+import { decryptField, encryptField } from "./protect"
 import type {
   AdminIntakeDetail,
   AdminIntakeListItem,
   AdminIntakeRawContent,
   EncryptedText,
+  IntakeStatus,
   PublicId,
 } from "./types"
 
-// 1차 어드민 초진접수 조회(PRD 11-2, 13-3). 부르는 쪽(커스텀 뷰)이 로그인·isActive 를 먼저 검사한다.
+// 1차 어드민 초진접수 조회(PRD 11-2, 13-3). 부르는 쪽(커스텀 뷰·Server Action)이 로그인·isActive 를 먼저 검사한다.
+// 2차: 병원 답변 쓰기·지우기(writeIntakeReply·clearIntakeReply). 답변을 쓰면 답변완료, 지우면 답변대기다.
 // 목록·상세는 마스킹 값만 담고, 원문은 getAdminRaw 를 부를 때만 복호화한다. 결과는 캐시하지 않는다.
 // 마스킹 규칙은 확인 필요 10번이라 PRD 예시 모양(홍*, 010-****-1234)만 따른다.
 
@@ -35,7 +37,7 @@ export function maskPhone(phone: string): string {
 const iso = (value: unknown) =>
   isoDateTime(new Date(String(value)).toISOString())
 
-/** 접수 일시 순(먼저 온 글이 위) 한 쪽 */
+/** 최신 접수가 위인 한 쪽. 공개 게시판(requests.ts listPublicIntakes)과 같은 순서다(사용자 결정 2026-11-14) */
 export async function listAdminIntakes(
   payload: Payload,
   page: number,
@@ -43,7 +45,7 @@ export async function listAdminIntakes(
 ): Promise<{ items: AdminIntakeListItem[]; totalPages: number }> {
   const result = await payload.find({
     collection: "intake-requests",
-    sort: "receivedAt",
+    sort: "-receivedAt",
     page,
     limit: pageSize,
     depth: 0,
@@ -63,9 +65,13 @@ export async function listAdminIntakes(
           : undefined,
       isDuplicateSuspect: doc.isDuplicateSuspect === true,
       isEditedByAuthor: Number(doc.editCount ?? 0) > 0,
+      status: statusOf(doc.status),
     })),
   }
 }
+
+const statusOf = (value: unknown): IntakeStatus =>
+  value === "answered" ? "answered" : "waiting"
 
 async function findRequest(payload: Payload, publicId: PublicId) {
   const { docs } = await payload.find({
@@ -104,8 +110,68 @@ export async function getAdminDetail(
       consentVersion: Number(doc.consentVersion),
       isEditedByAuthor: Number(doc.editCount ?? 0) > 0,
       editedAt: doc.editedAt ? iso(doc.editedAt) : undefined,
+      status: statusOf(doc.status),
+      reply:
+        doc.replyBody && doc.repliedAt
+          ? {
+              body: decrypt(doc.replyBody),
+              repliedAt: iso(doc.repliedAt),
+              repliedByName: String(doc.repliedByName ?? ""),
+            }
+          : undefined,
     },
   }
+}
+
+/**
+ * 병원 답변을 쓰거나 고친다. 답변완료로 바꾸고 답변한 사람(처리자)·답변 일시(처리 일시)를 남긴다.
+ * 글이 없으면 false. 본문 검증(reply.ts)은 부르는 쪽이 먼저 한다. 접수 글 내용은 건드리지 않는다
+ */
+export async function writeIntakeReply(
+  payload: Payload,
+  publicId: PublicId,
+  actor: { id: number; name?: string | null; email?: string | null },
+  body: string,
+): Promise<boolean> {
+  const doc = await findRequest(payload, publicId)
+  if (!doc) return false
+  await payload.update({
+    collection: "intake-requests",
+    id: doc.id,
+    overrideAccess: true,
+    depth: 0,
+    data: {
+      replyBody: encryptField(body),
+      repliedAt: new Date().toISOString(),
+      repliedBy: actor.id,
+      repliedByName: actor.name || actor.email || "",
+      status: "answered",
+    },
+  })
+  return true
+}
+
+/** 병원 답변을 지우고 답변대기로 되돌린다. 글이 없으면 false */
+export async function clearIntakeReply(
+  payload: Payload,
+  publicId: PublicId,
+): Promise<boolean> {
+  const doc = await findRequest(payload, publicId)
+  if (!doc) return false
+  await payload.update({
+    collection: "intake-requests",
+    id: doc.id,
+    overrideAccess: true,
+    depth: 0,
+    data: {
+      replyBody: null,
+      repliedAt: null,
+      repliedBy: null,
+      repliedByName: null,
+      status: "waiting",
+    },
+  })
+  return true
 }
 
 /** 원문 보기: 이 응답에만 복호화한 값을 담는다 */

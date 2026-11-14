@@ -1,5 +1,9 @@
 import * as migration_20261106_095433_initial from "./20261106_095433_initial";
 import * as migration_20261107_072331_audit_log_actor_snapshot from "./20261107_072331_audit_log_actor_snapshot";
+import * as migration_20261114_030418_content_collections from "./20261114_030418_content_collections";
+import * as migration_20261114_031606_media_storage from "./20261114_031606_media_storage";
+import * as migration_20261114_085036_intake_schedule from "./20261114_085036_intake_schedule";
+import * as migration_20261114_090820_intake_reply from "./20261114_090820_intake_reply";
 
 export const migrations = [
   {
@@ -11,5 +15,25 @@ export const migrations = [
     up: migration_20261107_072331_audit_log_actor_snapshot.up,
     down: migration_20261107_072331_audit_log_actor_snapshot.down,
     name: "20261107_072331_audit_log_actor_snapshot",
+  },
+  {
+    up: migration_20261114_030418_content_collections.up,
+    down: migration_20261114_030418_content_collections.down,
+    name: "20261114_030418_content_collections",
+  },
+  {
+    up: migration_20261114_031606_media_storage.up,
+    down: migration_20261114_031606_media_storage.down,
+    name: "20261114_031606_media_storage",
+  },
+  {
+    up: migration_20261114_085036_intake_schedule.up,
+    down: migration_20261114_085036_intake_schedule.down,
+    name: "20261114_085036_intake_schedule",
+  },
+  {
+    up: migration_20261114_090820_intake_reply.up,
+    down: migration_20261114_090820_intake_reply.down,
+    name: "20261114_090820_intake_reply",
   },
 ];

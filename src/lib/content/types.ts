@@ -80,8 +80,15 @@ export type StaffMember = {
   title: string
   /** 진료실 번호(의사) */
   roomNumber?: number
-  /** 상담 요일 문구(상담). 예: "월, 금요일 검사 및 상담" */
+  /**
+   * 상담 요일 문구(상담). 예: "월, 금요일 검사 및 상담".
+   * 2차에는 저장하지 않고 counselingDays·offersTesting 에서 만든다(src/lib/content/counseling.ts)
+   */
   schedule?: string
+  /** 상담 요일(상담, 2차). 1차 코드 데이터에는 없고 상담진 화면 표는 이 값에서 만든다 */
+  counselingDays?: readonly Weekday[]
+  /** 심리검사 담당 여부(상담, 2차). 켜면 요일 표 칸이 "검사·상담" */
+  offersTesting?: boolean
   photo: StaticImage
   /** 한 줄 약력(홈 카드·다른 원장님 카드) */
   summary: string
@@ -266,8 +273,13 @@ export type FacilityGallery = {
 // ---------------------------------------------------------------------------
 
 export type IntakeCopy = {
-  /** 다음 접수 일시. 화면 코드에 날짜를 직접 쓰지 않고 이 값에서 읽는다 */
-  nextOpenAt: IsoDateTime
+  /**
+   * 다음 접수 일시. 화면 코드에 날짜를 직접 쓰지 않고 이 값에서 읽는다.
+   * 직원이 관리자 초진접수 화면에서 고친다(intake-settings, 사용자 결정 2026-11-14: 2개월마다 바뀜). 정하지 않았으면 null.
+   * 지난 일시는 화면에 보이지 않게 요청 시점에 거른다(lib/intake/next-open.ts)
+   */
+  nextOpenAt: IsoDateTime | null
+  /** 마감 안내창의 안내문. 직원이 고치고, 비어 있으면 코드의 기본 문장 */
   closedNotice: string
   /** 글쓰기 화면 안내: 제목에 개인정보 금지, 대상 연령, 토요일 초진 불가 등 */
   formNotice: string

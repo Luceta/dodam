@@ -169,7 +169,7 @@ export async function getLockedView(
   }
 }
 
-/** 2단계(열람 토큰 확인 뒤): 복호화한 본인 글. 화면 표시용으로만 쓴다 */
+/** 2단계(비밀번호 확인 뒤): 복호화한 본인 글. 비밀번호 확인·수정 저장 Server Action 결과에만 담는다 */
 export async function getAuthorView(
   publicId: PublicId,
 ): Promise<AuthorIntakeView | undefined> {
@@ -199,6 +199,16 @@ function toAuthorView(
       : undefined,
     editCount: Number(doc.editCount ?? 0),
     isSecret: doc.isSecret !== false,
+    // 병원 답변은 비밀글 여부와 상관없이 비밀번호를 확인한 작성자에게만 보인다(개인정보가 들어갈 수 있다)
+    reply:
+      doc.replyBody && doc.repliedAt
+        ? {
+            body: decrypt(doc.replyBody) ?? "",
+            repliedAt: isoDateTime(
+              new Date(String(doc.repliedAt)).toISOString(),
+            ),
+          }
+        : undefined,
   }
 }
 

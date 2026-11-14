@@ -12,7 +12,8 @@ import {
 import { requireActiveStaff, StaffViewTemplate } from "./staff-view"
 
 // 초진접수 상세(PRD 11-2): /admin/intake/{publicId}. 기본은 마스킹, ?view=raw 일 때만 서버가 복호화한다.
-// 화면을 열 때마다 열람 기록 한 줄(시각·계정 id·글 id)을 남긴다(PRD 13-3). 수정·상태 변경·삭제는 없다.
+// 화면을 열 때마다 열람 기록 한 줄(시각·계정 id·글 id)을 남긴다(PRD 13-3). 접수 글 내용의 수정·삭제는 없다.
+// 병원 답변 쓰기·지우기(답변완료·답변대기)는 상세 아래 답변 상자가 한다(intake-reply.tsx).
 export async function IntakeDetailView(props: AdminViewServerProps) {
   const { payload, user } = requireActiveStaff(props)
   const segments = props.params?.segments
