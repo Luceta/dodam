@@ -1,0 +1,241 @@
+// 2차 콘텐츠 관리 저장의 입력 검증(content-input.ts, Task 024-1)
+import { describe, expect, it } from "vitest"
+
+import {
+  mergeCounselorCareers,
+  parseCounselors,
+  parseDoctors,
+  parseFacilityItems,
+  parseFaqItems,
+  planFaqSave,
+} from "./content-input"
+
+const week = (status = "open") =>
+  ["mon", "tue", "wed", "thu", "fri", "sat"].map((day) => ({ day, status }))
+
+describe("parseFacilityItems", () => {
+  it("캡션 공백을 지우고 순서를 지킨다. 0장도 된다", () => {
+    expect(
+      parseFacilityItems([
+        { mediaId: 2, caption: " 진료실 ", zone: "clinicRoom" },
+        { mediaId: 1, caption: "대기실", zone: "reception" },
+      ]),
+    ).toEqual({
+      ok: true,
+      value: [
+        { mediaId: 2, caption: "진료실", zone: "clinicRoom" },
+        { mediaId: 1, caption: "대기실", zone: "reception" },
+      ],
+    })
+    expect(parseFacilityItems([])).toEqual({ ok: true, value: [] })
+  })
+
+  it.each([
+    ["목록이 아님", { items: [] }],
+    [
+      "media id 가 숫자가 아님",
+      [{ mediaId: "3", caption: "a", zone: "reception" }],
+    ],
+    ["media id 가 0", [{ mediaId: 0, caption: "a", zone: "reception" }]],
+    ["모르는 구역", [{ mediaId: 3, caption: "a", zone: "roof" }]],
+    ["빈 캡션", [{ mediaId: 3, caption: "  ", zone: "reception" }]],
+  ])("거부: %s", (_name, input) => {
+    const result = parseFacilityItems(input)
+    expect(result.ok).toBe(false)
+  })
+
+  it("몇 번째 사진인지 알려 준다", () => {
+    expect(
+      parseFacilityItems([
+        { mediaId: 1, caption: "a", zone: "reception" },
+        { mediaId: 2, caption: "", zone: "reception" },
+      ]),
+    ).toEqual({ ok: false, message: "2번째 사진: 캡션을 입력해 주세요." })
+  })
+})
+
+describe("parseDoctors", () => {
+  it("요일을 월→토 순서로 맞춘다", () => {
+    const shuffled = week().reverse()
+    shuffled[0] = { day: "sat", status: "closed" }
+    const result = parseDoctors([
+      { id: 1, photoMediaId: 4, weeklySchedule: shuffled },
+    ])
+    expect(
+      result.ok && result.value[0].weeklySchedule.map((d) => d.day),
+    ).toEqual(["mon", "tue", "wed", "thu", "fri", "sat"])
+    expect(result.ok && result.value[0].weeklySchedule[5].status).toBe("closed")
+  })
+
+  it.each([
+    ["빈 목록", []],
+    ["id 없음", [{ photoMediaId: 4, weeklySchedule: week() }]],
+    ["사진 없음", [{ id: 1, photoMediaId: null, weeklySchedule: week() }]],
+    [
+      "요일 빠짐",
+      [{ id: 1, photoMediaId: 4, weeklySchedule: week().slice(1) }],
+    ],
+    [
+      "일요일",
+      [
+        {
+          id: 1,
+          photoMediaId: 4,
+          weeklySchedule: [...week().slice(1), { day: "sun", status: "open" }],
+        },
+      ],
+    ],
+    [
+      "같은 요일 두 번",
+      [
+        {
+          id: 1,
+          photoMediaId: 4,
+          weeklySchedule: [...week(), { day: "mon", status: "closed" }],
+        },
+      ],
+    ],
+    ["모르는 상태", [{ id: 1, photoMediaId: 4, weeklySchedule: week("half") }]],
+    [
+      "같은 원장 두 번",
+      [
+        { id: 1, photoMediaId: 4, weeklySchedule: week() },
+        { id: 1, photoMediaId: 5, weeklySchedule: week() },
+      ],
+    ],
+  ])("거부: %s", (_name, input) => {
+    expect(parseDoctors(input).ok).toBe(false)
+  })
+})
+
+describe("parseCounselors", () => {
+  it("상담 요일은 중복을 합치고 월→토, 약력 빈 줄은 뺀다", () => {
+    expect(
+      parseCounselors([
+        {
+          id: 4,
+          photoMediaId: 7,
+          counselingDays: ["fri", "mon", "fri"],
+          careers: [
+            { category: "career", content: " 경력 1 " },
+            { category: "affiliation", content: "" },
+            { category: "affiliation", content: "자격 1" },
+          ],
+        },
+      ]),
+    ).toEqual({
+      ok: true,
+      value: [
+        {
+          id: 4,
+          photoMediaId: 7,
+          counselingDays: ["mon", "fri"],
+          careers: [
+            { category: "career", content: "경력 1" },
+            { category: "affiliation", content: "자격 1" },
+          ],
+        },
+      ],
+    })
+  })
+
+  it("상담 요일 0개도 된다", () => {
+    const result = parseCounselors([
+      { id: 4, photoMediaId: 7, counselingDays: [], careers: [] },
+    ])
+    expect(result.ok).toBe(true)
+  })
+
+  it.each([
+    ["일요일", { counselingDays: ["sun"], careers: [] }],
+    ["요일 목록 아님", { counselingDays: "mon", careers: [] }],
+    [
+      "화면에 없는 약력 구분",
+      { counselingDays: [], careers: [{ category: "award", content: "a" }] },
+    ],
+    [
+      "약력 줄이 문자열 아님",
+      { counselingDays: [], careers: [{ category: "career", content: 3 }] },
+    ],
+  ])("거부: %s", (_name, rest) => {
+    expect(parseCounselors([{ id: 4, photoMediaId: 7, ...rest }]).ok).toBe(
+      false,
+    )
+  })
+})
+
+describe("mergeCounselorCareers", () => {
+  it("자격·경력은 화면 값으로 바꾸고 다른 구분 줄은 그대로 둔다", () => {
+    expect(
+      mergeCounselorCareers(
+        [
+          { category: "education", content: "학력" },
+          { category: "career", content: "옛 경력" },
+          { category: "award", content: "수상" },
+        ],
+        [
+          { category: "career", content: "새 경력" },
+          { category: "affiliation", content: "새 자격" },
+        ],
+      ),
+    ).toEqual([
+      { category: "affiliation", content: "새 자격" },
+      { category: "career", content: "새 경력" },
+      { category: "education", content: "학력" },
+      { category: "award", content: "수상" },
+    ])
+  })
+})
+
+describe("parseFaqItems · planFaqSave", () => {
+  it("빈 질문·빈 답·같은 id 두 번은 거부", () => {
+    expect(parseFaqItems([{ question: " ", answer: "a" }])).toEqual({
+      ok: false,
+      message: "1번째 질문: 질문을 입력해 주세요.",
+    })
+    expect(parseFaqItems([{ id: 1, question: "q", answer: "" }]).ok).toBe(false)
+    expect(
+      parseFaqItems([
+        { id: 1, question: "q", answer: "a" },
+        { id: 1, question: "q2", answer: "a2" },
+      ]).ok,
+    ).toBe(false)
+    expect(parseFaqItems([{ id: "1", question: "q", answer: "a" }]).ok).toBe(
+      false,
+    )
+  })
+
+  it("목록 대조로 만들기·고치기·지우기를 나누고 순서는 목록 순서", () => {
+    const items = parseFaqItems([
+      { id: 3, question: "셋", answer: "c" },
+      { id: null, question: "새 질문", answer: "n" },
+      { id: 1, question: "하나", answer: "a" },
+    ])
+    expect(items.ok).toBe(true)
+    if (!items.ok) return
+    expect(planFaqSave([1, 2, 3], items.value)).toEqual({
+      ok: true,
+      value: {
+        creates: [{ question: "새 질문", answer: "n", order: 2 }],
+        updates: [
+          { id: 3, question: "셋", answer: "c", order: 1 },
+          { id: 1, question: "하나", answer: "a", order: 3 },
+        ],
+        deletes: [2],
+      },
+    })
+  })
+
+  it("DB 에 없는 id 가 있으면 거부(먼저 지워진 질문)", () => {
+    expect(planFaqSave([1], [{ id: 9, question: "q", answer: "a" }]).ok).toBe(
+      false,
+    )
+  })
+
+  it("빈 목록은 모두 지우기", () => {
+    expect(planFaqSave([1, 2], [])).toEqual({
+      ok: true,
+      value: { creates: [], updates: [], deletes: [1, 2] },
+    })
+  })
+})

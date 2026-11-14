@@ -1,23 +1,22 @@
-import { Button } from "@/components/site/button"
-import { SiteCard } from "@/components/site/card"
-import { floatingCardClass } from "@/components/site/floating-card"
-import { FormField } from "@/components/site/form-field"
-import { Input, Textarea } from "@/components/site/input"
+import Link from "next/link"
+
+import { EmptyState } from "@/components/site/empty-state"
 import { ListCell, ListRow, ListTable } from "@/components/site/list-table"
-import { StatusIndicator } from "@/components/site/status-indicator"
+import { Pagination } from "@/components/site/pagination"
 import type { StaffMember } from "@/lib/content/types"
 import { doctorLabel } from "@/lib/intake/doctor-label"
-import type { AdminIntakeListItem } from "@/lib/intake/types"
-import { formatKstDateTime, getKstMonthDay } from "@/lib/kst"
-import { cn } from "@/lib/utils"
+import type { AdminIntakeListItem, PublicId } from "@/lib/intake/types"
+import { formatKstDateTime } from "@/lib/kst"
 
-import type { AdminIntakeNotice } from "./content-dummy"
+import { IntakeNoticeBox } from "./intake-notice-box"
+import type { AdminIntakeNotice } from "./intake-notice-input"
+import { IntakeSwitch } from "./intake-switch"
 
-// 2차 어드민 초진접수 화면(Task 021, 어드민 와이어프레임 버전 8 #intake·#notices). 정적 마크업이다.
-// 위쪽에 접수 상태(색 점 + 글자)와 "접수 마감하기", 초진접수 공지 상자, 접수 글 표를 그린다.
-// 운영 중인 1차 화면(intake-list.tsx)은 건드리지 않고, 표 모양(마스킹, 360px 카드형)만 맞춘다.
-// 접수 글에는 삭제가 없다. 마감·공지 쓰기·고치기·삭제 동작과 데이터 조회는 Phase 6 에서 붙인다.
-const NOTICE_DIALOG_ID = "intake-notice-dialog"
+// 어드민 초진접수 화면(PRD 17-2 초진접수 조회, 어드민 와이어프레임 버전 8 #intake). 관리자 첫 화면(/admin)이다.
+// Payload 커스텀 뷰(views/intake-list-view.tsx)가 로그인·isActive 를 확인한 뒤 그린다. 활성 직원이면 역할과 상관없이 쓴다.
+// 위쪽에 접수 상태(색 점 + 글자)와 접수 마감하기·열기, 초진접수 공지 상자, 접수 글 표(마스킹 값만, 360px 카드형)를 둔다.
+// 접수 글 표는 와이어프레임대로 5열이다(중복 의심·작성자 수정 표시는 두지 않는다, 사용자 확정 2026-11-14).
+// 접수 글에는 수정·삭제가 없다. 필터·검색·처리 상태·엑셀은 Task 026 의 남은 항목이다.
 
 const columns = [
   { key: "receivedAt", header: "접수 일시", className: "w-48" },
@@ -28,90 +27,36 @@ const columns = [
 ] as const
 
 function AdminContentIntake({
+  isOpen,
+  notices,
   items,
   doctors,
-  notices,
-  isOpen = true,
+  currentPage,
+  totalPages,
+  detailHref,
 }: {
+  /** 접수 열림 여부(intake-settings.isOpen) */
+  isOpen: boolean
+  /** 구분이 초진접수인 공지, 최근 게시일 순 */
+  notices: readonly AdminIntakeNotice[]
   /** 접수 일시 순으로 정렬해 넘긴다 */
   items: readonly AdminIntakeListItem[]
   doctors: readonly StaffMember[]
-  notices: readonly AdminIntakeNotice[]
-  /** 접수 열림 여부. 1차 마감 스위치와 같은 값이다 */
-  isOpen?: boolean
+  currentPage: number
+  totalPages: number
+  detailHref: (publicId: PublicId) => string
 }) {
   return (
     <div className="flex flex-col gap-6">
-      {/* 마감 상태 문구는 와이어프레임에 없어 PRD 의 "접수 열기·마감" 표현을 따른다 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* relative: 접수 마감 확인 창(IntakeSwitch)이 이 줄 아래에 떠서 뜬다 */}
+      <div className="relative flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-heading text-display-2 font-bold text-foreground">
           초진접수
         </h1>
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusIndicator tone={isOpen ? "open" : "closed"}>
-            {isOpen ? "접수 열림" : "접수 마감"}
-          </StatusIndicator>
-          <Button type="button" variant="outline">
-            {isOpen ? "접수 마감하기" : "접수 열기"}
-          </Button>
-        </div>
+        <IntakeSwitch isOpen={isOpen} />
       </div>
 
-      <SiteCard className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2
-            id="intake-notices-title"
-            className="text-body font-bold text-foreground"
-          >
-            초진접수 공지
-          </h2>
-          <Button type="button" aria-haspopup="dialog" aria-expanded={false}>
-            + 공지 쓰기
-          </Button>
-        </div>
-        <ul aria-labelledby="intake-notices-title" className="flex flex-col">
-          {notices.map((notice) => {
-            const { month, day } = getKstMonthDay(notice.publishedAt)
-            return (
-              <li
-                key={notice.id}
-                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border py-3 last:border-b-0 last:pb-0"
-              >
-                <div className="flex min-w-0 flex-[1_1_12rem] flex-col">
-                  <span className="text-body wrap-anywhere text-foreground">
-                    {notice.title}
-                  </span>
-                  <time
-                    dateTime={notice.publishedAt}
-                    className="text-caption text-muted-foreground"
-                  >
-                    {month}/{String(day).padStart(2, "0")}
-                  </time>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    aria-haspopup="dialog"
-                    aria-expanded={false}
-                    aria-label={`${notice.title} 고치기`}
-                  >
-                    고치기
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="px-2 text-muted-foreground"
-                    aria-label={`${notice.title} 삭제`}
-                  >
-                    삭제
-                  </Button>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      </SiteCard>
+      <IntakeNoticeBox notices={notices} />
 
       <section aria-labelledby="intake-items-title" className="flex flex-col">
         <h2
@@ -120,82 +65,51 @@ function AdminContentIntake({
         >
           접수 글
         </h2>
-        {/* 360px 에서는 행이 카드(제목 한 줄 + 다음 줄 나머지)로 바뀐다(ListTable, 1차 목록과 같은 모양) */}
-        <ListTable caption="접수 글 목록" columns={columns}>
-          {items.map((item) => (
-            <ListRow
-              key={item.publicId}
-              className="flex flex-wrap items-center gap-x-3 md:table-row"
-            >
-              <ListCell className="inline-block text-label whitespace-nowrap text-muted-foreground md:table-cell md:text-body md:text-foreground">
-                {formatKstDateTime(item.receivedAt)}
-              </ListCell>
-              <ListCell className="order-first w-full md:order-none md:w-auto md:min-w-40">
-                <span className="flex min-h-11 items-center wrap-anywhere">
-                  {item.title}
-                </span>
-              </ListCell>
-              <ListCell className="inline-block text-label md:table-cell md:text-body">
-                {item.maskedName}
-              </ListCell>
-              <ListCell className="inline-block text-label md:table-cell md:text-body">
-                {item.maskedPhone}
-              </ListCell>
-              <ListCell className="inline-block text-label md:table-cell md:text-body">
-                {doctorLabel(doctors, item.preferredDoctor)}
-              </ListCell>
-            </ListRow>
-          ))}
-        </ListTable>
+        {items.length === 0 ? (
+          <EmptyState>아직 접수된 초진 신청 글이 없습니다.</EmptyState>
+        ) : (
+          <>
+            {/* 360px 에서는 행이 카드(제목 한 줄 + 다음 줄 나머지)로 바뀐다(ListTable) */}
+            <ListTable caption="접수 글 목록" columns={columns}>
+              {items.map((item) => (
+                <ListRow
+                  key={item.publicId}
+                  className="flex flex-wrap items-center gap-x-3 md:table-row"
+                >
+                  <ListCell className="inline-block text-label whitespace-nowrap text-muted-foreground md:table-cell md:text-body md:text-foreground">
+                    {formatKstDateTime(item.receivedAt)}
+                  </ListCell>
+                  {/* 제목은 띄어쓰기가 없어도 칸 안에서 끊는다. 표에서는 칸이 한 글자 폭까지 줄지 않게 최소 폭을 둔다 */}
+                  <ListCell className="order-first w-full md:order-none md:w-auto md:min-w-40">
+                    <Link
+                      href={detailHref(item.publicId)}
+                      className="flex min-h-11 items-center wrap-anywhere text-foreground transition-colors hover:text-main-hover focus-visible:ring-2 focus-visible:ring-ring active:text-main-hover"
+                    >
+                      {item.title}
+                    </Link>
+                  </ListCell>
+                  <ListCell className="inline-block text-label md:table-cell md:text-body">
+                    {item.maskedName}
+                  </ListCell>
+                  <ListCell className="inline-block text-label md:table-cell md:text-body">
+                    {item.maskedPhone}
+                  </ListCell>
+                  <ListCell className="inline-block text-label md:table-cell md:text-body">
+                    {doctorLabel(doctors, item.preferredDoctor)}
+                  </ListCell>
+                </ListRow>
+              ))}
+            </ListTable>
+            <Pagination
+              current={currentPage}
+              total={totalPages}
+              hrefFor={(page) => `?page=${page}`}
+            />
+          </>
+        )}
       </section>
     </div>
   )
 }
 
-// "+ 공지 쓰기"를 눌렀을 때 뜨는 창의 열린 상태(와이어프레임 #notices): 위쪽 막대에 제목과 취소·올리기, 아래에 제목·내용 두 칸
-function AdminIntakeNoticeDialog({
-  title,
-  body,
-}: {
-  title?: string
-  body?: string
-}) {
-  return (
-    <section
-      id={NOTICE_DIALOG_ID}
-      role="dialog"
-      aria-labelledby={`${NOTICE_DIALOG_ID}-title`}
-      className={cn("w-full", floatingCardClass, "max-w-xl")}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <h2
-          id={`${NOTICE_DIALOG_ID}-title`}
-          className="text-body font-bold text-foreground"
-        >
-          초진접수 › 공지 쓰기
-        </h2>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline">
-            취소
-          </Button>
-          <Button type="button">올리기</Button>
-        </div>
-      </div>
-      <div className="mt-4 flex flex-col gap-4">
-        <FormField id="intake-notice-title" label="제목">
-          <Input
-            id="intake-notice-title"
-            name="title"
-            defaultValue={title}
-            autoComplete="off"
-          />
-        </FormField>
-        <FormField id="intake-notice-body" label="내용">
-          <Textarea id="intake-notice-body" name="body" defaultValue={body} />
-        </FormField>
-      </div>
-    </section>
-  )
-}
-
-export { AdminContentIntake, AdminIntakeNoticeDialog }
+export { AdminContentIntake }

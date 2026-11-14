@@ -31,6 +31,9 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // 개발 서버의 Next 표시(N 동그라미)가 기본값(왼쪽 아래)이면 관리자 사이드바의 로그아웃 버튼을 덮어 잘못 눌린다.
+  // 오른쪽 아래로 옮긴다. 개발 서버에서만 보이는 표시라 배포 화면과는 상관없다
+  devIndicators: { position: "bottom-right" },
   cacheComponents: true,
   partialPrefetching: false,
   // Payload 관리자는 서버에서 Sec-CH-Prefers-Color-Scheme 헤더로 첫 화면의 테마를 정한다.

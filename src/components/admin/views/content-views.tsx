@@ -1,90 +1,77 @@
+import { redirect } from "next/navigation"
 import type { AdminViewServerProps } from "payload"
 
 import { AdminContentCounselors } from "@/components/admin/content-counselors"
-import { AdminContentDoctors } from "@/components/admin/content-doctors"
 import {
-  adminCounselors,
-  adminDoctors,
-  adminFacilityZones,
-  adminFaqs,
-  adminIntakeNoticeDraft,
-  adminIntakeNotices,
-} from "@/components/admin/content-dummy"
+  loadAdminCounselors,
+  loadAdminDoctors,
+  loadAdminFacilityZones,
+  loadAdminFaqs,
+} from "@/components/admin/content-data"
+import { AdminContentDoctors } from "@/components/admin/content-doctors"
 import { AdminContentFacilities } from "@/components/admin/content-facilities"
 import { AdminContentFaq } from "@/components/admin/content-faq"
 import {
-  AdminContentIntake,
-  AdminIntakeNoticeDialog,
-} from "@/components/admin/content-intake"
-import { adminIntakeItems } from "@/components/admin/intake-dummy"
-import { staffMembers } from "@/lib/content/data/staff-members"
+  canUseContentScreen,
+  type ContentScreen,
+} from "@/components/admin/content-roles"
 import { requireActiveStaff, StaffViewTemplate } from "./staff-view"
 
-// 2차 어드민 화면(ROADMAP Task 020·021): 화면 모양만 더미 데이터로 관리자 안에 연결했다.
-// 저장·추가·삭제 같은 동작과 실제 데이터 조회는 아직 없다(Task 024·026). 로그인·isActive 검사는 1차 화면과 같다.
+// 2차 어드민 화면(ROADMAP Task 020·021·024).
+// - 내부시설·의료진·상담진·자주 묻는 질문: Payload 에서 읽은 값을 보여 준다(Task 024-1, 캐시하지 않음, content-data.ts).
+//   로그인·isActive 다음에 화면별 역할(content-roles.ts, PRD 16장)을 서버에서 확인한다. 주소를 직접 입력해도 막히고,
+//   역할이 맞지 않는 활성 직원은 1차 원장 전용 화면처럼 첫 화면(/admin)으로 보낸다. 내부시설 동작은 Task 024-2(content-facilities.tsx).
+// - 초진접수 화면은 관리자 첫 화면(/admin)이다(views/intake-list-view.tsx).
 
-const doctors = staffMembers.filter((member) => member.kind === "doctor")
-
-// /admin/intake-next: 2차 초진접수 화면. 첫 화면(/admin)은 실제 접수 글을 보여 주는 1차 화면이라 그대로 둔다
-export function ContentIntakeView(props: AdminViewServerProps) {
-  requireActiveStaff(props)
-  return (
-    <StaffViewTemplate props={props}>
-      <div className="flex flex-col gap-16">
-        <AdminContentIntake
-          items={adminIntakeItems}
-          doctors={doctors}
-          notices={adminIntakeNotices}
-        />
-        {/* 공지 쓰기 창의 열린 상태. 열고 닫는 동작이 붙기 전이라 화면 아래에 펼쳐 둔다 */}
-        <AdminIntakeNoticeDialog
-          title={adminIntakeNoticeDraft.title}
-          body={adminIntakeNoticeDraft.body}
-        />
-      </div>
-    </StaffViewTemplate>
-  )
+function requireContentScreen(
+  props: AdminViewServerProps,
+  screen: ContentScreen,
+) {
+  const auth = requireActiveStaff(props)
+  if (!canUseContentScreen(auth.user, screen)) redirect("/admin")
+  return auth
 }
 
-// /admin/facilities
-export function ContentFacilitiesView(props: AdminViewServerProps) {
-  requireActiveStaff(props)
+// /admin/facilities: 역할은 content-roles.ts 표를 따른다(아래 화면도 같다)
+export async function ContentFacilitiesView(props: AdminViewServerProps) {
+  const { payload, user } = requireContentScreen(props, "facilities")
+  const zones = await loadAdminFacilityZones(payload, user)
   return (
     <StaffViewTemplate props={props}>
-      <AdminContentFacilities
-        zones={adminFacilityZones}
-        openZone="clinicRoom"
-      />
+      <AdminContentFacilities zones={zones} />
     </StaffViewTemplate>
   )
 }
 
 // /admin/doctors
-export function ContentDoctorsView(props: AdminViewServerProps) {
-  requireActiveStaff(props)
+export async function ContentDoctorsView(props: AdminViewServerProps) {
+  const { payload, user } = requireContentScreen(props, "doctors")
+  const doctors = await loadAdminDoctors(payload, user)
   return (
     <StaffViewTemplate props={props}>
-      <AdminContentDoctors doctors={adminDoctors} />
+      <AdminContentDoctors doctors={doctors} />
     </StaffViewTemplate>
   )
 }
 
 // /admin/counselors
-export function ContentCounselorsView(props: AdminViewServerProps) {
-  requireActiveStaff(props)
+export async function ContentCounselorsView(props: AdminViewServerProps) {
+  const { payload, user } = requireContentScreen(props, "counselors")
+  const counselors = await loadAdminCounselors(payload, user)
   return (
     <StaffViewTemplate props={props}>
-      <AdminContentCounselors counselors={adminCounselors} />
+      <AdminContentCounselors counselors={counselors} />
     </StaffViewTemplate>
   )
 }
 
 // /admin/faq
-export function ContentFaqView(props: AdminViewServerProps) {
-  requireActiveStaff(props)
+export async function ContentFaqView(props: AdminViewServerProps) {
+  const { payload, user } = requireContentScreen(props, "faq")
+  const faqs = await loadAdminFaqs(payload, user)
   return (
     <StaffViewTemplate props={props}>
-      <AdminContentFaq faqs={adminFaqs} />
+      <AdminContentFaq faqs={faqs} />
     </StaffViewTemplate>
   )
 }

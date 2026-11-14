@@ -1,6 +1,6 @@
 // 1차 상담 요일 표(PRD 7-3, 와이어프레임 상담진 2안). memberId 는 1차 코드 데이터 id(staff-members.ts)다.
 // 2차 공개 화면은 이 값을 읽지 않고 DB 의 counselingDays·offersTesting 에서 만든다(src/lib/content/counseling.ts).
-// 시드(scripts/seed-content.ts)가 상담 요일을 옮길 때와 2차 어드민 더미(Task 024 전까지)만 쓴다.
+// 시드(scripts/seed-content.ts)가 상담 요일을 옮길 때와 그 결과를 맞춰 보는 테스트(counseling.test.ts)만 쓴다.
 export const counselingMatrix = [
   {
     memberId: 4,

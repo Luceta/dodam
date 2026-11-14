@@ -7,7 +7,3 @@ export {
   type CounselingRow,
   type CounselingWeekdayLabel,
 } from "@/lib/content/counseling";
-
-// 2차 어드민 더미(src/components/admin/content-dummy.ts)가 이 경로에서 읽는다. Task 024 에서 Payload 조회로 바뀌면 지운다.
-// 공개 화면은 쓰지 않는다
-export { counselingMatrix } from "@/lib/content/data/counseling-days";

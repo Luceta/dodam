@@ -24,6 +24,7 @@
     "@payloadcms/next": "^3.92.0",
     "@payloadcms/richtext-lexical": "3.92.0",
     "@payloadcms/storage-vercel-blob": "3.92.0",
+    "@payloadcms/ui": "3.92.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.4.0",
     "graphql": "^16.14.2",

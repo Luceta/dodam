@@ -5,21 +5,23 @@ import { Photo } from "@/components/site/photo"
 import type { StaticImage } from "@/lib/content/types"
 
 // 2차 어드민 콘텐츠 관리 화면(내부시설·의료진·상담진·자주 묻는 질문)이 같이 쓰는 조각(어드민 와이어프레임 버전 8).
-// 모두 정적 마크업이다. 저장·사진 바꾸기 동작은 Task 024 에서 붙인다.
+// 이 파일은 정적 마크업만 그린다. 저장·사진 바꾸기 동작은 화면 쪽(클라이언트 컴포넌트)이 버튼을 넘겨 붙인다(Task 024).
 
 // 위쪽 막대: 화면 제목 + 저장 버튼. actions 를 넘기면 저장 버튼 앞에 같이 둔다(예: 자주 묻는 질문의 "+ 질문 추가")
+// 동작이 붙은 화면은 save 로 저장 버튼을 직접 넘긴다(Task 024-2: SaveButton). 넘기지 않으면 정적 버튼을 그린다
 function ContentHeader({
   title,
   actions,
-}: {
-  title: string
-  actions?: ReactNode
-}) {
-  const save = (
+  save = (
     <Button type="button" className="min-w-20">
       저장
     </Button>
-  )
+  ),
+}: {
+  title: string
+  actions?: ReactNode
+  save?: ReactNode
+}) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="font-heading text-display-2 font-bold text-foreground">
@@ -38,15 +40,18 @@ function ContentHeader({
 }
 
 // 한 사람 줄: 왼쪽에 3:4 사진과 "사진 바꾸기", 오른쪽에 이름과 편집 칸
+// photoControl 로 동작이 붙은 "사진 바꾸기"를 넘긴다(Task 024-3: photo-change.tsx). 넘기지 않으면 정적 버튼을 그린다
 function PersonRow({
   headingId,
   displayName,
   photo,
+  photoControl,
   children,
 }: {
   headingId: string
   displayName: string
   photo: StaticImage
+  photoControl?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -58,14 +63,16 @@ function PersonRow({
           sizes="112px"
           className="aspect-3/4 w-full"
         />
-        <Button
-          type="button"
-          variant="outline"
-          className="px-2"
-          aria-label={`${displayName} 사진 바꾸기`}
-        >
-          사진 바꾸기
-        </Button>
+        {photoControl ?? (
+          <Button
+            type="button"
+            variant="outline"
+            className="px-2"
+            aria-label={`${displayName} 사진 바꾸기`}
+          >
+            사진 바꾸기
+          </Button>
+        )}
       </div>
       <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-4">
         <h2 id={headingId} className="text-body-lg font-bold text-foreground">
