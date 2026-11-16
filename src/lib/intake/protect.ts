@@ -112,6 +112,24 @@ export function hashPhone(phone: string): string {
     .digest("base64url")
 }
 
+// 관리자 목록의 전화번호 뒷자리·생년월일 찾기(사용자 요청 2026-11-16). 원문은 암호화되어 있어 찾을 수 없으므로
+// 글마다 뒷자리 4자리와 주민등록번호 앞 6자리(생년월일)의 HMAC 을 따로 저장해 두고 같은 값끼리 찾는다.
+// 키는 전화번호 해시와 같고, 앞에 붙이는 이름("last4:"·"birth:")으로 서로 다른 값이 되게 나눈다.
+
+/** 전체 번호든 뒷자리 4자리든 숫자의 마지막 4자리로 만든다 */
+export function hashPhoneLast4(phone: string): string {
+  return createHmac("sha256", keyOf("phoneHashKey"))
+    .update(`last4:${normalizePhone(phone).slice(-4)}`)
+    .digest("base64url")
+}
+
+/** 주민등록번호 앞 7자리든 생년월일 6자리든 숫자의 앞 6자리(YYMMDD)로 만든다 */
+export function hashBirthDate(residentIdOrBirth: string): string {
+  return createHmac("sha256", keyOf("phoneHashKey"))
+    .update(`birth:${residentIdOrBirth.replace(/\D/g, "").slice(0, 6)}`)
+    .digest("base64url")
+}
+
 export function hashIp(ip: string): string {
   return createHmac("sha256", keyOf("ipHashKey")).update(ip).digest("base64url")
 }

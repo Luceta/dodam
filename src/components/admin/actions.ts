@@ -15,7 +15,11 @@ import {
   writeIntakeReply,
   type AuditActor,
 } from "@/lib/intake/admin"
-import { hashPhone, normalizePhone } from "@/lib/intake/protect"
+import {
+  parseIntakeSearchInput,
+  type IntakeFilter,
+} from "@/lib/intake/admin-filter"
+import { hashBirthDate, hashPhone, hashPhoneLast4 } from "@/lib/intake/protect"
 import { parseReplyBody } from "@/lib/intake/reply"
 import {
   checkDeleteAccount,
@@ -62,21 +66,40 @@ function auditActorOf(user: NonNullable<PayloadRequest["user"]>): AuditActor {
   }
 }
 
-// 접수 글 전화번호 검색(PRD 17-2 초진접수 조회 2차, F030). 모든 역할이 쓴다(PRD 16장).
-// 전체 번호를 받아 해시로 바꿔 돌려주고, 화면은 주소에 해시(?ph=)만 둔다. 번호 평문은 주소·로그·응답에 남기지 않는다.
-// 이름·주민등록번호 앞 7자리는 암호화되어 있어 검색할 수 없다.
-export async function hashIntakePhone(
-  phone: string,
-): Promise<{ ok: true; phoneHash: string } | { ok: false; message: string }> {
+// 접수 글 전화번호·생년월일 찾기(PRD 17-2 초진접수 조회 2차, F030). 모든 역할이 쓴다(PRD 16장).
+// 전화번호는 전체 번호나 뒷자리 4자리, 생년월일은 주민등록번호 앞 6자리다(사용자 요청 2026-11-16).
+// 입력을 해시로 바꿔 돌려주고, 화면은 주소에 해시(?ph=·?p4=·?bd=)만 둔다. 평문은 주소·로그·응답에 남기지 않는다.
+// 이름은 암호화되어 있어 찾을 수 없다.
+export async function hashIntakeSearch(input: {
+  phone: string
+  birth: string
+}): Promise<
+  | {
+      ok: true
+      search: Pick<
+        IntakeFilter,
+        "phoneHash" | "phoneLast4Hash" | "birthDateHash"
+      >
+    }
+  | { ok: false; field?: "phone" | "birth"; message: string }
+> {
   try {
     const payload = await getIntakePayload()
     const { user } = await payload.auth({ headers: await headers() })
     if (!isActiveStaff(user))
       return { ok: false, message: "다시 로그인해 주세요." }
-    const digits = normalizePhone(String(phone ?? ""))
-    if (!/^0\d{9,10}$/.test(digits))
-      return { ok: false, message: "전화번호 전체를 입력해 주세요." }
-    return { ok: true, phoneHash: hashPhone(digits) }
+    const parsed = parseIntakeSearchInput(input ?? {})
+    if (!parsed.ok) return parsed
+    const { phone, birth } = parsed
+    return {
+      ok: true,
+      search: {
+        phoneHash: phone?.kind === "full" ? hashPhone(phone.digits) : undefined,
+        phoneLast4Hash:
+          phone?.kind === "last4" ? hashPhoneLast4(phone.digits) : undefined,
+        birthDateHash: birth ? hashBirthDate(birth) : undefined,
+      },
+    }
   } catch {
     return { ok: false, message: "찾지 못했습니다. 다시 시도해 주세요." }
   }

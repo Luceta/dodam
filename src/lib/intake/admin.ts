@@ -5,7 +5,12 @@ import type { Payload, PayloadRequest } from "payload"
 import { isoDateTime } from "../kst"
 import { staffRoles, type StaffRole } from "../staff"
 import { intakeFilterWhere, type IntakeFilter } from "./admin-filter"
-import { decryptField, encryptField } from "./protect"
+import {
+  decryptField,
+  encryptField,
+  hashBirthDate,
+  hashPhoneLast4,
+} from "./protect"
 import type {
   AdminIntakeDetail,
   AdminIntakeListItem,
@@ -17,7 +22,7 @@ import type {
 } from "./types"
 
 // 1차 어드민 초진접수 조회(PRD 11-2, 13-3). 부르는 쪽(커스텀 뷰·Server Action)이 로그인·isActive 를 먼저 검사한다.
-// 2차: 목록 필터·전화번호 검색(admin-filter.ts), 병원 답변 쓰기·지우기(writeIntakeReply·clearIntakeReply, 답변완료·답변대기),
+// 2차: 목록 필터·전화번호(전체·뒷자리)·생년월일 찾기(admin-filter.ts), 병원 답변 쓰기·지우기(writeIntakeReply·clearIntakeReply, 답변완료·답변대기),
 // 작성자 수정 이력 열람(getAdminRevisions). 원문 열람·수정 이력 열람·상태 변경은 감사 로그에 행위와 함께 남긴다(PRD 18장).
 // 목록·상세는 마스킹 값만 담고, 원문·수정 이력은 부를 때만 복호화한다. 결과는 캐시하지 않는다.
 // 마스킹 규칙은 확인 필요 10번이라 PRD 예시 모양(홍*, 010-****-1234)만 따른다.
@@ -82,9 +87,14 @@ export async function listAdminIntakes(
   totalPages: number
   totalDocs: number
 }> {
+  if (filter.phoneLast4Hash || filter.birthDateHash)
+    await fillIntakeSearchHashes(payload)
+  const samePhoneHash = filter.samePhoneAs
+    ? await phoneHashOf(payload, filter.samePhoneAs)
+    : undefined
   const result = await payload.find({
     collection: "intake-requests",
-    where: intakeFilterWhere(filter),
+    where: intakeFilterWhere(filter, samePhoneHash),
     sort: "-receivedAt",
     page,
     limit: pageSize,
@@ -108,6 +118,55 @@ export async function listAdminIntakes(
       isEditedByAuthor: Number(doc.editCount ?? 0) > 0,
       status: statusOf(doc.status),
     })),
+  }
+}
+
+/** 중복 모아 보기(?dup=): 그 글의 전화번호 해시. 글이 없으면 null */
+async function phoneHashOf(
+  payload: Payload,
+  publicId: PublicId,
+): Promise<string | null> {
+  const { docs } = await payload.find({
+    collection: "intake-requests",
+    where: { publicId: { equals: publicId } },
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+    select: { phoneHash: true },
+  })
+  return docs[0]?.phoneHash ? String(docs[0].phoneHash) : null
+}
+
+/**
+ * 뒷자리·생년월일 찾기 칸(사용자 요청 2026-11-16)이 생기기 전 글은 해시가 비어 있다.
+ * 그 조건으로 찾기 전에 빈 글을 원문에서 채운다. 한 번 채우면 빈 글이 없어 색인 조회 한 번으로 끝난다.
+ * 해시 두 칸만 바꾸고 글 내용·수정 횟수·처리 상태는 그대로 둔다. 원문은 메모리에서만 쓰고 남기지 않는다
+ */
+async function fillIntakeSearchHashes(payload: Payload): Promise<void> {
+  const { docs } = await payload.find({
+    collection: "intake-requests",
+    where: {
+      or: [
+        { phoneLast4Hash: { exists: false } },
+        { birthDateHash: { exists: false } },
+      ],
+    },
+    pagination: false,
+    depth: 0,
+    overrideAccess: true,
+    select: { phone: true, residentIdFront7: true },
+  })
+  for (const doc of docs) {
+    await payload.update({
+      collection: "intake-requests",
+      id: doc.id,
+      data: {
+        phoneLast4Hash: hashPhoneLast4(decrypt(doc.phone)),
+        birthDateHash: hashBirthDate(decrypt(doc.residentIdFront7)),
+      },
+      depth: 0,
+      overrideAccess: true,
+    })
   }
 }
 
