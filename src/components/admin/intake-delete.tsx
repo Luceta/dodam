@@ -29,7 +29,7 @@ import { AdminConfirm, AdminPopup, type PopupCloseReason } from "./admin-popup"
 // 확인 질문은 버튼 아래에 떠서 뜨는 작은 창이다(admin-popup.tsx, intake-switch.tsx 와 같은 방식).
 // 지운 뒤에는 목록으로 가서 "n건을 지웠습니다"를 보인다(?deleted=n, content-intake.tsx).
 // - 글 삭제: 상세 화면. 그 글과 수정 이력을 지운다.
-// - 선택 삭제: 목록. 줄마다 체크하고(이 쪽 전체 고르기도 있다) "선택 삭제"로 고른 글만 지운다. 고른 것은 쪽을 옮기면 비운다.
+// - 선택 삭제: 목록. 줄마다 체크하고(이 페이지 모두 선택도 있다) "선택 삭제"로 고른 글만 지운다. 고른 것은 쪽을 옮기면 비운다.
 // - 전체 삭제: 목록. 접수가 마감된 상태에서만 지우고, 열려 있으면 먼저 마감하라고 알린다.
 //   실수로 누르지 않게 "전체 삭제"를 직접 적어야 지우기 버튼이 눌린다.
 const CONFIRM_WORD = "전체 삭제"
@@ -358,7 +358,7 @@ function IntakeSelectCheckbox({
     <label className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
       <input
         type="checkbox"
-        aria-label={`${title} 고르기`}
+        aria-label={`${title} 선택`}
         checked={selected.has(publicId)}
         onChange={(event) => toggle(publicId, event.target.checked)}
         className={checkboxClass}
@@ -367,7 +367,10 @@ function IntakeSelectCheckbox({
   )
 }
 
-/** 목록 위 막대: 이 쪽 전체 고르기 + 선택 삭제(고른 건수) */
+/**
+ * 목록 위 막대: 이 페이지 모두 선택 + 선택 삭제(고른 건수).
+ * 바로 위 "전체 n건"과 헷갈리지 않게 범위를 "이 페이지"로 적고, 표의 "선택" 열·"선택 삭제"와 같은 말을 쓴다(사용자 결정 2026-11-16)
+ */
 function IntakeSelectionBar() {
   const router = useRouter()
   const id = useId()
@@ -387,7 +390,7 @@ function IntakeSelectionBar() {
   const count = selected.size
   const all = pageIds.length > 0 && count === pageIds.length
 
-  // 일부만 고르면 전체 고르기 칸은 "일부" 표시(indeterminate)다. HTML 속성이 없어 직접 넣는다
+  // 일부만 고르면 모두 선택 칸은 "일부" 표시(indeterminate)다. HTML 속성이 없어 직접 넣는다
   useEffect(() => {
     if (allRef.current) allRef.current.indeterminate = count > 0 && !all
   }, [count, all])
@@ -420,7 +423,7 @@ function IntakeSelectionBar() {
           onChange={(event) => setAll(event.target.checked)}
           className={checkboxClass}
         />
-        이 쪽 전체 고르기
+        이 페이지 모두 선택
       </label>
       <Button
         ref={openerRef}
