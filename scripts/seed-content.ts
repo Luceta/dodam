@@ -26,6 +26,7 @@ import { facilityGallery } from "../src/lib/content/data/facility-gallery";
 import { faqs } from "../src/lib/content/data/faqs";
 import { notices } from "../src/lib/content/data/notices";
 import { popups } from "../src/lib/content/data/popups";
+import { programs } from "../src/lib/content/data/programs";
 import { staffMembers } from "../src/lib/content/data/staff-members";
 import type { StaticImage, Weekday } from "../src/lib/content/types";
 
@@ -97,10 +98,11 @@ const MIME_TYPES: Record<string, string> = {
  * 공개 화면 경로(/images/home/1.jpg)를 저장 파일 이름(home-1.jpg)으로 바꾼다.
  * 홈 사진과 내부시설 사진이 모두 1.jpg 처럼 이름이 겹쳐, 폴더 이름을 앞에 붙여 겹치지 않게 한다.
  * 겹치면 Payload 가 1-1.jpg 처럼 이름을 바꿔 저장해 다음 실행에서 같은 사진을 찾지 못한다.
+ * 공백도 "-" 로 바꾼다(치료 프로그램 사진 폴더 "clinic program"). 공백이 든 다른 사진 경로는 없어 이미 넣은 사진 이름은 그대로다.
  */
 function mediaFilename(src: string): string {
   const relative = src.replace(/^\/images\//, "");
-  return relative.replaceAll("/", "-");
+  return relative.replaceAll("/", "-").replace(/\s+/g, "-");
 }
 
 async function seedMedia(
@@ -217,7 +219,8 @@ function counselingFields(oldId: number) {
 
 async function seedGlobal(
   payload: Payload,
-  slug: "clinic-hours" | "clinic-info" | "facility-gallery",
+  slug:
+    "clinic-hours" | "clinic-info" | "facility-gallery" | "treatment-programs",
   build: () => Promise<Record<string, unknown>>,
 ) {
   const current = await payload.findGlobal({ slug, depth: 0, context });
@@ -445,6 +448,20 @@ async function main() {
         photo: await seedMedia(payload, item.photo),
         caption: item.caption,
         zone: item.zone,
+      });
+    }
+    return { items };
+  });
+
+  // 치료 프로그램 4종(원문 순서). 번호는 저장하지 않고 공개 화면이 순서에서 만든다
+  await seedGlobal(payload, "treatment-programs", async () => {
+    const items = [];
+    for (const program of programs) {
+      items.push({
+        photo: await seedMedia(payload, program.image),
+        name: program.name,
+        description: program.description,
+        target: program.target,
       });
     }
     return { items };

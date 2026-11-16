@@ -141,6 +141,10 @@ function IntakeForm({
   const initial = (
     field: Exclude<keyof IntakeDraft & keyof AuthorIntakeView, "isSecret">,
   ) => draft?.[field] ?? (values?.[field] as string | undefined);
+  // 예전에 주민등록번호 앞 7자리로 받은 글은 고칠 때 앞 6자리(생년월일)만 채운다
+  const birthInitial =
+    draft?.residentIdFront7 ??
+    values?.residentIdFront7?.replace(/\D/g, "").slice(0, 6);
   // 규칙 문구는 잠정(확인 필요 12번, 사용자 요청으로 작성 2026-11-06). 검증은 길이만 본다(validate.ts)
   const passwordHint = `내 글을 다시 보거나 고칠 때 씁니다. 회원가입은 없습니다. ${PASSWORD_MIN_LENGTH}자 이상이면 숫자·글자·기호 모두 쓸 수 있습니다.`;
 
@@ -240,7 +244,7 @@ function IntakeForm({
         )}
 
         {/* 모바일 한 열, 데스크톱 세 열(와이어프레임). name·tel 은 입력 목적 자동완성(WCAG 1.3.5),
-            주민등록번호 앞 7자리는 표준 자동완성 값이 없고 민감 정보라 끈다 */}
+            생년월일(주민등록번호 앞 6자리, 사용자 결정 2026-11-16)은 자동완성을 끈다. 저장 칸 이름은 예전 그대로 residentIdFront7 이다 */}
         <div className="grid gap-6 md:grid-cols-3">
           <FormField id={id("name")} label="이름" required error={errors.name}>
             <Input
@@ -256,7 +260,7 @@ function IntakeForm({
           </FormField>
           <FormField
             id={id("residentIdFront7")}
-            label="주민등록번호 앞 7자리"
+            label="생년월일(주민등록번호 앞 6자리)"
             required
             error={errors.residentIdFront7}
           >
@@ -265,8 +269,9 @@ function IntakeForm({
               name="residentIdFront7"
               required
               autoComplete="off"
-              defaultValue={initial("residentIdFront7")}
-              placeholder="예: 900101-1"
+              inputMode="numeric"
+              defaultValue={birthInitial}
+              placeholder="예: 900101"
               aria-invalid={errors.residentIdFront7 ? true : undefined}
               aria-describedby={describedBy(
                 id("residentIdFront7"),

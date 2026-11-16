@@ -51,3 +51,9 @@
   cursor: wait;
   opacity: 0.6;
 }
+
+/* 로그인 화면의 "비밀번호를 잊으셨나요?" 링크를 숨긴다(사용자 결정 2026-11-14: 비밀번호 재설정은 원장 임시 비밀번호만, PRD 19장).
+   요청 자체는 Users 컬렉션의 beforeOperation 훅이 403 으로 거절한다 */
+.login__form > a[href$="/forgot"] {
+  display: none;
+}

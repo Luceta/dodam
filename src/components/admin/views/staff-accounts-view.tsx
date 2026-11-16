@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 import type { AdminViewServerProps } from "payload"
 
+import { canManageStaffAccounts } from "@/collections/staff-access"
 import {
   StaffAccounts,
   type StaffAccountRow,
@@ -12,7 +13,7 @@ import { requireActiveStaff, StaffViewTemplate } from "./staff-view"
 // 목록에는 이름·이메일·역할·활성 여부만 담는다(비밀번호 해시·세션은 읽지 않는다).
 export async function StaffAccountsView(props: AdminViewServerProps) {
   const { payload, user } = requireActiveStaff(props)
-  if (user.role !== "director") redirect("/admin")
+  if (!canManageStaffAccounts(user)) redirect("/admin")
 
   const { docs } = await payload.find({
     collection: "users",

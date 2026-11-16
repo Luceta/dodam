@@ -8,9 +8,11 @@ import {
   createPublicId,
   decryptField,
   encryptField,
+  hashBirthDate,
   hashIp,
   hashPassword,
   hashPhone,
+  hashPhoneLast4,
   normalizePhone,
   signViewToken,
   verifyPassword,
@@ -74,6 +76,27 @@ describe("HMAC", () => {
     expect(normalizePhone("010-1234-5678")).toBe("01012345678")
     expect(hashPhone("010-1234-5678")).toBe(hashPhone("01012345678"))
     expect(hashPhone("010-1234-5678")).not.toBe(hashPhone("010-1234-5679"))
+  })
+
+  it("전화번호 뒷자리는 전체 번호와 4자리 입력이 같은 해시다", () => {
+    expect(hashPhoneLast4("010-1234-5678")).toBe(hashPhoneLast4("5678"))
+    expect(hashPhoneLast4("011-987-5678")).toBe(hashPhoneLast4("5678"))
+    expect(hashPhoneLast4("010-1234-5678")).not.toBe(hashPhoneLast4("5679"))
+  })
+
+  it("생년월일은 주민등록번호 앞 7자리와 6자리 입력이 같은 해시다", () => {
+    expect(hashBirthDate("9001011")).toBe(hashBirthDate("900101"))
+    expect(hashBirthDate("900101-2")).toBe(hashBirthDate("900101"))
+    expect(hashBirthDate("9001021")).not.toBe(hashBirthDate("900101"))
+  })
+
+  it("같은 숫자라도 전화번호 뒷자리·생년월일·전체 번호 해시는 서로 다르다", () => {
+    const values = [
+      hashPhoneLast4("0101"),
+      hashBirthDate("0101"),
+      hashPhone("0101"),
+    ]
+    expect(new Set(values).size).toBe(3)
   })
 
   it("IP 해시는 원문을 담지 않는다", () => {

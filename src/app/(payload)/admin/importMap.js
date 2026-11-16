@@ -29,6 +29,7 @@ import { StaffAccountsView as StaffAccountsView_1f9358e5ddf5bb77d786f5765e6196a2
 import { ContentFacilitiesView as ContentFacilitiesView_44261eb649260261418e0415be8505e4 } from '../../../components/admin/views/content-views'
 import { ContentDoctorsView as ContentDoctorsView_44261eb649260261418e0415be8505e4 } from '../../../components/admin/views/content-views'
 import { ContentCounselorsView as ContentCounselorsView_44261eb649260261418e0415be8505e4 } from '../../../components/admin/views/content-views'
+import { ContentProgramsView as ContentProgramsView_44261eb649260261418e0415be8505e4 } from '../../../components/admin/views/content-views'
 import { ContentFaqView as ContentFaqView_44261eb649260261418e0415be8505e4 } from '../../../components/admin/views/content-views'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { VercelBlobClientUploadHandler as VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e } from '@payloadcms/storage-vercel-blob/client'
@@ -66,6 +67,7 @@ export const importMap = {
   "/components/admin/views/content-views#ContentFacilitiesView": ContentFacilitiesView_44261eb649260261418e0415be8505e4,
   "/components/admin/views/content-views#ContentDoctorsView": ContentDoctorsView_44261eb649260261418e0415be8505e4,
   "/components/admin/views/content-views#ContentCounselorsView": ContentCounselorsView_44261eb649260261418e0415be8505e4,
+  "/components/admin/views/content-views#ContentProgramsView": ContentProgramsView_44261eb649260261418e0415be8505e4,
   "/components/admin/views/content-views#ContentFaqView": ContentFaqView_44261eb649260261418e0415be8505e4,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@payloadcms/storage-vercel-blob/client#VercelBlobClientUploadHandler": VercelBlobClientUploadHandler_16c82c5e25f430251a3e3ba57219ff4e

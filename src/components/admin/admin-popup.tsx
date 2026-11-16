@@ -76,13 +76,14 @@ function AdminPopup({
   )
 }
 
-// 확인 질문 창의 내용: 굵은 한 줄 질문 + 작은 설명 + 오른쪽 버튼 줄. 제목 글자(24px)를 쓰지 않는다
+// 확인 질문 창의 내용: 굵은 한 줄 질문 + 작은 설명 + (고르기·입력 칸) + 오른쪽 버튼 줄. 제목 글자(24px)를 쓰지 않는다
 function AdminConfirm({
   titleId,
   title,
   description,
   error,
   actions,
+  children,
 }: {
   titleId: string
   title: string
@@ -90,6 +91,8 @@ function AdminConfirm({
   /** 실패 안내. 창을 닫지 않고 안에 보여 준다 */
   error?: ReactNode
   actions: ReactNode
+  /** 설명 아래의 고르기·입력 칸(역할 바꾸기·임시 비밀번호) */
+  children?: ReactNode
 }) {
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -103,6 +106,7 @@ function AdminConfirm({
           </p>
         ) : null}
       </div>
+      {children}
       {error ? <div role="alert">{error}</div> : null}
       <div className="flex flex-wrap justify-end gap-2">{actions}</div>
     </div>

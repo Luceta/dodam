@@ -197,7 +197,7 @@ export default async function Page() {
           <IntakeLockedView
             view={lockedView}
             clinicPhone={clinicInfo.phone}
-            error="비밀번호가 맞지 않습니다. 확인하고 다시 입력해 주세요."
+            error="비밀번호가 맞지 않습니다. 5번 틀리면 15분 동안 입력이 막힙니다."
           />
           <IntakeLockedView
             view={lockedView}
@@ -228,8 +228,7 @@ export default async function Page() {
           doctors={doctorMembers}
           errors={{
             title: "제목을 입력해 주세요.",
-            residentIdFront7:
-              "주민등록번호 앞 7자리를 900101-1 형식으로 입력해 주세요.",
+            residentIdFront7: "생년월일 6자리를 900101 형식으로 입력해 주세요.",
             consent: "개인정보 수집·이용에 동의해 주세요.",
           }}
         />

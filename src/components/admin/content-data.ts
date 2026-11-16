@@ -6,6 +6,7 @@ import {
   toFacilityGallery,
   toFaq,
   toStaffMember,
+  toTreatmentPrograms,
 } from "@/lib/content/payload-source"
 import type { StaffMember } from "@/lib/content/types"
 
@@ -17,6 +18,7 @@ import {
   type AdminDoctor,
   type AdminFacilityZone,
   type AdminFaq,
+  type AdminProgram,
 } from "./content-types"
 
 // 2차 콘텐츠 관리 화면의 데이터 로드(Task 024-1). 뷰(views/content-views.tsx)가 역할을 확인한 뒤 부른다.
@@ -136,6 +138,28 @@ export async function loadAdminCounselors(
         .map((career) => career.content),
     })),
     isCareerOpen: index === 0,
+  }))
+}
+
+export async function loadAdminPrograms(
+  payload: Payload,
+  user: User,
+): Promise<AdminProgram[]> {
+  const doc = (await payload.findGlobal({
+    slug: "treatment-programs",
+    depth: 1,
+    overrideAccess: false,
+    user,
+  })) as unknown as Doc
+  // 값 검사는 공개 화면 변환에 맡기고(빈 칸이면 던진다), media id 는 원본 줄에서 꺼낸다
+  const rawItems = (doc.items ?? []) as Doc[]
+  return toTreatmentPrograms(doc).map((program, index) => ({
+    number: program.number,
+    photoMediaId: relationIdOrNull(rawItems[index]?.photo),
+    photo: program.image,
+    name: program.name,
+    description: program.description,
+    target: program.target ?? "",
   }))
 }
 

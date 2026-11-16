@@ -12,6 +12,7 @@ import {
 import { readIntakeBoard, type IntakeBoardData } from "@/lib/intake/board";
 import { clientIp } from "@/lib/intake/client-ip";
 import {
+  deleteOwnIntakeRequest,
   getAuthorView,
   getLockedView,
   updateIntakeRequest,
@@ -150,4 +151,24 @@ export async function saveIntakeEdit(form: FormData): Promise<EditResult> {
   return saved === "conflict"
     ? { status: "conflict", view }
     : { status: "saved", view };
+}
+
+/**
+ * 작성자 본인 삭제(사용자 요청 2026-11-16: Creatorlink 처럼 작성자도 자기 글을 지운다). 마감 여부와 관계없다.
+ * 수정 저장과 같은 권한값(비밀번호 확인 뒤 30분)을 확인한다. 권한값이 없거나·다른 글 것이거나·만료·변조면 "expired",
+ * 이미 지워진 글도 "expired"다(없는 글과 틀린 비밀번호를 구분하지 않는 것과 같다). 지우면 되돌릴 수 없다.
+ */
+export async function deleteOwnIntake(
+  form: FormData,
+): Promise<{ status: "deleted" } | { status: "expired" }> {
+  const publicId = String(form.get("publicId") ?? "");
+  if (
+    !isValidPublicId(publicId) ||
+    !isValidEditGrant(String(form.get("editGrant") ?? ""), publicId)
+  ) {
+    return { status: "expired" };
+  }
+  return (await deleteOwnIntakeRequest(publicId))
+    ? { status: "deleted" }
+    : { status: "expired" };
 }

@@ -1,4 +1,4 @@
-// 2차 어드민 내부시설·의료진·상담진·자주 묻는 질문 화면(PRD 17-1, 어드민 와이어프레임 버전 8)의 props 타입과 고정 목록.
+// 2차 어드민 내부시설·의료진·상담진·치료 프로그램·자주 묻는 질문 화면(PRD 17-1, 어드민 와이어프레임 버전 8)의 props 타입과 고정 목록.
 // 값은 views/content-views.tsx 가 Payload 에서 읽어 채운다(content-data.ts). 저장은 content-actions.ts.
 // 화면이 저장할 때 다시 보내야 하는 식별자(문서 id, media id, 목록 줄 id)도 함께 담는다(Task 024-1).
 // 순수 타입·상수라 서버·클라이언트·테스트 어디서나 불러도 된다.
@@ -140,6 +140,22 @@ export const counselorCareerGroups = [
   category: CounselorCareerCategory
   label: string
 }[]
+
+// ---------------------------------------------------------------------------
+// 치료 프로그램
+// ---------------------------------------------------------------------------
+
+export type AdminProgram = {
+  /** 번호. 예: "01" (목록 순서에서 만든다. 화면에서 바꾸지 않는다) */
+  number: string
+  /** 지금 사진(media) 문서 id. 사진이 지워져 관계가 비면 null */
+  photoMediaId: number | null
+  photo: StaticImage
+  name: string
+  description: string
+  /** "이런 분께". 비어 있으면 "" */
+  target: string
+}
 
 // ---------------------------------------------------------------------------
 // 자주 묻는 질문

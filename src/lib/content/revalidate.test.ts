@@ -8,6 +8,7 @@ vi.mock("next/cache", () => ({ revalidateTag }))
 import { ClinicHours } from "@/globals/ClinicHours"
 import { ClinicInfo } from "@/globals/ClinicInfo"
 import { FacilityGallery } from "@/globals/FacilityGallery"
+import { TreatmentPrograms } from "@/globals/TreatmentPrograms"
 import { Banners } from "@/collections/Banners"
 import { Books } from "@/collections/Books"
 import { Faqs } from "@/collections/Faqs"
@@ -138,6 +139,7 @@ describe("설정에 연결된 훅", () => {
     [ClinicHours, contentTags.clinicHours],
     [ClinicInfo, contentTags.clinicInfo],
     [FacilityGallery, contentTags.facilityGallery],
+    [TreatmentPrograms, contentTags.treatmentPrograms],
   ] as const)("$slug: afterChange 가 태그를 만료한다", async (config, tag) => {
     const doc = { id: 1 }
     for (const hook of config.hooks?.afterChange ?? []) {

@@ -22,6 +22,7 @@ import type {
   Popup,
   PublishedNotice,
   StaffMember,
+  TreatmentProgram,
 } from "./types"
 
 export type ContentProvider = {
@@ -37,6 +38,8 @@ export type ContentProvider = {
   getClinicHours: () => Promise<ClinicHours>
   getClinicInfo: () => Promise<ClinicInfo>
   getFacilityGallery: () => Promise<FacilityGallery>
+  /** 표시 순서대로. 번호(01~)는 순서에서 만든다 */
+  getTreatmentPrograms: () => Promise<readonly TreatmentProgram[]>
   getIntakeCopy: () => Promise<IntakeCopy>
   getFaqs: () => Promise<readonly Faq[]>
 }

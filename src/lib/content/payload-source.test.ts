@@ -9,6 +9,7 @@ import {
   toPublishedNotice,
   toStaffMember,
   toStaticImage,
+  toTreatmentPrograms,
 } from "./payload-source"
 
 const paragraph = (...lines: string[]) => ({
@@ -170,6 +171,72 @@ describe("toPublishedNotice", () => {
 describe("Global", () => {
   it("한 번도 저장되지 않은 Global 은 빈 값을 내보내지 않고 던진다", () => {
     expect(() => toClinicInfo({ id: 1, updatedAt: null })).toThrow(/시드/)
+  })
+})
+
+describe("toTreatmentPrograms", () => {
+  const photo = {
+    id: 3,
+    url: "/api/media/file/rtms.jpg",
+    alt: "rTMS 치료 사진",
+  }
+
+  it("번호는 목록 순서에서 만들고, 비어 있는 이런 분께는 undefined", () => {
+    expect(
+      toTreatmentPrograms({
+        updatedAt: "2026-11-15T01:00:00.000Z",
+        items: [
+          {
+            id: "a",
+            photo,
+            name: "브레인맵",
+            description: "평가",
+            target: null,
+          },
+          {
+            id: "b",
+            photo,
+            name: "rTMS",
+            description: "치료",
+            target: " 우울증 ",
+          },
+          {
+            id: "c",
+            photo: null,
+            name: "면담",
+            description: "상담",
+            target: "",
+          },
+        ],
+      }),
+    ).toEqual([
+      {
+        number: "01",
+        image: { src: "/api/media/file/rtms.jpg", alt: "rTMS 치료 사진" },
+        name: "브레인맵",
+        description: "평가",
+        target: undefined,
+      },
+      {
+        number: "02",
+        image: { src: "/api/media/file/rtms.jpg", alt: "rTMS 치료 사진" },
+        name: "rTMS",
+        description: "치료",
+        target: "우울증",
+      },
+      // 사진이 지워져 관계가 비면 자리 표시(빈 src)
+      {
+        number: "03",
+        image: { src: "", alt: "" },
+        name: "면담",
+        description: "상담",
+        target: undefined,
+      },
+    ])
+  })
+
+  it("시드 전(한 번도 저장 안 함)이면 던진다", () => {
+    expect(() => toTreatmentPrograms({ updatedAt: null })).toThrow(/시드/)
   })
 })
 

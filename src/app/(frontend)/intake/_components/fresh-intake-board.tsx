@@ -15,6 +15,7 @@ import type {
 } from "@/lib/intake/types";
 import { reloadIntakeBoard } from "../actions";
 import {
+  IntakeDeleteDialog,
   IntakeEditPanel,
   IntakeUnlockDialog,
   type EditOutcome,
@@ -22,6 +23,7 @@ import {
   type UnlockTarget,
 } from "./intake-author-forms";
 import { IntakeBoard } from "./intake-board";
+import { IntakePublicPreview } from "./intake-public-preview";
 
 // 초진 접수 게시판을 "기억한 화면 먼저, 뒤에서 새로 받기"로 보여 준다(사용자 결정 2026-11-14).
 // 브라우저는 이 화면을 5분 동안 기억한다(page.tsx 의 "use cache: private" + cacheLife stale). 다시 들어오면 로딩 없이 바로 뜬다.
@@ -42,7 +44,10 @@ const seenStamps = new Set<string>();
 const latest = new Map<string, IntakeBoardData>();
 
 /** 목록 위 알림. 저장했음(publicId 는 돌아온 뒤 포커스를 줄 행) 또는 저장 권한이 끝남 */
-type BoardMessage = { kind: "saved" | "expired"; publicId: string };
+type BoardMessage = {
+  kind: "saved" | "deleted" | "expired" | "deleteExpired";
+  publicId: string;
+};
 
 function FreshIntakeBoard({
   page,
@@ -88,6 +93,16 @@ function FreshIntakeBoard({
   const unlockedRef = useRef(false);
   // 목록으로 돌아온 뒤 포커스를 줄 행(그 글의 제목 버튼)
   const focusRowRef = useRef<string | null>(null);
+  // 글을 지우고 돌아오면 고치던 줄이 없으므로 "신청 글을 삭제했습니다" 안내로 포커스를 옮긴다(사용자 결정 2026-11-16)
+  const focusDeletedRef = useRef(false);
+  const deletedMessageRef = useRef<HTMLParagraphElement>(null);
+  // 공개글은 목록에서 그 줄 아래로 펼친다(한 번에 한 글, 사용자 결정 2026-11-16)
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  // 공개글 [삭제]: 비밀번호가 맞으면 비밀번호 팝업이 다 닫힌 뒤 삭제 확인 창을 연다(두 창의 포커스 이동이 겹치지 않게)
+  const [deleteSession, setDeleteSession] = useState<EditSession | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteOpenedAt, setDeleteOpenedAt] = useState(0);
+  const pendingDeleteRef = useRef(false);
 
   useLayoutEffect(() => {
     if (!seenStamps.has(key)) {
@@ -149,17 +164,69 @@ function FreshIntakeBoard({
       ?.focus();
   }, [editing]);
 
+  useEffect(() => {
+    if (editing || !focusDeletedRef.current || message?.kind !== "deleted")
+      return;
+    focusDeletedRef.current = false;
+    deletedMessageRef.current?.focus();
+  }, [editing, message]);
+
+  // 목록의 글 제목: 비밀글은 비밀번호 팝업, 공개글은 펼치기·접기
   function openItem(item: PublicIntakeListItem, trigger: HTMLElement) {
-    unlockedRef.current = false;
     setMessage(null);
-    setTarget({ item, trigger });
+    if (!item.isSecret) {
+      setExpandedId((current) =>
+        current === item.publicId ? null : item.publicId,
+      );
+      return;
+    }
+    openUnlock(item, trigger, "edit");
+  }
+
+  // 비밀번호 팝업 열기. 공개글은 펼친 칸의 [수정]·[삭제]에서 온다
+  function openUnlock(
+    item: PublicIntakeListItem,
+    trigger: HTMLElement,
+    purpose: "edit" | "delete",
+  ) {
+    unlockedRef.current = false;
+    pendingDeleteRef.current = false;
+    setMessage(null);
+    setTarget({ item, trigger, purpose });
     setDialogOpen(true);
   }
 
   function handleUnlocked(view: AuthorIntakeView, editGrant: string) {
+    if (target?.purpose === "delete") {
+      pendingDeleteRef.current = true;
+      setDeleteSession({ view, editGrant });
+      setDialogOpen(false);
+      return;
+    }
     unlockedRef.current = true;
     setEditing({ view, editGrant });
     setDialogOpen(false);
+  }
+
+  // 공개글 [삭제] → 확인 창의 결과
+  function handleDeleteOutcome(outcome: EditOutcome) {
+    const publicId = deleteSession?.view.publicId ?? "";
+    setDeleteOpen(false);
+    if (outcome.kind === "deleted") {
+      focusDeletedRef.current = true;
+      setExpandedId(null);
+      setTarget(null);
+      setMessage({ kind: "deleted", publicId });
+      reloadIntakeBoard(page)
+        .then((next) => {
+          latest.set(key, next);
+          setBoard(next);
+        })
+        .catch(() => router.refresh());
+      return;
+    }
+    if (outcome.kind === "deleteExpired")
+      setMessage({ kind: "deleteExpired", publicId });
   }
 
   function handleOutcome(outcome: EditOutcome) {
@@ -170,16 +237,14 @@ function FreshIntakeBoard({
       return;
     }
     const publicId = editing.view.publicId;
-    focusRowRef.current = publicId;
+    if (outcome.kind === "deleted") focusDeletedRef.current = true;
+    else focusRowRef.current = publicId;
     setEditing(null);
     setTarget(null);
     if (outcome.kind === "cancelled") return;
-    setMessage({
-      kind: outcome.kind === "saved" ? "saved" : "expired",
-      publicId,
-    });
-    // 고친 제목이 목록에 보이게 게시판 내용을 새로 받는다(목록의 캐시 방식은 그대로)
-    if (outcome.kind === "saved") {
+    setMessage({ kind: outcome.kind, publicId });
+    // 고친 제목이 목록에 보이게(지웠으면 목록에서 빠지게) 게시판 내용을 새로 받는다(목록의 캐시 방식은 그대로)
+    if (outcome.kind === "saved" || outcome.kind === "deleted") {
       reloadIntakeBoard(page)
         .then((next) => {
           latest.set(key, next);
@@ -213,11 +278,27 @@ function FreshIntakeBoard({
           >
             고친 내용을 저장했습니다.
           </p>
+        ) : message?.kind === "deleted" ? (
+          <p
+            ref={deletedMessageRef}
+            role="status"
+            tabIndex={-1}
+            className="mt-6 scroll-mt-24 rounded-md bg-secondary p-4 text-label text-foreground outline-none"
+          >
+            신청 글을 삭제했습니다.
+          </p>
         ) : message?.kind === "expired" ? (
           <div className="mt-6">
             <FieldError>
               비밀번호를 확인한 지 {VIEW_TOKEN_MINUTES}분이 지나 저장하지
               못했습니다. 글을 다시 눌러 비밀번호를 입력한 뒤 고쳐 주세요.
+            </FieldError>
+          </div>
+        ) : message?.kind === "deleteExpired" ? (
+          <div className="mt-6">
+            <FieldError>
+              비밀번호를 확인한 지 {VIEW_TOKEN_MINUTES}분이 지나 삭제하지
+              못했습니다. 글을 다시 눌러 비밀번호를 입력해 주세요.
             </FieldError>
           </div>
         ) : null}
@@ -227,6 +308,7 @@ function FreshIntakeBoard({
         {editing ? (
           <IntakeEditPanel
             session={editing}
+            intakeOpen={board.isOpen}
             copy={{ ...copy, ...formCopy }}
             doctors={doctors}
             headingId={editHeadingId}
@@ -242,6 +324,16 @@ function FreshIntakeBoard({
             currentPage={board.currentPage}
             totalPages={board.totalPages}
             onOpenItem={openItem}
+            expandedId={expandedId}
+            renderExpanded={(item, id) => (
+              <IntakePublicPreview
+                id={id}
+                item={item}
+                doctors={doctors}
+                onEdit={(trigger) => openUnlock(item, trigger, "edit")}
+                onDelete={(trigger) => openUnlock(item, trigger, "delete")}
+              />
+            )}
           />
         )}
       </div>
@@ -258,6 +350,11 @@ function FreshIntakeBoard({
               .getElementById(editHeadingId)
               ?.scrollIntoView({ block: "start" });
           }
+          if (pendingDeleteRef.current) {
+            pendingDeleteRef.current = false;
+            setDeleteOpenedAt(Date.now());
+            setDeleteOpen(true);
+          }
         }}
         onUnlocked={handleUnlocked}
         finalFocus={() =>
@@ -266,6 +363,20 @@ function FreshIntakeBoard({
             : (target?.trigger ?? null)
         }
       />
+
+      {deleteSession ? (
+        <IntakeDeleteDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          publicId={deleteSession.view.publicId}
+          editGrant={deleteSession.editGrant}
+          intakeOpen={board.isOpen}
+          nextOpenAt={copy.nextOpenAt}
+          openedAt={deleteOpenedAt}
+          onOutcome={handleDeleteOutcome}
+          finalFocus={() => target?.trigger ?? null}
+        />
+      ) : null}
     </>
   );
 }

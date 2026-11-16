@@ -7,6 +7,7 @@ vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 import { Faqs } from "@/collections/Faqs"
 import { StaffMembers } from "@/collections/StaffMembers"
 import { FacilityGallery } from "@/globals/FacilityGallery"
+import { TreatmentPrograms } from "@/globals/TreatmentPrograms"
 
 import {
   canUseContentScreen,
@@ -22,7 +23,7 @@ const userOf = (role: string, isActive = true) =>
 const screens = Object.keys(contentScreenRoles) as ContentScreen[]
 
 describe("canUseContentScreen", () => {
-  it("직원은 어느 화면도 못 쓰고, 원장·관리자는 네 화면 모두", () => {
+  it("직원은 어느 화면도 못 쓰고, 원장·관리자는 다섯 화면 모두", () => {
     expect(
       screens.filter((s) => canUseContentScreen(userOf("staff"), s)),
     ).toEqual([])
@@ -47,6 +48,7 @@ describe("컬렉션·Global 접근 규칙과 같다", () => {
     facilities: FacilityGallery.access?.update,
     doctors: StaffMembers.access?.update,
     counselors: StaffMembers.access?.update,
+    programs: TreatmentPrograms.access?.update,
     faq: Faqs.access?.update,
   } satisfies Record<ContentScreen, unknown>
 

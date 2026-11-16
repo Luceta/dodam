@@ -34,6 +34,7 @@ PRD 12장 데이터 모델의 타입 계약이다. 필드 이름은 PRD 표와 �
 | clinic-hours | `ClinicHours` | Global |
 | clinic-info | `ClinicInfo` | Global |
 | facility-gallery | `FacilityGallery` | Global |
+| treatment-programs | `TreatmentProgram` 목록(1차 `data/programs.ts`) | Global(사용자 요청 2026-11-15, 직원이 사진·내용을 고친다) |
 | intake-copy | `IntakeCopy` | `intake-settings`에 합침 |
 | faqs | `Faq` | 확인 필요 50번 |
 
@@ -48,7 +49,7 @@ PRD 12장 데이터 모델의 타입 계약이다. 필드 이름은 PRD 표와 �
 - 다시 돌려도 중복이 없다. 이미 있으면 건너뛰고 덮어쓰지 않는다(관리 화면에서 고친 값을 되돌리지 않게). 같은 문서인지는 자연 키로 본다: media `filename`(`<폴더>-<파일>`, 예 `home-1.jpg`), staff-members `kind`+`name`, books `title`, notices `category`+`title`, banners `locationLabel`, popups `title`, faqs `question`. Global은 한 번이라도 저장됐으면(`updatedAt` 있음) 건너뛴다.
 - users·초진 접수·열람 기록(audit_logs) 등 1차 데이터에는 쓰지 않는다. 계정·접수·열람 기록은 같은 DB에 그대로 남아 이어진다.
 - 상담 요일 문구(`schedule`)는 옮기지 않고 `counselingDays`·`offersTesting`을 `data/counseling-days.ts`(1차 상담 요일 표)에서 옮긴다. 공개 화면은 이 두 값에서 문구·요일 표를 만든다(`counseling.ts`). 공지 본문은 빈 줄 단위 문단으로 나눈 Lexical 서식 텍스트가 된다.
-- 운영 적용 순서: ① 운영 DB에 마이그레이션 `20261114_030418_content_collections`·`20261114_031606_media_storage` 적용 → ② 운영 `DATABASE_URL`·`PAYLOAD_SECRET`·`BLOB_READ_WRITE_TOKEN`(없으면 사진이 실행한 컴퓨터의 `media/`에 저장되어 배포에서 보이지 않는다)을 넣고 저장소 루트에서 `pnpm seed:content` → ③ 출력의 옛 id → 새 id 표를 확인한다(`/doctors/[id]`·`/counselors/[id]` 주소에 쓰인다). 사진 원본은 저장소의 `public/images/{doctors,counselor,books,home,facilities}`다. 시드는 시작할 때 접속 DB 호스트를 출력하므로 대상이 맞는지 먼저 본다.
+- 운영 적용 순서: ① 운영 DB에 마이그레이션 `20261114_030418_content_collections`·`20261114_031606_media_storage` 적용 → ② 운영 `DATABASE_URL`·`PAYLOAD_SECRET`·`BLOB_READ_WRITE_TOKEN`(없으면 사진이 실행한 컴퓨터의 `media/`에 저장되어 배포에서 보이지 않는다)을 넣고 저장소 루트에서 `pnpm seed:content` → ③ 출력의 옛 id → 새 id 표를 확인한다(`/doctors/[id]`·`/counselors/[id]` 주소에 쓰인다). 사진 원본은 저장소의 `public/images/{doctors,counselor,books,home,facilities,clinic program}`다. 치료 프로그램(`treatment-programs`)은 마이그레이션 `20261114_162223_treatment_programs`를 적용한 뒤 같은 시드로 들어간다(이미 시드한 DB에 다시 돌려도 다른 데이터는 건너뛴다). 공백이 든 사진 경로는 저장 이름에서 공백을 `-`로 바꾼다(`clinic-program-brain-_map.jpg`). 시드는 시작할 때 접속 DB 호스트를 출력하므로 대상이 맞는지 먼저 본다.
 - 개발 모드(`NODE_ENV`가 production이 아님)로 실행하면 Payload가 시작할 때 DB 스키마를 맞추는(push) 단계가 돈다. 운영 DB에 실행할 때는 `NODE_ENV=production`을 함께 준다(로컬이 아닌 DB에 이 값 없이 실행하면 시드가 시작 전에 멈춘다).
 
 ## 날짜와 시각
@@ -73,14 +74,16 @@ PRD 12장 데이터 모델의 타입 계약이다. 필드 이름은 PRD 표와 �
 
 | 저장 모델 | 타입 | 비고 |
 | --- | --- | --- |
-| intake-requests | `IntakeRequestStored` | 삭제하지 않는다 |
-| intake-request-revisions | `IntakeRequestRevisionStored` | 삭제하지 않는다 |
+| intake-requests | `IntakeRequestStored` | 원장·관리자가 관리 화면에서 글마다·골라서·마감 뒤 전체를 지우고, 작성자는 비밀번호 확인 뒤 자기 글을 지운다(사용자 요청 2026-11-16) |
+| intake-request-revisions | `IntakeRequestRevisionStored` | 글을 지울 때 함께 지운다 |
 | intake-rate-limits | `IntakeRateLimitStored` | IP 평문은 저장하지 않는다. 키 종류: `{publicId}.{IP HMAC}`(IP별 비밀번호 실패), `post.{publicId}`(글 전체 실패), `submit-{분}m.{IP HMAC}`(새 글 제출 창). 늘리기는 `src/lib/intake/access.ts`의 SQL 한 문장(원자적) |
 | intake-settings (Global) | `IntakeSettingsStored` | 1차에는 `isOpen` 하나 |
 | users 추가 필드 | `StaffUserExtraFields` | `name`, `role`, `isActive` |
-| audit-logs | `AuditLogStored` | 글 내용과 전화번호 해시는 넣지 않는다. 볼 때의 계정 이름·이메일(`actorName`·`actorEmail`)을 함께 남겨 계정을 지워도 기록이 남는다(사용자 결정 2026-11-07) |
+| audit-logs | `AuditLogStored` | 글 내용과 전화번호 해시는 넣지 않는다. 볼 때의 계정 이름·이메일(`actorName`·`actorEmail`)을 함께 남겨 계정을 지워도 기록이 남는다(사용자 결정 2026-11-07). 글을 지우면 `request` 연결만 비고 기록은 남는다. 글 삭제·전체 삭제·작성자 삭제 기록은 지운 글 수(`itemCount`)만 남긴다. 작성자 삭제는 계정이 없어 `actor`가 비어 있다(마이그레이션 `20261116_083136_intake_delete`) |
 
 - 암호화 대상(`name`, `residentIdFront7`, `phone`, `memo`, `previousContent`)은 `EncryptedText` 브랜드 타입이다. 평문 `string`을 그대로 대입하면 타입 오류가 난다.
+- `residentIdFront7`은 칸 이름만 그대로이고 2026-11-16부터 생년월일 6자리(YYMMDD)를 담는다(사용자 결정). 예전 글에는 앞 7자리가 남아 있어 읽는 쪽은 둘 다 받는다.
+- 관리자 찾기용 HMAC은 `phoneHash`(전체 번호), `phoneLast4Hash`(뒷자리 4자리), `birthDateHash`(주민등록번호 앞 6자리)다(사용자 요청 2026-11-16). 뒤의 두 칸은 마이그레이션 `20261116_071035_intake_search_hashes`로 생기고, 그 전 글은 뒷자리·생년월일로 처음 찾을 때 `listAdminIntakes`가 채운다. 따로 채우는 명령은 없다.
 - `PublicId`도 브랜드 타입이다. `isValidPublicId`를 거친 값만 `PublicId`가 된다.
 
 ## 응답 타입
@@ -90,7 +93,7 @@ PRD 12장 데이터 모델의 타입 계약이다. 필드 이름은 PRD 표와 �
 | 응답 | 타입 | 담는 것 |
 | --- | --- | --- |
 | 공개 접수 목록 한 줄 | `PublicIntakeListItem` | `publicId`, 제목, 가린 작성자, 작성일, 상태, 비밀글 여부 |
-| 글 보기 1단계(비밀번호 확인 전) | `AuthorIntakeLockedView` | `publicId`, 제목, 상태 |
+| 글 보기 1단계(비밀번호 확인 전) | `AuthorIntakeLockedView` | `publicId`, 제목, 상태. 공개글이면 펼친 칸에 보일 희망 의사·기타 특이 사항·병원 답변도 담는다(비밀글은 담지 않음, 사용자 결정 2026-11-16) |
 | 글 보기 2단계(확인 후) | `AuthorIntakeView` | 본인 글의 복호화한 내용. 캐시 금지 |
 | 어드민 목록 한 줄 | `AdminIntakeListItem` | 마스킹한 이름·전화번호 |
 | 어드민 상세(기본) | `AdminIntakeDetail` | 마스킹한 값, 동의 정보 |

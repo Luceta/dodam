@@ -70,7 +70,7 @@ accent #BC6C25 → brand-accent-text #AA5C0B   3.60 → 4.51   강조 글자
 | 요소 | hover · press |
 |---|---|
 | `main` 바탕 버튼(기본·`secondary`), 탭, 페이지 번호 | `bg-main-hover`(글자는 `primary-foreground`). 초진 접수 버튼과 같은 표현 |
-| 보조 버튼(`outline`) | 바탕은 흰색(`surface`) 그대로, `border-brand-accent-text` + `text-brand-accent-text`(러스트, 대비 4.51). 초진 접수(main 채움) 옆에서 hover 가 같은 초록으로 겹치지 않게 하고, 스톤 바탕은 페이지 바탕과 겹쳐 쓰지 않는다(2026-11-03 사용자 결정). 러스트를 버튼 바탕에는 쓰지 않는다 |
+| 보조 버튼(`outline`) | 바탕은 흰색(`surface`) 그대로, `border-brand-accent-text` + `text-brand-accent-text`(러스트, 대비 4.51). 초진 접수(main 채움) 옆에서 hover 가 같은 초록으로 겹치지 않게 하고, 스톤 바탕은 페이지 바탕과 겹쳐 쓰지 않는다(2026-11-03 사용자 결정). 러스트를 버튼 바탕에는 쓰지 않는다. 예외: 초진 접수 게시판의 공개글 수정·삭제, 수정 화면의 글 삭제, 다시 불러오기처럼 주 버튼 옆이 아닌 작성자용 테두리 버튼은 hover·누름을 초록(`main-hover`)으로 한다(2026-11-16 사용자 결정) |
 | 카드·링크 박스 | `border-main-hover`(테두리만) |
 | 텍스트 링크·메뉴 글자·질문 제목·화살표 아이콘 | `text-main-hover`(색만 바뀐다. hover 때 밑줄을 새로 붙이지 않는다) |
 | 메뉴 항목, 목록 행 | `bg-accent`/`bg-muted`(`surface-tint` 스톤, 새 색을 만들지 않는다) |
