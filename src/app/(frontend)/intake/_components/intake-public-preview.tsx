@@ -12,11 +12,10 @@ import type {
   PublicIntakeListItem,
 } from "@/lib/intake/types";
 import { toKstDate } from "@/lib/kst";
-import { readIntakePreview } from "../actions";
 
 // 공개글(비밀글 아님)을 목록에서 펼쳐 보이는 칸(사용자 결정 2026-11-16: 팝업 없이 그 줄 아래로 펼친다).
 // 누구나 보는 것은 희망 의사·기타 특이 사항·병원 답변(있을 때)이고, 이름·생년월일·전화번호는 서버가 담지 않는다.
-// 펼칠 때 서버에서 읽는다. 읽는 동안은 로딩 표시만, 다 받으면 내용이 한 번에 보인다.
+// 펼칠 때 서버에서 읽는다(GET /intake/preview/{publicId}, 캐시 없음). 읽는 동안은 로딩 표시만, 다 받으면 내용이 한 번에 보인다.
 // 아래 [수정][삭제]는 작성자용이다. 누르면 비밀번호 팝업(제목 글 수정·글 삭제)이 뜨고, 맞으면 수정 화면 또는 삭제 확인 창으로 간다.
 // 버튼은 테두리 버튼이고 hover·누름은 초록(main-hover)이다(사용자 결정 2026-11-16).
 const actionClass =
@@ -41,7 +40,11 @@ function IntakePublicPreview({
 
   useEffect(() => {
     let alive = true;
-    readIntakePreview(item.publicId)
+    fetch(`/intake/preview/${item.publicId}`, { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(String(response.status));
+        return (await response.json()) as AuthorIntakeLockedView;
+      })
       .then((next) => {
         if (alive) setView(next);
       })

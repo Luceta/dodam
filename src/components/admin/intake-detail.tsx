@@ -1,3 +1,5 @@
+import Link from "next/link"
+
 import { SiteCard } from "@/components/site/card"
 import { LinkButton } from "@/components/site/link-button"
 import { StatusIndicator } from "@/components/site/status-indicator"
@@ -63,6 +65,13 @@ function AdminIntakeDetail({
     },
     { label: "제목", value: detail.title },
     {
+      // 공개글은 본문(희망 의사·기타 특이 사항)과 병원 답변을 누구나 본다(사용자 결정 2026-11-16). 답변을 쓰기 전에 알 수 있게 둔다
+      label: "공개 여부",
+      value: detail.isSecret
+        ? "비밀글(작성자와 병원만)"
+        : "공개글(누구나 볼 수 있음)",
+    },
+    {
       label: "이름",
       value: raw ? raw.name : detail.maskedName,
       copy: raw?.name,
@@ -106,12 +115,12 @@ function AdminIntakeDetail({
         detail.samePhoneCount > 1 ? (
           <>
             같은 전화번호 글 {detail.samePhoneCount}건
-            <a
+            <Link
               href={`${listHref}?dup=${detail.publicId}`}
               className="inline-flex min-h-11 items-center underline underline-offset-4"
             >
               모아 보기
-            </a>
+            </Link>
           </>
         ) : (
           "없음"
@@ -152,14 +161,21 @@ function AdminIntakeDetail({
       ) : rawHref ? (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <LinkButton href={rawHref}>원문 보기</LinkButton>
+            {/* 열면 복호화와 열람 기록이 일어나므로 미리 받아 두지 않는다(기록이 실제 열람과 어긋나지 않게) */}
+            <LinkButton href={rawHref} prefetch={false}>
+              원문 보기
+            </LinkButton>
             <p className="text-label text-muted-foreground">
               이름·주민등록번호·전화번호 전체가 보입니다. 열람 기록이 남습니다.
             </p>
           </div>
           {revisionsHref ? (
             <div className="flex flex-wrap items-center gap-3">
-              <LinkButton href={revisionsHref} variant="outline">
+              <LinkButton
+                href={revisionsHref}
+                variant="outline"
+                prefetch={false}
+              >
                 수정 이력 보기
               </LinkButton>
               <p className="text-label text-muted-foreground">
@@ -192,7 +208,11 @@ function AdminIntakeDetail({
           ))}
         </dl>
       </SiteCard>
-      <IntakeReplyBox publicId={detail.publicId} reply={detail.reply} />
+      <IntakeReplyBox
+        publicId={detail.publicId}
+        reply={detail.reply}
+        isSecret={detail.isSecret}
+      />
     </div>
   )
 }
