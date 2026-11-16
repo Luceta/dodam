@@ -47,6 +47,8 @@ const questionText = (faq: EditableFaq) => faq.question.trim() || "새 질문"
 
 function AdminContentFaq({ faqs: initialFaqs }: { faqs: readonly AdminFaq[] }) {
   const [faqs, setFaqs] = useState(() => toEditableFaqs(initialFaqs))
+  // 화면을 열 때 있던 질문 id 와 그 뒤 저장으로 생긴 id(의료진 화면과 같다)
+  const knownIds = useRef(new Set(initialFaqs.map(({ id }) => id)))
   const [problem, setProblem] = useState<FaqProblem | null>(null)
   const { saving, state: saveState, run: runSave, reset } = useContentSave()
   const focusLater = usePendingFocus(saving)
@@ -103,9 +105,11 @@ function AdminContentFaq({ faqs: initialFaqs }: { faqs: readonly AdminFaq[] }) {
       return
     }
     const input = toFaqSaveInput(faqs)
-    runSave(() => saveFaqs(input), {
-      onSuccess: (result) =>
-        setFaqs((current) => applySavedFaqs(current, result.faqs)),
+    runSave(() => saveFaqs(input, [...knownIds.current]), {
+      onSuccess: (result) => {
+        result.faqs.forEach(({ id }) => knownIds.current.add(id))
+        setFaqs((current) => applySavedFaqs(current, result.faqs))
+      },
       onSettled: () => {
         focusLater(() => saveButton.current?.focus())
       },

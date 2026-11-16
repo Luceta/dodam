@@ -67,6 +67,8 @@ function AdminContentDoctors({
   doctors: readonly AdminDoctor[]
 }) {
   const [doctors, setDoctors] = useState(initialDoctors)
+  // 화면을 열 때 있던 원장 id 와 그 뒤 저장으로 생긴 id. 서버는 여기 없는 원장이 DB 에 있으면(다른 관리자가 그 사이 추가) 저장을 거절한다
+  const knownIds = useRef(new Set(initialDoctors.map(({ id }) => id)))
   const { saving, state: saveState, run: runSave, reset } = useContentSave()
   const photos = usePhotoChange((id, media) => {
     setDoctors((current) => replacePhoto(current, id, media))
@@ -114,9 +116,11 @@ function AdminContentDoctors({
 
   function save() {
     const input = toDoctorSaveInput(doctors)
-    runSave(() => saveDoctors(input), {
-      onSuccess: ({ createdIds }) =>
-        setDoctors((current) => applyCreatedIds(current, createdIds)),
+    runSave(() => saveDoctors(input, [...knownIds.current]), {
+      onSuccess: ({ createdIds }) => {
+        createdIds.forEach((id) => knownIds.current.add(id))
+        setDoctors((current) => applyCreatedIds(current, createdIds))
+      },
       onSettled: () => {
         focusLater(() => saveButton.current?.focus())
       },

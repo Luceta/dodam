@@ -66,6 +66,8 @@ function AdminContentCounselors({
   const [counselors, setCounselors] = useState(() =>
     toEditableCounselors(initialCounselors),
   )
+  // 화면을 열 때 있던 상담진 id 와 그 뒤 저장으로 생긴 id(의료진 화면과 같다)
+  const knownIds = useRef(new Set(initialCounselors.map(({ id }) => id)))
   // "+ 줄 추가"로 만든 줄의 임시 키 번호
   const nextNewLine = useRef(0)
   const { saving, state: saveState, run: runSave, reset } = useContentSave()
@@ -143,11 +145,13 @@ function AdminContentCounselors({
 
   function save() {
     const input = toCounselorSaveInput(counselors)
-    runSave(() => saveCounselors(input), {
-      onSuccess: ({ createdIds }) =>
+    runSave(() => saveCounselors(input, [...knownIds.current]), {
+      onSuccess: ({ createdIds }) => {
+        createdIds.forEach((id) => knownIds.current.add(id))
         setCounselors((current) =>
           applyCreatedIds(dropBlankCareerLines(current), createdIds),
-        ),
+        )
+      },
       onSettled: () => {
         focusLater(() => saveButton.current?.focus())
       },

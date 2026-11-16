@@ -393,3 +393,39 @@ describe("parseFaqItems · planFaqSave", () => {
     })
   })
 })
+
+describe("planStaffSave·planFaqSave 의 knownIds(다른 관리자가 그 사이 추가한 항목)", () => {
+  it("화면이 모르는 id 가 DB 에 있으면 통째로 저장하지 않고 거부한다", () => {
+    const staff = planStaffSave(
+      [1, 2, 9],
+      [{ id: 1, name: "a" }],
+      "원장",
+      [1, 2],
+    )
+    expect(staff.ok).toBe(false)
+    expect(!staff.ok && staff.message).toMatch("다른 관리자")
+
+    const faq = planFaqSave(
+      [1, 9],
+      [{ id: 1, question: "q", answer: "a" }],
+      [1],
+    )
+    expect(faq.ok).toBe(false)
+    expect(!faq.ok && faq.message).toMatch("다른 관리자")
+  })
+
+  it("화면이 아는 id 만 DB 에 있으면 전처럼 목록에서 빠진 id 를 지운다", () => {
+    const plan = planStaffSave(
+      [1, 2],
+      [{ id: 1, name: "a" }],
+      "원장",
+      [1, 2, 3],
+    )
+    expect(plan).toMatchObject({ ok: true, value: { deletes: [2] } })
+  })
+
+  it("knownIds 를 넘기지 않으면(예전 호출) 검사하지 않는다", () => {
+    const plan = planStaffSave([1, 9], [{ id: 1, name: "a" }], "원장")
+    expect(plan).toMatchObject({ ok: true, value: { deletes: [9] } })
+  })
+})

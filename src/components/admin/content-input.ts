@@ -109,15 +109,31 @@ export type StaffSavePlan<T extends { id?: number }> = {
   deletes: number[]
 }
 
+/** 화면이 모르는 id 가 DB 에 있으면(다른 관리자가 그 사이 추가) 통째로 저장하면 그 항목이 지워지므로 거부한다 */
+function hasUnknownIds(
+  existingIds: readonly number[],
+  knownIds: readonly number[] | undefined,
+): boolean {
+  if (!knownIds) return false
+  const known = new Set(knownIds)
+  return existingIds.some((id) => !known.has(id))
+}
+
+const ADDED_ELSEWHERE =
+  "다른 관리자가 그 사이 추가한 항목이 있습니다. 화면을 새로 고친 뒤 다시 저장해 주세요."
+
 /**
  * 지금 DB 의 사람 id(같은 구분만)와 화면 목록을 대조해 만들기·고치기·지우기로 나눈다(planFaqSave 와 같은 규칙).
- * 화면 목록에 DB 에 없는 id 가 있으면(다른 사람이 먼저 지운 경우) 거부한다
+ * 화면 목록에 DB 에 없는 id 가 있으면(다른 사람이 먼저 지운 경우) 거부한다.
+ * knownIds(화면이 아는 id)를 받으면 거기 없는 id 가 DB 에 있을 때도 거부한다(다른 사람이 먼저 추가한 경우, 2026-11-16 리뷰)
  */
 export function planStaffSave<T extends { id?: number }>(
   existingIds: readonly number[],
   items: readonly T[],
   noun: string,
+  knownIds?: readonly number[],
 ): Parsed<StaffSavePlan<T>> {
+  if (hasUnknownIds(existingIds, knownIds)) return fail(ADDED_ELSEWHERE)
   const existing = new Set(existingIds)
   const plan: StaffSavePlan<T> = { creates: [], updates: [], deletes: [] }
   for (const [index, item] of items.entries()) {
@@ -425,7 +441,9 @@ export type FaqSavePlan = {
 export function planFaqSave(
   existingIds: readonly number[],
   items: readonly FaqItemInput[],
+  knownIds?: readonly number[],
 ): Parsed<FaqSavePlan> {
+  if (hasUnknownIds(existingIds, knownIds)) return fail(ADDED_ELSEWHERE)
   const existing = new Set(existingIds)
   const plan: FaqSavePlan = { creates: [], updates: [], deletes: [] }
   for (const [index, item] of items.entries()) {

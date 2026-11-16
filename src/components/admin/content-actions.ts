@@ -3,7 +3,9 @@
 import { headers } from "next/headers"
 import type { Payload, PayloadRequest } from "payload"
 
+import { logActionError } from "@/lib/action-log"
 import { getContentPayload } from "@/lib/content/payload-client"
+import { withTransaction } from "@/lib/db-transaction"
 import type { CareerCategory } from "@/lib/content/types"
 
 import {
@@ -73,30 +75,16 @@ async function allMediaExist(
 }
 
 /**
- * 트랜잭션 하나로 묶어 실행한다. fn 이 { ok: false } 를 돌려주거나 던지면 되돌리고, 아니면 커밋한다.
- * Local API 에 같은 req(transactionID)를 넘기면 Payload 는 자기 트랜잭션을 따로 열지 않고 이 트랜잭션에 쓴다.
- * 저장 하나가 실패하면 Payload 가 그 자리에서 트랜잭션을 되돌린다(killTransaction). 여기서 다시 되돌려도 무해하다.
+ * 트랜잭션 하나로 묶어 실행한다(lib/db-transaction.ts). fn 이 { ok: false } 를 돌려주거나 던지면 되돌리고, 아니면 커밋한다.
+ * 로그인한 사용자를 req 에 함께 넘겨 컬렉션 접근 규칙이 한 번 더 검사한다. 트랜잭션을 열 수 없으면 던져(반쯤 저장되지 않게) 바깥 catch 가 받는다
  */
-async function inTransaction<R extends ContentSaveResult>(
+function inTransaction<R extends ContentSaveResult>(
   auth: Auth,
   fn: (
     req: Partial<PayloadRequest>,
   ) => Promise<R | { ok: false; message: string }>,
 ): Promise<R | { ok: false; message: string }> {
-  const { payload, user } = auth
-  const transactionID = await payload.db.beginTransaction().catch(() => null)
-  // 트랜잭션을 열 수 없으면 반쯤 저장될 수 있으므로 저장하지 않는다
-  if (transactionID == null) return { ok: false, message: FAILED }
-  const req: Partial<PayloadRequest> = { transactionID, user }
-  try {
-    const result = await fn(req)
-    if (result.ok) await payload.db.commitTransaction(transactionID)
-    else await payload.db.rollbackTransaction(transactionID)
-    return result
-  } catch (error) {
-    await payload.db.rollbackTransaction(transactionID).catch(() => {})
-    throw error
-  }
+  return withTransaction(auth.payload, fn, { user: auth.user })
 }
 
 function logFailure(
@@ -104,10 +92,7 @@ function logFailure(
   what: string,
   error: unknown,
 ) {
-  // 입력값은 남기지 않는다(오류 종류만)
-  payload?.logger.error(
-    `${what} 저장 실패: ${error instanceof Error ? error.name : "알 수 없는 오류"}`,
-  )
+  logActionError(payload, `${what} 저장`, error)
 }
 
 // ---------------------------------------------------------------------------
@@ -217,6 +202,8 @@ async function nextStaffOrder(
  */
 export async function saveDoctors(
   doctors: DoctorSaveRow[],
+  /** 화면을 열 때(와 그 뒤 저장으로 생긴) 원장 id. 여기 없는 원장이 DB 에 있으면 다른 관리자가 추가한 것이라 저장하지 않는다 */
+  knownIds: number[] = [],
 ): Promise<StaffSaveResult> {
   let auth: Auth | null = null
   try {
@@ -227,7 +214,12 @@ export async function saveDoctors(
     const { payload, user } = auth
     return await inTransaction<StaffSaveResult>(auth, async (req) => {
       const current = await readStaffOfKind(payload, "doctor", req)
-      const plan = planStaffSave([...current.keys()], parsed.value, "원장")
+      const plan = planStaffSave(
+        [...current.keys()],
+        parsed.value,
+        "원장",
+        knownIds,
+      )
       if (!plan.ok) return plan
       const { creates, updates, deletes } = plan.value
       const roomProblem = checkDoctorRooms(
@@ -295,6 +287,7 @@ export async function saveDoctors(
  */
 export async function saveCounselors(
   counselors: CounselorSaveRow[],
+  knownIds: number[] = [],
 ): Promise<StaffSaveResult> {
   let auth: Auth | null = null
   try {
@@ -305,7 +298,12 @@ export async function saveCounselors(
     const { payload, user } = auth
     return await inTransaction<StaffSaveResult>(auth, async (req) => {
       const current = await readStaffOfKind(payload, "counselor", req)
-      const plan = planStaffSave([...current.keys()], parsed.value, "상담진")
+      const plan = planStaffSave(
+        [...current.keys()],
+        parsed.value,
+        "상담진",
+        knownIds,
+      )
       if (!plan.ok) return plan
       const { creates, updates, deletes } = plan.value
       if (
@@ -440,6 +438,7 @@ export async function saveTreatmentPrograms(
  */
 export async function saveFaqs(
   faqs: { id?: number | null; question: string; answer: string }[],
+  knownIds: number[] = [],
 ): Promise<FaqSaveResult> {
   let auth: Auth | null = null
   try {
@@ -459,6 +458,7 @@ export async function saveFaqs(
       const plan = planFaqSave(
         docs.map((doc) => Number(doc.id)),
         parsed.value,
+        knownIds,
       )
       if (!plan.ok) return plan
       const options = { depth: 0, overrideAccess: false, user, req } as const
