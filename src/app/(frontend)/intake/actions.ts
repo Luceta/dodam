@@ -2,6 +2,7 @@
 
 import { connection } from "next/server";
 
+import { logActionError } from "@/lib/action-log";
 import { getDoctors, getIntakeCopy } from "@/lib/content/queries";
 import { isValidPublicId } from "@/lib/ids";
 import {
@@ -14,14 +15,10 @@ import { clientIp } from "@/lib/intake/client-ip";
 import {
   deleteOwnIntakeRequest,
   getAuthorView,
-  getLockedView,
   updateIntakeRequest,
 } from "@/lib/intake/requests";
 import { getIntakeIsOpen } from "@/lib/intake/settings";
-import type {
-  AuthorIntakeLockedView,
-  AuthorIntakeView,
-} from "@/lib/intake/types";
+import type { AuthorIntakeView } from "@/lib/intake/types";
 import {
   validateIntakeForm,
   type IntakeDraft,
@@ -53,20 +50,10 @@ export async function reloadIntakeBoard(
 // 본문은 비밀번호 확인·수정 저장 결과에만 담는다. 쿠키를 쓰지 않아 화면을 다시 그리지 않고, 결과는 화면 상태로만 남는다.
 // ---------------------------------------------------------------------------
 
-/**
- * 팝업에 보일 공개 정보: 제목·상태, 비밀글이 아니면 기타 특이사항. 이름·주민번호·전화번호는 없다(getLockedView).
- * 비밀글이 아닌 글을 누를 때만 부른다. 형식이 틀리거나 없는 글은 null.
- */
-export async function readIntakePreview(
-  publicId: string,
-): Promise<AuthorIntakeLockedView | null> {
-  await connection();
-  if (!isValidPublicId(publicId)) return null;
-  return (await getLockedView(publicId)) ?? null;
-}
-
 export type UnlockResult =
   | { status: "invalid" }
+  /** DB·복호화 오류. 폼 안에 안내하고 게시판은 그대로 둔다 */
+  | { status: "failed" }
   | {
       status: "locked";
       /** 다시 확인할 수 있는 시각(UTC ISO, 서버 시계) */
@@ -81,6 +68,16 @@ export type UnlockResult =
  * 비밀번호는 맞았는데 글을 읽지 못하면(그 사이 사라짐) 틀린 비밀번호와 같은 답이다(PRD 13-1: 글이 있는지 새지 않게).
  */
 export async function unlockIntake(form: FormData): Promise<UnlockResult> {
+  try {
+    return await unlockIntakeUnsafe(form);
+  } catch (error) {
+    // 오류가 화면까지 올라가면 게시판 전체가 오류 화면이 되므로(error.tsx) 폼 안 안내로 바꾼다
+    logActionError(undefined, "접수 글 비밀번호 확인", error);
+    return { status: "failed" };
+  }
+}
+
+async function unlockIntakeUnsafe(form: FormData): Promise<UnlockResult> {
   const publicId = String(form.get("publicId") ?? "");
   const result = await verifyIntakePassword({
     publicId,
@@ -107,6 +104,8 @@ export async function unlockIntake(form: FormData): Promise<UnlockResult> {
 
 export type EditResult =
   | { status: "invalid"; errors: IntakeFieldErrors; draft: IntakeDraft }
+  /** DB·복호화 오류. 쓰던 내용을 지우지 않고 폼 안에 안내한다 */
+  | { status: "failed" }
   | { status: "expired" }
   | { status: "conflict"; view: AuthorIntakeView }
   | { status: "saved"; view: AuthorIntakeView };
@@ -117,6 +116,15 @@ export type EditResult =
  * 폼을 연 뒤 다른 곳(다른 탭)에서 먼저 저장됐으면 덮어쓰지 않고 "conflict"와 최신 본문을 돌려준다(requests.ts updateIntakeRequest).
  */
 export async function saveIntakeEdit(form: FormData): Promise<EditResult> {
+  try {
+    return await saveIntakeEditUnsafe(form);
+  } catch (error) {
+    logActionError(undefined, "접수 글 수정 저장", error);
+    return { status: "failed" };
+  }
+}
+
+async function saveIntakeEditUnsafe(form: FormData): Promise<EditResult> {
   const publicId = String(form.get("publicId") ?? "");
   if (
     !isValidPublicId(publicId) ||

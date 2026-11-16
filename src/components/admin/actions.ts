@@ -1,8 +1,10 @@
 "use server"
 
-import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
 import { headers } from "next/headers"
 import type { Payload, PayloadRequest } from "payload"
+
+import { logActionError } from "@/lib/action-log"
+import { lockInTransaction, withTransaction } from "@/lib/db-transaction"
 
 import {
   canDeleteIntake,
@@ -12,13 +14,14 @@ import {
 import { isValidPublicId } from "@/lib/ids"
 import { getIntakePayload } from "@/lib/intake/access"
 import {
+  auditActorOf,
   clearIntakeReply,
   DELETE_SELECTED_MAX,
   deleteAllIntakeRequests,
   deleteIntakeRequest,
   deleteIntakeRequests,
+  fillIntakeSearchHashes,
   writeIntakeReply,
-  type AuditActor,
 } from "@/lib/intake/admin"
 import {
   parseIntakeSearchInput,
@@ -61,16 +64,6 @@ export async function setIntakeOpen(
   return { ok: true, isOpen: saved.isOpen !== false }
 }
 
-/** 감사 로그에 남길 사람(볼 때의 역할 포함) */
-function auditActorOf(user: NonNullable<PayloadRequest["user"]>): AuditActor {
-  return {
-    id: Number(user.id),
-    name: typeof user.name === "string" ? user.name : null,
-    email: user.email,
-    role: typeof user.role === "string" ? user.role : null,
-  }
-}
-
 // 접수 글 전화번호·생년월일 찾기(PRD 17-2 초진접수 조회 2차, F030). 모든 역할이 쓴다(PRD 16장).
 // 전화번호는 전체 번호나 뒷자리 4자리, 생년월일은 주민등록번호 앞 6자리다(사용자 요청 2026-11-16).
 // 입력을 해시로 바꿔 돌려주고, 화면은 주소에 해시(?ph=·?p4=·?bd=)만 둔다. 평문은 주소·로그·응답에 남기지 않는다.
@@ -96,6 +89,8 @@ export async function hashIntakeSearch(input: {
     const parsed = parseIntakeSearchInput(input ?? {})
     if (!parsed.ok) return parsed
     const { phone, birth } = parsed
+    // 뒷자리·생년월일 칸이 생기기 전 글의 해시는 찾기를 제출할 때 채운다(목록을 그리는 GET 에서는 쓰지 않는다)
+    if (phone?.kind === "last4" || birth) await fillIntakeSearchHashes(payload)
     return {
       ok: true,
       search: {
@@ -105,7 +100,8 @@ export async function hashIntakeSearch(input: {
         birthDateHash: birth ? hashBirthDate(birth) : undefined,
       },
     }
-  } catch {
+  } catch (error) {
+    logActionError(undefined, "접수 글 찾기", error)
     return { ok: false, message: "찾지 못했습니다. 다시 시도해 주세요." }
   }
 }
@@ -133,7 +129,8 @@ export async function deleteIntakePost(
     return deleted
       ? { ok: true }
       : { ok: false, message: "이미 지워진 글입니다." }
-  } catch {
+  } catch (error) {
+    logActionError(undefined, "접수 글 삭제", error)
     return { ok: false, message: DELETE_FAILED }
   }
 }
@@ -156,7 +153,8 @@ export async function deleteSelectedIntakePosts(
     return deleted > 0
       ? { ok: true, deleted }
       : { ok: false, message: "이미 지워진 글입니다." }
-  } catch {
+  } catch (error) {
+    logActionError(undefined, "접수 글 선택 삭제", error)
     return { ok: false, message: DELETE_FAILED }
   }
 }
@@ -176,7 +174,8 @@ export async function deleteAllIntakePosts(): Promise<
           ok: false,
           message: "접수가 열려 있습니다. 접수를 마감한 뒤에 지워 주세요.",
         }
-  } catch {
+  } catch (error) {
+    logActionError(undefined, "접수 글 전체 삭제", error)
     return { ok: false, message: DELETE_FAILED }
   }
 }
@@ -207,7 +206,8 @@ export async function saveIntakeReply(
     return saved
       ? { ok: true }
       : { ok: false, message: "글을 찾지 못했습니다." }
-  } catch {
+  } catch (error) {
+    logActionError(undefined, "병원 답변 저장", error)
     return { ok: false, message: "저장하지 못했습니다. 다시 시도해 주세요." }
   }
 }
@@ -225,7 +225,8 @@ export async function deleteIntakeReply(
     return (await clearIntakeReply(payload, publicId, auditActorOf(user)))
       ? { ok: true }
       : { ok: false, message: "글을 찾지 못했습니다." }
-  } catch {
+  } catch (error) {
+    logActionError(undefined, "병원 답변 삭제", error)
     return { ok: false, message: "지우지 못했습니다. 다시 시도해 주세요." }
   }
 }
@@ -255,7 +256,8 @@ export async function saveIntakeSchedule(input: {
       depth: 0,
     })
     return { ok: true }
-  } catch {
+  } catch (error) {
+    logActionError(undefined, "다음 접수 일시 저장", error)
     return { ok: false, message: "저장하지 못했습니다. 다시 시도해 주세요." }
   }
 }
@@ -288,7 +290,8 @@ export async function createStaffAccount(input: {
       password: String(input.password ?? ""),
     })
     return { ok: true, result }
-  } catch {
+  } catch (error) {
+    logActionError(undefined, "계정 만들기", error)
     // DB 오류 등은 화면의 "저장하지 못했습니다" 안내로 보낸다(입력값은 남기지 않는다)
     return { ok: false }
   }
@@ -305,22 +308,14 @@ async function withStaffAccountLock<T extends { ok: boolean }>(
   payload: Payload,
   run: (req: AccountReq) => Promise<T>,
 ): Promise<T | { ok: false }> {
-  const transactionID = await payload.db.beginTransaction().catch(() => null)
-  if (transactionID === null) return { ok: false }
-  const req: AccountReq = { transactionID }
   try {
-    const adapter = payload.db as unknown as PostgresAdapter
-    const tx = adapter.sessions[await transactionID]?.db ?? adapter.drizzle
-    // 트랜잭션이 끝날 때 풀리는 잠금
-    await tx.execute(
-      sql`SELECT pg_advisory_xact_lock(${STAFF_ACCOUNT_LOCK_KEY})`,
-    )
-    const result = await run(req)
-    if (result.ok) await payload.db.commitTransaction(transactionID)
-    else await payload.db.rollbackTransaction(transactionID)
-    return result
-  } catch {
-    await payload.db.rollbackTransaction(transactionID).catch(() => {})
+    // 거절({ ok: false })이나 오류면 withTransaction 이 되돌린다
+    return await withTransaction(payload, async (req) => {
+      await lockInTransaction(payload, req, STAFF_ACCOUNT_LOCK_KEY)
+      return run(req)
+    })
+  } catch (error) {
+    logActionError(payload, "계정 변경", error)
     return { ok: false }
   }
 }

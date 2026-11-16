@@ -144,6 +144,7 @@ function UnlockDialogBody({
 type UnlockFormState =
   | { status: "idle" }
   | { status: "invalid" }
+  | { status: "failed" }
   // 잠금: 서버가 알려 준 남은 시간을 받은 순간의 기기 시계에 더해 둔다(기기 시계가 서버와 달라도 남은 시간이 맞다)
   | { status: "locked"; receivedAt: number; retryAt: number };
 
@@ -171,7 +172,8 @@ function IntakeUnlockForm({
           retryAt: receivedAt + result.retryAfterMs,
         };
       }
-      if (result.status === "invalid") return result;
+      if (result.status === "invalid" || result.status === "failed")
+        return result;
       startTransition(() => onUnlocked(result.view, result.editGrant));
       return { status: "idle" };
     },
@@ -223,7 +225,9 @@ function IntakeUnlockForm({
         error={
           state.status === "invalid"
             ? `비밀번호가 맞지 않습니다. ${MAX_FAILURES}번 틀리면 ${LOCK_MINUTES}분 동안 입력이 막힙니다.`
-            : undefined
+            : state.status === "failed"
+              ? "확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요."
+              : undefined
         }
         lockedNotice={lockedNotice}
       />
@@ -486,6 +490,7 @@ function IntakeDeleteDialog({
 
 type EditFormState =
   | { status: "idle" }
+  | { status: "failed" }
   | { status: "invalid"; errors: IntakeFieldErrors; draft: IntakeDraft };
 
 function IntakeEditForm({
@@ -506,7 +511,8 @@ function IntakeEditForm({
     async (_previous, form) => {
       form.set("editGrant", editGrant);
       const result: EditResult = await saveIntakeEdit(form);
-      if (result.status === "invalid") return result;
+      if (result.status === "invalid" || result.status === "failed")
+        return result;
       startTransition(() =>
         onOutcome(
           result.status === "expired"
@@ -532,6 +538,11 @@ function IntakeEditForm({
         pending={pending}
         errors={state.status === "invalid" ? state.errors : undefined}
         draft={state.status === "invalid" ? state.draft : undefined}
+        formError={
+          state.status === "failed"
+            ? "저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요."
+            : undefined
+        }
       />
     </div>
   );

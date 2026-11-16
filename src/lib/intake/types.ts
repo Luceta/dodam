@@ -204,6 +204,8 @@ export type AdminIntakeListItem = {
 export type AdminIntakeDetail = {
   publicId: PublicId
   title: string
+  /** 비밀글이면 작성자만, 아니면(공개글) 누구나 본문과 병원 답변을 본다(사용자 결정 2026-11-16) */
+  isSecret: boolean
   maskedName: string
   maskedResidentIdFront7: string
   maskedPhone: string

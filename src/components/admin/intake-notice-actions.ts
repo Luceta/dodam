@@ -1,6 +1,7 @@
 "use server"
 
 import { headers } from "next/headers"
+import { logActionError } from "@/lib/action-log"
 import type { Payload, PayloadRequest } from "payload"
 
 import { isActiveStaff } from "@/collections/staff-access"
@@ -85,7 +86,8 @@ export async function saveIntakeNotice(
       depth: 0,
     })
     return { ok: true }
-  } catch {
+  } catch (error) {
+    logActionError(undefined, "초진접수 공지 저장", error)
     return { ok: false, message: FAILED }
   }
 }
@@ -109,7 +111,8 @@ export async function deleteIntakeNotice(
       depth: 0,
     })
     return { ok: true }
-  } catch {
+  } catch (error) {
+    logActionError(undefined, "초진접수 공지 삭제", error)
     return { ok: false, message: "지우지 못했습니다. 다시 시도해 주세요." }
   }
 }
