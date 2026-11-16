@@ -1,10 +1,10 @@
 import "server-only"
 
-import { sql } from "@payloadcms/db-postgres"
+import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
 import type { CollectionSlug, Payload, PayloadRequest, Where } from "payload"
 
+import { logActionError } from "../action-log"
 import {
-  lockInTransaction,
   transactionDb,
   withTransaction,
   type TransactionReq,
@@ -12,6 +12,7 @@ import {
 import { isoDateTime } from "../kst"
 import { staffRoles, type StaffRole } from "../staff"
 import { intakeFilterWhere, type IntakeFilter } from "./admin-filter"
+import { postRateLimitKey, rateLimitKeyPrefix } from "./password-check"
 import {
   decryptField,
   encryptField,
@@ -64,9 +65,6 @@ export type IntakeAuditAction =
   | "delete"
   | "bulk-delete"
   | "author-delete"
-
-/** 검색 해시 채우기가 겹쳐 돌지 않게 잡는 잠금 키 */
-const SEARCH_HASH_FILL_LOCK_KEY = 72_011_071
 
 const decrypt = (value: unknown) =>
   value ? decryptField(String(value) as EncryptedText) : ""
@@ -176,47 +174,40 @@ async function phoneHashOf(
 /**
  * 뒷자리·생년월일 찾기 칸(사용자 요청 2026-11-16)이 생기기 전 글은 해시가 비어 있다.
  * 찾기 폼을 제출할 때(Server Action, 화면을 그리는 GET 이 아님) 빈 글을 원문에서 채운다. 한 번 채우면 빈 글이 없어 다음부터는 조회만 한다.
- * 한 트랜잭션에서 잠금을 잡고 돌아 두 사람이 동시에 찾아도 한 번만 채운다. 복호화에 실패한 글은 건너뛰고 로그만 남긴다(찾기가 막히지 않게).
+ * 글마다 "아직 비어 있을 때만" 쓰는 조건부 UPDATE 로 따로 저장한다(2026-11-16 리뷰):
+ * - 읽은 뒤 작성자가 그 글을 고쳤으면(새 해시가 이미 채워짐) 옛 값으로 덮어쓰지 않는다
+ * - 두 사람이 동시에 찾아도 같은 값을 쓰거나 건너뛸 뿐이다
+ * - 한 글이 실패해도(복호화·그 사이 삭제 등) 로그만 남기고 나머지는 채운다
  * 해시 두 칸만 바꾸고 글 내용·수정 횟수·처리 상태는 그대로 둔다. 원문은 메모리에서만 쓰고 남기지 않는다
  */
 export async function fillIntakeSearchHashes(payload: Payload): Promise<void> {
-  await withTransaction(payload, async (req) => {
-    await lockInTransaction(payload, req, SEARCH_HASH_FILL_LOCK_KEY)
-    const { docs } = await payload.find({
-      collection: "intake-requests",
-      where: {
-        or: [
-          { phoneLast4Hash: { exists: false } },
-          { birthDateHash: { exists: false } },
-        ],
-      },
-      pagination: false,
-      depth: 0,
-      overrideAccess: true,
-      select: { phone: true, residentIdFront7: true },
-      req,
-    })
-    for (const doc of docs) {
-      let data: { phoneLast4Hash: string; birthDateHash: string }
-      try {
-        data = {
-          phoneLast4Hash: hashPhoneLast4(decrypt(doc.phone)),
-          birthDateHash: hashBirthDate(decrypt(doc.residentIdFront7)),
-        }
-      } catch {
-        payload.logger.error(`접수 글 ${doc.id} 검색 해시 채우기 실패(복호화)`)
-        continue
-      }
-      await payload.update({
-        collection: "intake-requests",
-        id: doc.id,
-        data,
-        depth: 0,
-        overrideAccess: true,
-        req,
-      })
-    }
+  const { docs } = await payload.find({
+    collection: "intake-requests",
+    where: {
+      or: [
+        { phoneLast4Hash: { exists: false } },
+        { birthDateHash: { exists: false } },
+      ],
+    },
+    pagination: false,
+    depth: 0,
+    overrideAccess: true,
+    select: { phone: true, residentIdFront7: true },
   })
+  const db = (payload.db as unknown as PostgresAdapter).drizzle
+  for (const doc of docs) {
+    try {
+      const phoneLast4Hash = hashPhoneLast4(decrypt(doc.phone))
+      const birthDateHash = hashBirthDate(decrypt(doc.residentIdFront7))
+      await db.execute(sql`
+        UPDATE intake_requests
+        SET phone_last4_hash = ${phoneLast4Hash}, birth_date_hash = ${birthDateHash}
+        WHERE id = ${Number(doc.id)}
+          AND (phone_last4_hash IS NULL OR birth_date_hash IS NULL)`)
+    } catch (error) {
+      logActionError(payload, `접수 글 ${doc.id} 검색 해시 채우기`, error)
+    }
+  }
 }
 
 const statusOf = (value: unknown): IntakeStatus =>
@@ -469,10 +460,15 @@ async function deleteWhere(
     depth: 0,
     req,
   })
-  if (errors.length > 0)
+  if (errors.length > 0) {
+    // Payload 의 문서별 실패는 일반 객체다. 공개해도 되는 메시지(isPublic)만 원인으로 남긴다
+    const [first] = errors
     throw new Error(`${collection} ${errors.length}건을 지우지 못했습니다.`, {
-      cause: errors[0],
+      cause: new Error(
+        first.isPublic ? first.message : "문서별 삭제 실패(사유 비공개)",
+      ),
     })
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -498,52 +494,44 @@ export async function deleteIntakeRequests(
   const unique = [...new Set(publicIds)]
   if (unique.length === 0) return 0
   return withTransaction(payload, async (req) => {
-    const { docs } = await payload.find({
-      collection: "intake-requests",
-      where: { publicId: { in: unique } },
-      pagination: false,
-      depth: 0,
-      overrideAccess: true,
-      select: { publicId: true },
-      req,
-    })
-    if (docs.length === 0) return 0
+    // 글 행을 먼저 잠그고, 잠근 결과로 지울 글과 건수를 정한다(2026-11-16 리뷰).
+    // - 작성자 수정(requests.ts)은 같은 행을 잡고 이력을 넣으므로, 잠그지 않으면 고치기 전 내용이 남을 수 있다
+    // - 같은 글을 동시에 지우면 늦은 쪽은 잠금을 기다린 뒤 0건을 보고 기록도 남기지 않는다
+    // - id 순서로 잠가 전체 삭제와 겹쳐도 교착이 생기지 않는다
+    const db = await transactionDb(payload, req)
+    const locked = await db.execute(sql`
+      SELECT id, public_id FROM intake_requests
+      WHERE public_id IN (${sql.join(
+        unique.map((publicId) => sql`${publicId}`),
+        sql`, `,
+      )})
+      ORDER BY id FOR UPDATE`)
+    const rows = locked.rows as { id: number | string; public_id: string }[]
+    if (rows.length === 0) return 0
     await writeAudit(payload, {
       actor,
       action: actor === "author" ? "author-delete" : "delete",
-      itemCount: docs.length,
+      itemCount: rows.length,
       req,
     })
-    const ids = docs.map((doc) => Number(doc.id))
-    // 글 행을 먼저 잠근다. 작성자 수정(requests.ts)은 같은 행을 잡고 이력을 넣으므로, 잠그지 않으면
-    // 수정이 먼저 잡은 사이 이력이 들어와 글만 지워지고 고치기 전 내용이 남을 수 있다
-    const db = await transactionDb(payload, req)
-    await db.execute(
-      sql`SELECT id FROM intake_requests WHERE id IN (${sql.join(
-        ids.map((id) => sql`${id}`),
-        sql`, `,
-      )}) FOR UPDATE`,
-    )
+    const ids = rows.map((row) => Number(row.id))
     await deleteWhere(
       payload,
       "intake-request-revisions",
       { request: { in: ids } },
       req,
     )
-    // 비밀번호 시도 기록의 키는 "{publicId}.{IP HMAC}"·"post.{publicId}"다. Payload 의 like 는 부분 일치라
+    // 비밀번호 시도 기록(password-check.ts 의 키 모양). Payload 의 like 는 부분 일치라
     // (publicId 의 _ 도 와일드카드) 정확한 키·접두사로 SQL 로 지운다
-    const keyMatches = docs.flatMap((doc) => {
-      const publicId = String(doc.publicId)
-      return [
-        sql`key = ${`post.${publicId}`}`,
-        sql`starts_with(key, ${`${publicId}.`})`,
-      ]
-    })
+    const keyMatches = rows.flatMap(({ public_id: publicId }) => [
+      sql`key = ${postRateLimitKey(publicId)}`,
+      sql`starts_with(key, ${rateLimitKeyPrefix(publicId)})`,
+    ])
     await db.execute(
       sql`DELETE FROM intake_rate_limits WHERE ${sql.join(keyMatches, sql` OR `)}`,
     )
     await deleteWhere(payload, "intake-requests", { id: { in: ids } }, req)
-    return docs.length
+    return rows.length
   })
 }
 
@@ -578,11 +566,11 @@ export async function deleteAllIntakeRequests(
       req,
     })
     if (settings.isOpen !== false) return { ok: false, reason: "open" }
-    const { totalDocs } = await payload.count({
-      collection: "intake-requests",
-      overrideAccess: true,
-      req,
-    })
+    // 글 행을 모두 id 순서로 잠근 뒤(글 하나 지우기와 같은 이유·같은 순서) 잠근 수로 기록한다
+    const locked = await db.execute(
+      sql`SELECT id FROM intake_requests ORDER BY id FOR UPDATE`,
+    )
+    const totalDocs = locked.rows.length
     await writeAudit(payload, {
       actor,
       action: "bulk-delete",
@@ -590,8 +578,6 @@ export async function deleteAllIntakeRequests(
       req,
     })
     const all = { id: { exists: true } }
-    // 글 행을 모두 잠근 뒤 지운다(글 하나 지우기와 같은 이유)
-    await db.execute(sql`SELECT id FROM intake_requests FOR UPDATE`)
     await deleteWhere(payload, "intake-request-revisions", all, req)
     await db.execute(
       sql`DELETE FROM intake_rate_limits WHERE NOT starts_with(key, 'submit-')`,

@@ -26,6 +26,11 @@ export function isDocId(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value > 0
 }
 
+/** 화면이 아는 id 목록. 누구나 부를 수 있는 입구라 문서 id(양의 정수)만 남긴다 */
+export function parseKnownIds(input: unknown): number[] {
+  return Array.isArray(input) ? input.filter(isDocId) : []
+}
+
 /** 앞뒤 공백을 지운 문자열. 문자열이 아니면 null */
 function trimmed(value: unknown): string | null {
   return typeof value === "string" ? value.trim() : null

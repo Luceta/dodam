@@ -20,6 +20,7 @@ import {
 import { getIntakeIsOpen } from "@/lib/intake/settings";
 import type { AuthorIntakeView } from "@/lib/intake/types";
 import {
+  draftFromForm,
   validateIntakeForm,
   type IntakeDraft,
   type IntakeFieldErrors,
@@ -104,11 +105,12 @@ async function unlockIntakeUnsafe(form: FormData): Promise<UnlockResult> {
 
 export type EditResult =
   | { status: "invalid"; errors: IntakeFieldErrors; draft: IntakeDraft }
-  /** DB·복호화 오류. 쓰던 내용을 지우지 않고 폼 안에 안내한다 */
-  | { status: "failed" }
+  /** DB·복호화 오류. 쓰던 내용(draft)으로 폼을 다시 채우고 폼 안에 안내한다 */
+  | { status: "failed"; draft: IntakeDraft }
   | { status: "expired" }
   | { status: "conflict"; view: AuthorIntakeView }
-  | { status: "saved"; view: AuthorIntakeView };
+  /** 저장했다. 화면은 목록으로 돌아가 게시판을 새로 받으므로 본문을 다시 읽어 돌려주지 않는다 */
+  | { status: "saved" };
 
 /**
  * 수정 저장: 마감 여부와 관계없다. 수정 저장 권한값(폼 값 editGrant, 그 글 하나, 30분)을 확인한 뒤 등록과 같은 검증을 한다.
@@ -120,7 +122,7 @@ export async function saveIntakeEdit(form: FormData): Promise<EditResult> {
     return await saveIntakeEditUnsafe(form);
   } catch (error) {
     logActionError(undefined, "접수 글 수정 저장", error);
-    return { status: "failed" };
+    return { status: "failed", draft: draftFromForm(form) };
   }
 }
 
@@ -154,11 +156,11 @@ async function saveIntakeEditUnsafe(form: FormData): Promise<EditResult> {
         )
       : "conflict";
   if (saved === "missing") return { status: "expired" };
+  // 저장했으면 다시 읽지 않는다(커밋 뒤 읽기가 실패해 "저장하지 못했습니다"로 잘못 알리지 않게)
+  if (saved === "saved") return { status: "saved" };
   const view = await getAuthorView(publicId);
   if (!view) return { status: "expired" };
-  return saved === "conflict"
-    ? { status: "conflict", view }
-    : { status: "saved", view };
+  return { status: "conflict", view };
 }
 
 /**

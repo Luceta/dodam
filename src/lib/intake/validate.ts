@@ -74,6 +74,20 @@ export function isValidPhone(value: string): boolean {
   return /^0\d{8,10}$/.test(digits)
 }
 
+/** 폼에 적힌 그대로의 값. 입력 오류·저장 실패 때 폼을 다시 채운다(쓰던 내용이 지워지지 않게) */
+export function draftFromForm(form: FormData): IntakeDraft {
+  return {
+    title: text(form, "title"),
+    name: text(form, "name"),
+    residentIdFront7: text(form, "residentIdFront7"),
+    phone: text(form, "phone"),
+    memo: text(form, "memo"),
+    preferredDoctor: text(form, "preferredDoctor"),
+    // 체크박스는 체크했을 때만 값이 온다
+    isSecret: form.get("isSecret") !== null,
+  }
+}
+
 export function validateIntakeForm(
   form: FormData,
   options: {
@@ -136,15 +150,7 @@ export function validateIntakeForm(
     return {
       ok: false,
       errors,
-      draft: {
-        title,
-        name,
-        residentIdFront7: residentRaw,
-        phone,
-        memo,
-        preferredDoctor: doctorRaw,
-        isSecret,
-      },
+      draft: draftFromForm(form),
     }
   }
   return {

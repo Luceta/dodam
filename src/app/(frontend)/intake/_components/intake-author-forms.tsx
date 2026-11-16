@@ -245,7 +245,7 @@ type EditSession = {
 
 /** 수정 화면이 끝난 방식. 부르는 쪽이 목록으로 돌아가며 알림을 정한다 */
 type EditOutcome =
-  | { kind: "saved"; view: AuthorIntakeView }
+  | { kind: "saved" }
   | { kind: "deleted" }
   | { kind: "deleteExpired" }
   | { kind: "cancelled" }
@@ -490,7 +490,7 @@ function IntakeDeleteDialog({
 
 type EditFormState =
   | { status: "idle" }
-  | { status: "failed" }
+  | { status: "failed"; draft: IntakeDraft }
   | { status: "invalid"; errors: IntakeFieldErrors; draft: IntakeDraft };
 
 function IntakeEditForm({
@@ -517,7 +517,9 @@ function IntakeEditForm({
         onOutcome(
           result.status === "expired"
             ? { kind: "expired" }
-            : { kind: result.status, view: result.view },
+            : result.status === "saved"
+              ? { kind: "saved" }
+              : { kind: "conflict", view: result.view },
         ),
       );
       return { status: "idle" };
@@ -537,7 +539,7 @@ function IntakeEditForm({
         action={action}
         pending={pending}
         errors={state.status === "invalid" ? state.errors : undefined}
-        draft={state.status === "invalid" ? state.draft : undefined}
+        draft={state.status === "idle" ? undefined : state.draft}
         formError={
           state.status === "failed"
             ? "저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요."

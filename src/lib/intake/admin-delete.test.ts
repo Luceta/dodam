@@ -75,7 +75,19 @@ function fakePayload({
         tx1: {
           db: {
             execute: async (query: unknown) => {
-              calls.push({ op: "sql", tx: "tx1", ...flattenSql(query) })
+              const flat = flattenSql(query)
+              calls.push({ op: "sql", tx: "tx1", ...flat })
+              // 잠금 SELECT 는 아직 남아 있는 글 행을 돌려준다(public_id 조건이 있으면 그 글만)
+              if (flat.text.includes("FROM intake_requests"))
+                return {
+                  rows: requests
+                    .filter(
+                      (doc) =>
+                        !flat.text.includes("public_id IN") ||
+                        flat.params.includes(doc.publicId),
+                    )
+                    .map((doc) => ({ id: doc.id, public_id: doc.publicId })),
+                }
               return { rows: [] }
             },
           },
@@ -84,10 +96,6 @@ function fakePayload({
     },
     logger: { error: () => {} },
     findGlobal: async () => ({ isOpen }),
-    count: async () => ({ totalDocs: requests.length }),
-    find: async ({ where }: { where: { publicId: { in: string[] } } }) => ({
-      docs: requests.filter((doc) => where.publicId.in.includes(doc.publicId)),
-    }),
     create: async ({
       collection,
       data,
@@ -137,10 +145,10 @@ describe("deleteAllIntakeRequests(전체 삭제)", () => {
       reason: "open",
     })
     expect(ops(calls)).toEqual(["sql", "rollback"])
-    expect(sqlOf(calls)[0].text).toContain("FOR UPDATE")
+    expect(sqlOf(calls)[0].text).toContain("intake_settings FOR UPDATE")
   })
 
-  it("마감이면 설정 행을 잠그고 기록을 먼저 남긴 뒤 수정 이력·시도 기록·글을 한 트랜잭션으로 지운다", async () => {
+  it("마감이면 설정·글 행을 잠근 뒤 잠근 수로 기록하고 수정 이력·시도 기록·글을 한 트랜잭션으로 지운다", async () => {
     const { calls, payload } = fakePayload()
     await expect(deleteAllIntakeRequests(payload, actor)).resolves.toEqual({
       ok: true,
@@ -148,8 +156,8 @@ describe("deleteAllIntakeRequests(전체 삭제)", () => {
     })
     expect(ops(calls)).toEqual([
       "sql",
-      "create:audit-logs",
       "sql",
+      "create:audit-logs",
       "delete:intake-request-revisions",
       "sql",
       "delete:intake-requests",
@@ -158,11 +166,11 @@ describe("deleteAllIntakeRequests(전체 삭제)", () => {
     expect(
       calls.filter((call) => call.tx !== undefined && call.tx !== "tx1"),
     ).toEqual([])
-    // 글 행을 잠근 뒤 이력을 지운다
+    // 글 행은 id 순서로 잠근다(선택 삭제와 같은 순서라 교착이 없다)
     expect(sqlOf(calls)[1].text).toBe(
-      "SELECT id FROM intake_requests FOR UPDATE",
+      "SELECT id FROM intake_requests ORDER BY id FOR UPDATE",
     )
-    expect(calls[1].data).toMatchObject({
+    expect(calls[2].data).toMatchObject({
       action: "bulk-delete",
       itemCount: 2,
       request: null,
@@ -183,29 +191,28 @@ describe("deleteAllIntakeRequests(전체 삭제)", () => {
 })
 
 describe("deleteIntakeRequests(글 삭제·선택 삭제)", () => {
-  it("고른 글만 지우고, 같은 글을 두 번 골라도 한 번이며, 없는 글은 건너뛴다", async () => {
+  it("고른 글 행을 id 순서로 잠그고, 잠근 결과로 기록·삭제한다(같은 글을 두 번 골라도 한 번)", async () => {
     const { calls, payload } = fakePayload()
     await expect(
       deleteIntakeRequests(payload, [idA, idA, idGone], actor),
     ).resolves.toBe(1)
     expect(ops(calls)).toEqual([
-      "create:audit-logs",
       "sql",
+      "create:audit-logs",
       "delete:intake-request-revisions",
       "sql",
       "delete:intake-requests",
       "commit",
     ])
-    expect(calls[0].data).toMatchObject({
+    expect(sqlOf(calls)[0].text?.replace(/\s+/g, " ").trim()).toBe(
+      "SELECT id, public_id FROM intake_requests WHERE public_id IN (?, ?) ORDER BY id FOR UPDATE",
+    )
+    expect(sqlOf(calls)[0].params).toEqual([idA, idGone])
+    expect(calls[1].data).toMatchObject({
       action: "delete",
       itemCount: 1,
       request: null,
     })
-    // 글 행을 잠근 뒤(작성자 수정과 겹치지 않게) 이력 → 글 순서로 지운다
-    expect(sqlOf(calls)[0].text).toBe(
-      "SELECT id FROM intake_requests WHERE id IN (?) FOR UPDATE",
-    )
-    expect(sqlOf(calls)[0].params).toEqual([1])
     expect(calls[2].where).toEqual({ request: { in: [1] } })
     expect(calls[4].where).toEqual({ id: { in: [1] } })
   })
@@ -220,28 +227,27 @@ describe("deleteIntakeRequests(글 삭제·선택 삭제)", () => {
     expect(rateLimits.params).toEqual([`post.${idA}`, `${idA}.`])
   })
 
-  it("여러 건은 지운 수만큼 기록한다", async () => {
+  it("여러 건은 잠근 수만큼 기록한다", async () => {
     const { calls, payload } = fakePayload()
     await expect(
       deleteIntakeRequests(payload, [idA, idB], actor),
     ).resolves.toBe(2)
-    expect(calls[0].data).toMatchObject({ itemCount: 2 })
-    expect(sqlOf(calls)[0].params).toEqual([1, 2])
+    expect(calls[1].data).toMatchObject({ itemCount: 2 })
     expect(calls[4].where).toEqual({ id: { in: [1, 2] } })
   })
 
-  it("고른 글이 없거나 이미 다 지워졌으면 기록도 남기지 않는다", async () => {
+  it("고른 글이 없으면 아무것도 하지 않고, 이미 지워졌으면(동시에 지운 늦은 쪽) 0건이고 기록도 남기지 않는다", async () => {
     const empty = fakePayload()
     await expect(deleteIntakeRequests(empty.payload, [], actor)).resolves.toBe(
       0,
     )
     expect(empty.calls).toEqual([])
 
-    const gone = fakePayload()
+    const gone = fakePayload({ requests: [] })
     await expect(
-      deleteIntakeRequests(gone.payload, [idGone], actor),
+      deleteIntakeRequests(gone.payload, [idA], actor),
     ).resolves.toBe(0)
-    expect(ops(gone.calls)).toEqual(["commit"])
+    expect(ops(gone.calls)).toEqual(["sql", "commit"])
   })
 
   it("수정 이력을 지우다 실패하면 글도 남기고 되돌린다", async () => {
@@ -255,9 +261,14 @@ describe("deleteIntakeRequests(글 삭제·선택 삭제)", () => {
 
   it("일부 글만 지워지고 errors 가 돌아오면(문서별 실패) 던지고 되돌린다", async () => {
     const { calls, payload } = fakePayload({ errorsOn: "intake-requests" })
-    await expect(
-      deleteIntakeRequests(payload, [idA, idB], actor),
-    ).rejects.toThrow("지우지 못했습니다")
+    const error = await deleteIntakeRequests(payload, [idA, idB], actor).catch(
+      (thrown: Error) => thrown,
+    )
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toContain("지우지 못했습니다")
+    // 원인은 로그에 남길 수 있는 Error 이고, 공개하지 않는 사유는 내용을 담지 않는다
+    expect((error as Error).cause).toBeInstanceOf(Error)
+    expect(((error as Error).cause as Error).message).not.toContain("잠김")
     expect(ops(calls)).toContain("rollback")
     expect(ops(calls)).not.toContain("commit")
   })
@@ -270,19 +281,19 @@ describe("작성자 본인 삭제(deleteIntakeRequests 의 author)", () => {
       1,
     )
     expect(ops(calls)).toEqual([
-      "create:audit-logs",
       "sql",
+      "create:audit-logs",
       "delete:intake-request-revisions",
       "sql",
       "delete:intake-requests",
       "commit",
     ])
-    expect(calls[0].data).toMatchObject({
+    expect(calls[1].data).toMatchObject({
       action: "author-delete",
       itemCount: 1,
     })
-    expect(calls[0].data).not.toHaveProperty("actor")
-    expect(calls[0].data).not.toHaveProperty("actorEmail")
+    expect(calls[1].data).not.toHaveProperty("actor")
+    expect(calls[1].data).not.toHaveProperty("actorEmail")
   })
 })
 

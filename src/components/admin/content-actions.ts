@@ -17,6 +17,7 @@ import {
   parseFaqItems,
   parseProgramItems,
   planFaqSave,
+  parseKnownIds,
   planStaffSave,
 } from "./content-input"
 import { canUseContentScreen, type ContentScreen } from "./content-roles"
@@ -56,13 +57,6 @@ async function requireScreen(screen: ContentScreen): Promise<Auth | null> {
   const { user } = await payload.auth({ headers: await headers() })
   if (!user || !canUseContentScreen(user, screen)) return null
   return { payload, user }
-}
-
-/** 화면이 아는 id 목록. 누구나 부를 수 있는 입구라 정수만 남긴다(빈 목록이면 DB 에 있는 모든 id 가 "모르는 것"이라 거절 쪽으로 기운다) */
-function parseKnownIds(input: unknown): number[] {
-  return Array.isArray(input)
-    ? input.filter((id): id is number => Number.isInteger(id))
-    : []
 }
 
 /** 화면이 넘긴 media id 가 모두 있는지 */

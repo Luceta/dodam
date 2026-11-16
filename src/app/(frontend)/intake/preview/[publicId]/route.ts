@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { logActionError } from "@/lib/action-log";
 import { isValidPublicId } from "@/lib/ids";
 import { getLockedView } from "@/lib/intake/requests";
 
@@ -14,7 +15,14 @@ export async function GET(
   const { publicId } = await params;
   if (!isValidPublicId(publicId))
     return new NextResponse(null, { status: 404 });
-  const view = await getLockedView(publicId);
+  let view;
+  try {
+    view = await getLockedView(publicId);
+  } catch (error) {
+    // 오류를 그대로 던지면 Next 가 원본(쿼리 값 포함)을 서버 로그에 찍는다. 화면은 "다시 불러오기"를 보인다
+    logActionError(undefined, "공개글 펼침 읽기", error);
+    return new NextResponse(null, { status: 500 });
+  }
   if (!view) return new NextResponse(null, { status: 404 });
   return NextResponse.json(view, { headers: { "Cache-Control": "no-store" } });
 }

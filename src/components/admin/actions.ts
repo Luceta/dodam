@@ -328,14 +328,15 @@ async function findAccountTarget(
 ) {
   const [target, { totalDocs: activeDirectorCount }] = await Promise.all([
     payload
+      // 없으면 던지지 않고 null(던지면 Payload 가 트랜잭션을 끝내 정상 거절이 오류가 된다)
       .findByID({
         collection: "users",
         id: userId,
         overrideAccess: true,
         depth: 0,
+        disableErrors: true,
         req,
-      })
-      .catch(() => null),
+      }),
     payload.count({
       collection: "users",
       where: {
