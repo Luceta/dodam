@@ -56,6 +56,7 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 | 경로 | 위치 | 비고 |
 | --- | --- | --- |
 | `/` | `src/app/(frontend)/page.tsx` | Next.js 시작 템플릿. Task 002-2에서 빈 홈 골격으로 교체 |
+| `/intake/preview/{publicId}` | `src/app/(frontend)/intake/preview/[publicId]/route.ts` | 공개글을 목록에서 펼칠 때 읽는 GET Route Handler(2026-11-16). 제목·상태·희망 의사·기타 특이 사항·병원 답변만 JSON 으로 돌려주고 이름·생년월일·전화번호는 없다. 비밀글·없는 글·형식이 틀린 id 는 404, `Cache-Control: no-store`. 읽기만 하므로 Server Action 대신 GET 이다(액션은 하나씩 순서대로 보내 비밀번호 확인과 줄을 선다). Proxy 의 `/intake/:id` 와 겹치지 않는다 |
 | `/dev/screen-states` | `src/app/(frontend)/dev/screen-states/page.tsx` | Task 005 상태 검토 페이지(목록·상세·작성·마감 안내·빈 상태·오류 상태, 가짜 데이터). **개발 서버에서만 열린다.** production 빌드에서는 `notFound()`로 404이고 메타데이터도 비운다(`pnpm start`에서 404, 본문·제목 미노출 확인). 1차 어드민 화면은 넣지 않는다(screen-flow 7-2 B안) |
 | `/dev/side-bar-compare` | `src/app/(frontend)/dev/side-bar-compare/page.tsx` | 오른쪽 고정 바 모양 비교(짧은 라벨 한 줄 선택안, 이전 안, 아이콘만, 참고 사이트 단색). **개발 서버에서만 열린다.** production 빌드에서는 `notFound()`로 404이고 메타데이터도 비운다. 배포 전 처리 항목이 늘지 않는다. |
 | `/dev/intake-access-check` | `src/app/(frontend)/dev/intake-access-check/route.ts` | 글 비밀번호 확인·시도 제한을 로컬 DB로 점검하는 Route Handler(Task 012-3). 열람 토큰 쿠키 단계는 쿠키를 없애며 지웠다(2026-11-14). 부를 때마다 `[테스트]` 가짜 글 1건을 만든다(지우지 않음). **개발 서버에서만 열린다.** production 빌드에서는 404 |

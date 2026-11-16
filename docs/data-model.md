@@ -96,7 +96,7 @@ PRD 12장 데이터 모델의 타입 계약이다. 필드 이름은 PRD 표와 �
 | 글 보기 1단계(비밀번호 확인 전) | `AuthorIntakeLockedView` | `publicId`, 제목, 상태. 공개글이면 펼친 칸에 보일 희망 의사·기타 특이 사항·병원 답변도 담는다(비밀글은 담지 않음, 사용자 결정 2026-11-16) |
 | 글 보기 2단계(확인 후) | `AuthorIntakeView` | 본인 글의 복호화한 내용. 캐시 금지 |
 | 어드민 목록 한 줄 | `AdminIntakeListItem` | 마스킹한 이름·전화번호 |
-| 어드민 상세(기본) | `AdminIntakeDetail` | 마스킹한 값, 동의 정보 |
+| 어드민 상세(기본) | `AdminIntakeDetail` | 마스킹한 값, 동의 정보, 공개 여부(`isSecret`, 공개글이면 답변도 누구나 본다는 안내에 쓴다) |
 | 어드민 원문 보기 | `AdminIntakeRawContent` | "원문 보기"를 누른 응답에만 담는다. 캐시 금지 |
 
 PRD 11-1은 공개 목록에 비밀글 잠금 표시를 요구하므로 `PublicIntakeListItem`에 `isSecret`을 둔다.
