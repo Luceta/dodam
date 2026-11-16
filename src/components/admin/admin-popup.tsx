@@ -153,9 +153,14 @@ function useAnchoredPopup() {
     if (open) cancelRef.current?.focus()
   }, [open])
 
-  function close(reason?: PopupCloseReason) {
+  /** 처리가 끝나 닫을 때: 오류 문구도 같이 지운다(다음에 열 때 옛 문구가 남지 않게). 포커스는 부르는 쪽이 usePendingFocus 로 옮긴다 */
+  function dismiss() {
     setOpen(false)
     setError(null)
+  }
+
+  function close(reason?: PopupCloseReason) {
+    dismiss()
     if (reason !== "outside") openerRef.current?.focus()
   }
 
@@ -169,6 +174,7 @@ function useAnchoredPopup() {
     openerRef,
     cancelRef,
     close,
+    dismiss,
   }
 }
 

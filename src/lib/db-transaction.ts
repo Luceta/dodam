@@ -30,6 +30,10 @@ export async function withTransaction<T>(
   const req: TransactionReq = { transactionID, user: options.user }
   try {
     const result = await run(req)
+    // Payload 는 작업이 실패하면 req.transactionID 를 지운다(killTransaction). run 이 그 오류를 삼켰다면
+    // 그 뒤의 쓰기는 트랜잭션 밖에서 저장됐을 수 있으므로 커밋하지 않고 알린다
+    if (req.transactionID === undefined)
+      throw new Error("트랜잭션이 중간에 끝났습니다.")
     if (isRefusal(result)) await payload.db.rollbackTransaction(transactionID)
     else await payload.db.commitTransaction(transactionID)
     return result

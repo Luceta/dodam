@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { useEffect, useId, useRef, useState, useTransition } from "react"
+import { useId, useRef, useState, useTransition } from "react"
 import type { FormEvent } from "react"
 
 import { Button } from "@/components/site/button"
@@ -16,8 +16,8 @@ import { deleteIntakeReply, saveIntakeReply } from "./actions"
 import {
   AdminConfirm,
   AdminPopup,
+  useAnchoredPopup,
   usePendingFocus,
-  type PopupCloseReason,
 } from "./admin-popup"
 
 // 초진접수 상세의 병원 답변(사용자 결정 2026-11-14: 현재 홈페이지처럼 직원이 글에 답하면 답변완료, 지우면 답변대기).
@@ -39,22 +39,24 @@ function IntakeReplyBox({
   const router = useRouter()
   const [editing, setEditing] = useState(!reply)
   const [error, setError] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState(false)
   const [pending, startTransition] = useTransition()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
-  const deleteButton = useRef<HTMLButtonElement>(null)
-  const cancelDeleteRef = useRef<HTMLButtonElement>(null)
+  // 답변 삭제 확인 창(여는 버튼·취소 버튼·열림). 처리 중 표시는 저장과 같은 pending 을 쓴다
+  const {
+    open: confirmingDelete,
+    setOpen: setConfirmingDelete,
+    openerRef: deleteButton,
+    cancelRef: cancelDeleteRef,
+    close: closeDelete,
+    dismiss: dismissDelete,
+  } = useAnchoredPopup()
   // 저장하는 동안 버튼이 disabled 라 포커스가 안 걸린다. 끝난 뒤 옮긴다
   const focusLater = usePendingFocus(pending)
   const id = useId()
   const fieldId = `${id}-reply`
   const deleteTitleId = `${id}-delete-title`
   const deletePopupId = `${id}-delete`
-
-  useEffect(() => {
-    if (confirming) cancelDeleteRef.current?.focus()
-  }, [confirming])
 
   // 서버가 새 답변을 넘기면(저장·삭제 뒤 다시 읽음) 보기 상태로 맞춘다
   const [shownReply, setShownReply] = useState(reply)
@@ -96,18 +98,13 @@ function IntakeReplyBox({
     })
   }
 
-  function closeDelete(reason?: PopupCloseReason) {
-    setConfirming(false)
-    if (reason !== "outside") deleteButton.current?.focus()
-  }
-
   function confirmDelete() {
     startTransition(async () => {
       const result = await deleteIntakeReply(publicId).catch(() => ({
         ok: false as const,
         message: "지우지 못했습니다. 다시 시도해 주세요.",
       }))
-      setConfirming(false)
+      dismissDelete()
       if (!result.ok) {
         setError(result.message)
         focusLater(() => deleteButton.current?.focus())
@@ -196,15 +193,17 @@ function IntakeReplyBox({
               type="button"
               variant="outline"
               aria-haspopup="dialog"
-              aria-expanded={confirming}
-              aria-controls={confirming ? deletePopupId : undefined}
+              aria-expanded={confirmingDelete}
+              aria-controls={confirmingDelete ? deletePopupId : undefined}
               disabled={pending}
               onPointerDown={(event) => event.stopPropagation()}
-              onClick={() => (confirming ? closeDelete() : setConfirming(true))}
+              onClick={() =>
+                confirmingDelete ? closeDelete() : setConfirmingDelete(true)
+              }
             >
               삭제
             </Button>
-            {confirming ? (
+            {confirmingDelete ? (
               <AdminPopup
                 id={deletePopupId}
                 labelledBy={deleteTitleId}

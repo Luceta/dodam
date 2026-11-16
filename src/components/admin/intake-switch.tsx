@@ -34,6 +34,7 @@ function IntakeSwitch({ isOpen }: { isOpen: boolean }) {
     openerRef: toggleRef,
     cancelRef,
     close,
+    dismiss,
   } = useAnchoredPopup()
   // 저장이 끝난 뒤 포커스를 옮긴다: 성공이면 창이 닫혔으니 여는 버튼으로, 실패면 창이 남아 있으니 취소 버튼으로
   const focusLater = usePendingFocus(pending)
@@ -47,7 +48,7 @@ function IntakeSwitch({ isOpen }: { isOpen: boolean }) {
         focusLater(() => cancelRef.current?.focus())
         return
       }
-      setConfirming(false)
+      dismiss()
       focusLater(() => toggleRef.current?.focus())
       router.refresh()
     })

@@ -82,6 +82,17 @@ describe("withTransaction", () => {
     expect(calls).toEqual([])
   })
 
+  it("run 도중 Payload 가 트랜잭션을 끝냈으면(req.transactionID 사라짐) 커밋하지 않고 던진다", async () => {
+    const { calls, payload } = fakePayload()
+    await expect(
+      withTransaction(payload, async (req) => {
+        delete req.transactionID
+        return "값"
+      }),
+    ).rejects.toThrow("중간에 끝났습니다")
+    expect(calls).toEqual(["rollback"])
+  })
+
   it("user 를 넘기면 req 에 함께 실린다(컬렉션 접근 규칙 검사용)", async () => {
     const { payload } = fakePayload()
     const user = { id: 1, collection: "users" } as never

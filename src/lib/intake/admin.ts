@@ -514,7 +514,16 @@ export async function deleteIntakeRequests(
       itemCount: docs.length,
       req,
     })
-    const ids = docs.map((doc) => doc.id)
+    const ids = docs.map((doc) => Number(doc.id))
+    // 글 행을 먼저 잠근다. 작성자 수정(requests.ts)은 같은 행을 잡고 이력을 넣으므로, 잠그지 않으면
+    // 수정이 먼저 잡은 사이 이력이 들어와 글만 지워지고 고치기 전 내용이 남을 수 있다
+    const db = await transactionDb(payload, req)
+    await db.execute(
+      sql`SELECT id FROM intake_requests WHERE id IN (${sql.join(
+        ids.map((id) => sql`${id}`),
+        sql`, `,
+      )}) FOR UPDATE`,
+    )
     await deleteWhere(
       payload,
       "intake-request-revisions",
@@ -523,7 +532,6 @@ export async function deleteIntakeRequests(
     )
     // 비밀번호 시도 기록의 키는 "{publicId}.{IP HMAC}"·"post.{publicId}"다. Payload 의 like 는 부분 일치라
     // (publicId 의 _ 도 와일드카드) 정확한 키·접두사로 SQL 로 지운다
-    const db = await transactionDb(payload, req)
     const keyMatches = docs.flatMap((doc) => {
       const publicId = String(doc.publicId)
       return [
@@ -582,6 +590,8 @@ export async function deleteAllIntakeRequests(
       req,
     })
     const all = { id: { exists: true } }
+    // 글 행을 모두 잠근 뒤 지운다(글 하나 지우기와 같은 이유)
+    await db.execute(sql`SELECT id FROM intake_requests FOR UPDATE`)
     await deleteWhere(payload, "intake-request-revisions", all, req)
     await db.execute(
       sql`DELETE FROM intake_rate_limits WHERE NOT starts_with(key, 'submit-')`,

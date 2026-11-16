@@ -149,6 +149,7 @@ describe("deleteAllIntakeRequests(전체 삭제)", () => {
     expect(ops(calls)).toEqual([
       "sql",
       "create:audit-logs",
+      "sql",
       "delete:intake-request-revisions",
       "sql",
       "delete:intake-requests",
@@ -157,6 +158,10 @@ describe("deleteAllIntakeRequests(전체 삭제)", () => {
     expect(
       calls.filter((call) => call.tx !== undefined && call.tx !== "tx1"),
     ).toEqual([])
+    // 글 행을 잠근 뒤 이력을 지운다
+    expect(sqlOf(calls)[1].text).toBe(
+      "SELECT id FROM intake_requests FOR UPDATE",
+    )
     expect(calls[1].data).toMatchObject({
       action: "bulk-delete",
       itemCount: 2,
@@ -166,7 +171,7 @@ describe("deleteAllIntakeRequests(전체 삭제)", () => {
       actorRole: "director",
     })
     // 새 글 제출 창 기록(IP 기준)은 남긴다
-    expect(sqlOf(calls)[1].text).toContain("NOT starts_with(key, 'submit-')")
+    expect(sqlOf(calls)[2].text).toContain("NOT starts_with(key, 'submit-')")
   })
 
   it("지우다 실패하면 모두 되돌리고 오류를 넘긴다", async () => {
@@ -185,6 +190,7 @@ describe("deleteIntakeRequests(글 삭제·선택 삭제)", () => {
     ).resolves.toBe(1)
     expect(ops(calls)).toEqual([
       "create:audit-logs",
+      "sql",
       "delete:intake-request-revisions",
       "sql",
       "delete:intake-requests",
@@ -195,14 +201,19 @@ describe("deleteIntakeRequests(글 삭제·선택 삭제)", () => {
       itemCount: 1,
       request: null,
     })
-    expect(calls[1].where).toEqual({ request: { in: [1] } })
-    expect(calls[3].where).toEqual({ id: { in: [1] } })
+    // 글 행을 잠근 뒤(작성자 수정과 겹치지 않게) 이력 → 글 순서로 지운다
+    expect(sqlOf(calls)[0].text).toBe(
+      "SELECT id FROM intake_requests WHERE id IN (?) FOR UPDATE",
+    )
+    expect(sqlOf(calls)[0].params).toEqual([1])
+    expect(calls[2].where).toEqual({ request: { in: [1] } })
+    expect(calls[4].where).toEqual({ id: { in: [1] } })
   })
 
   it("시도 기록은 정확한 키(post.{id})와 접두사({id}.)로만 지운다(부분 일치 아님)", async () => {
     const { calls, payload } = fakePayload()
     await deleteIntakeRequests(payload, [idA], actor)
-    const [rateLimits] = sqlOf(calls)
+    const [, rateLimits] = sqlOf(calls)
     expect(rateLimits.text).toBe(
       "DELETE FROM intake_rate_limits WHERE key = ? OR starts_with(key, ?)",
     )
@@ -215,7 +226,8 @@ describe("deleteIntakeRequests(글 삭제·선택 삭제)", () => {
       deleteIntakeRequests(payload, [idA, idB], actor),
     ).resolves.toBe(2)
     expect(calls[0].data).toMatchObject({ itemCount: 2 })
-    expect(calls[3].where).toEqual({ id: { in: [1, 2] } })
+    expect(sqlOf(calls)[0].params).toEqual([1, 2])
+    expect(calls[4].where).toEqual({ id: { in: [1, 2] } })
   })
 
   it("고른 글이 없거나 이미 다 지워졌으면 기록도 남기지 않는다", async () => {
@@ -259,6 +271,7 @@ describe("작성자 본인 삭제(deleteIntakeRequests 의 author)", () => {
     )
     expect(ops(calls)).toEqual([
       "create:audit-logs",
+      "sql",
       "delete:intake-request-revisions",
       "sql",
       "delete:intake-requests",

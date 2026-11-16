@@ -176,7 +176,13 @@ export async function deleteOwnIntake(
   ) {
     return { status: "expired" };
   }
-  return (await deleteOwnIntakeRequest(publicId))
-    ? { status: "deleted" }
-    : { status: "expired" };
+  try {
+    return (await deleteOwnIntakeRequest(publicId))
+      ? { status: "deleted" }
+      : { status: "expired" };
+  } catch (error) {
+    // 삭제 창(intake-author-forms.tsx)이 받아 "삭제하지 못했습니다"를 보인다
+    logActionError(undefined, "접수 글 작성자 삭제", error);
+    throw error;
+  }
 }

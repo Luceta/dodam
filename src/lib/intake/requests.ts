@@ -1,7 +1,8 @@
 import "server-only"
 
-import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
+import { sql } from "@payloadcms/db-postgres"
 
+import { transactionDb, withTransaction } from "../db-transaction"
 import { getIntakePayload } from "./access"
 import { deleteIntakeRequests } from "./admin"
 import {
@@ -251,21 +252,14 @@ export async function updateIntakeRequest(
   expectedEditCount: number,
 ): Promise<UpdateResult> {
   const payload = await getIntakePayload()
-  const transactionID = await payload.db.beginTransaction()
-  if (transactionID === null) throw new Error("트랜잭션을 시작하지 못했습니다.")
-  const req = { transactionID }
-  try {
-    const adapter = payload.db as unknown as PostgresAdapter
-    const tx = adapter.sessions[await transactionID]?.db ?? adapter.drizzle
-    const claimed = await tx.execute(sql`
+  // 선점에 실패하면 { ok: false } 로 되돌리고(아무것도 바꾸지 않음), 트랜잭션 밖에서 글이 있는지 본다
+  const result = await withTransaction(payload, async (req) => {
+    const db = await transactionDb(payload, req)
+    const claimed = await db.execute(sql`
       UPDATE intake_requests SET edit_count = edit_count + 1
       WHERE public_id = ${publicId} AND edit_count = ${expectedEditCount}
       RETURNING id`)
-    if (claimed.rows.length === 0) {
-      await payload.db.rollbackTransaction(transactionID)
-      const { doc } = await findDoc(publicId)
-      return doc ? "conflict" : "missing"
-    }
+    if (claimed.rows.length === 0) return { ok: false as const }
 
     const { docs } = await payload.find({
       collection: "intake-requests",
@@ -334,12 +328,11 @@ export async function updateIntakeRequest(
         editedAt: now.toISOString(),
       },
     })
-    await payload.db.commitTransaction(transactionID)
-    return "saved"
-  } catch (error) {
-    await payload.db.rollbackTransaction(transactionID)
-    throw error
-  }
+    return { ok: true as const }
+  })
+  if (result.ok) return "saved"
+  const { doc } = await findDoc(publicId)
+  return doc ? "conflict" : "missing"
 }
 
 /**

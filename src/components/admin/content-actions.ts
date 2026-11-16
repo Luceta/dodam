@@ -58,6 +58,13 @@ async function requireScreen(screen: ContentScreen): Promise<Auth | null> {
   return { payload, user }
 }
 
+/** 화면이 아는 id 목록. 누구나 부를 수 있는 입구라 정수만 남긴다(빈 목록이면 DB 에 있는 모든 id 가 "모르는 것"이라 거절 쪽으로 기운다) */
+function parseKnownIds(input: unknown): number[] {
+  return Array.isArray(input)
+    ? input.filter((id): id is number => Number.isInteger(id))
+    : []
+}
+
 /** 화면이 넘긴 media id 가 모두 있는지 */
 async function allMediaExist(
   payload: Payload,
@@ -203,7 +210,7 @@ async function nextStaffOrder(
 export async function saveDoctors(
   doctors: DoctorSaveRow[],
   /** 화면을 열 때(와 그 뒤 저장으로 생긴) 원장 id. 여기 없는 원장이 DB 에 있으면 다른 관리자가 추가한 것이라 저장하지 않는다 */
-  knownIds: number[] = [],
+  knownIds: number[],
 ): Promise<StaffSaveResult> {
   let auth: Auth | null = null
   try {
@@ -218,7 +225,7 @@ export async function saveDoctors(
         [...current.keys()],
         parsed.value,
         "원장",
-        knownIds,
+        parseKnownIds(knownIds),
       )
       if (!plan.ok) return plan
       const { creates, updates, deletes } = plan.value
@@ -287,7 +294,7 @@ export async function saveDoctors(
  */
 export async function saveCounselors(
   counselors: CounselorSaveRow[],
-  knownIds: number[] = [],
+  knownIds: number[],
 ): Promise<StaffSaveResult> {
   let auth: Auth | null = null
   try {
@@ -302,7 +309,7 @@ export async function saveCounselors(
         [...current.keys()],
         parsed.value,
         "상담진",
-        knownIds,
+        parseKnownIds(knownIds),
       )
       if (!plan.ok) return plan
       const { creates, updates, deletes } = plan.value
@@ -438,7 +445,7 @@ export async function saveTreatmentPrograms(
  */
 export async function saveFaqs(
   faqs: { id?: number | null; question: string; answer: string }[],
-  knownIds: number[] = [],
+  knownIds: number[],
 ): Promise<FaqSaveResult> {
   let auth: Auth | null = null
   try {
@@ -458,7 +465,7 @@ export async function saveFaqs(
       const plan = planFaqSave(
         docs.map((doc) => Number(doc.id)),
         parsed.value,
-        knownIds,
+        parseKnownIds(knownIds),
       )
       if (!plan.ok) return plan
       const options = { depth: 0, overrideAccess: false, user, req } as const

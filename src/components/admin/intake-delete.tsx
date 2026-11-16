@@ -143,6 +143,7 @@ function IntakeDeleteAll({
     openerRef,
     cancelRef,
     close: closePopup,
+    dismiss,
   } = useAnchoredPopup()
   const [word, setWord] = useState("")
   const ready = word.trim() === CONFIRM_WORD
@@ -166,7 +167,7 @@ function IntakeDeleteAll({
         return
       }
       setWord("")
-      setOpen(false)
+      dismiss()
       router.replace(`/admin?deleted=${result.deleted}`)
     })
   }
@@ -359,6 +360,7 @@ function IntakeSelectionBar() {
     openerRef,
     cancelRef,
     close,
+    dismiss,
   } = useAnchoredPopup()
   const allRef = useRef<HTMLInputElement>(null)
   const count = selected.size
@@ -382,7 +384,7 @@ function IntakeSelectionBar() {
         return
       }
       clear()
-      setOpen(false)
+      dismiss()
       router.replace(`/admin?deleted=${result.deleted}`)
     })
   }
