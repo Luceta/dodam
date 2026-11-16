@@ -50,8 +50,9 @@ async function isIntakeNotice(payload: Payload, user: User, id: number) {
 export async function saveIntakeNotice(
   input: unknown,
 ): Promise<NoticeActionResult> {
+  let auth: Awaited<ReturnType<typeof requireStaff>> = null
   try {
-    const auth = await requireStaff()
+    auth = await requireStaff()
     if (!auth) return { ok: false, message: DENIED }
     const parsed = parseNoticeInput(input)
     if (!parsed.ok) return { ok: false, message: parsed.message }
@@ -87,7 +88,7 @@ export async function saveIntakeNotice(
     })
     return { ok: true }
   } catch (error) {
-    logActionError(undefined, "초진접수 공지 저장", error)
+    logActionError(auth?.payload, "초진접수 공지 저장", error)
     return { ok: false, message: FAILED }
   }
 }
@@ -95,8 +96,9 @@ export async function saveIntakeNotice(
 export async function deleteIntakeNotice(
   id: unknown,
 ): Promise<NoticeActionResult> {
+  let auth: Awaited<ReturnType<typeof requireStaff>> = null
   try {
-    const auth = await requireStaff()
+    auth = await requireStaff()
     if (!auth) return { ok: false, message: DENIED }
     if (!isDocId(id)) return { ok: false, message: "입력값을 확인해 주세요." }
     const { payload, user } = auth
@@ -112,7 +114,7 @@ export async function deleteIntakeNotice(
     })
     return { ok: true }
   } catch (error) {
-    logActionError(undefined, "초진접수 공지 삭제", error)
+    logActionError(auth?.payload, "초진접수 공지 삭제", error)
     return { ok: false, message: "지우지 못했습니다. 다시 시도해 주세요." }
   }
 }

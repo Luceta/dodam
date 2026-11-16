@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { logActionError } from "@/lib/action-log";
 import { isValidPublicId } from "@/lib/ids";
+import { getIntakePayload } from "@/lib/intake/access";
 import { getLockedView } from "@/lib/intake/requests";
 
 // 공개글을 목록에서 펼칠 때 읽는 공개 정보(intake-public-preview.tsx): 제목·상태·희망 의사·기타 특이 사항·병원 답변.
@@ -20,7 +21,11 @@ export async function GET(
     view = await getLockedView(publicId);
   } catch (error) {
     // 오류를 그대로 던지면 Next 가 원본(쿼리 값 포함)을 서버 로그에 찍는다. 화면은 "다시 불러오기"를 보인다
-    logActionError(undefined, "공개글 펼침 읽기", error);
+    logActionError(
+      await getIntakePayload().catch(() => undefined),
+      "공개글 펼침 읽기",
+      error,
+    );
     return new NextResponse(null, { status: 500 });
   }
   if (!view) return new NextResponse(null, { status: 404 });

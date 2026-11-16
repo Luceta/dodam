@@ -20,7 +20,6 @@ import {
   deleteAllIntakeRequests,
   deleteIntakeRequest,
   deleteIntakeRequests,
-  fillIntakeSearchHashes,
   writeIntakeReply,
 } from "@/lib/intake/admin"
 import {
@@ -81,16 +80,15 @@ export async function hashIntakeSearch(input: {
     }
   | { ok: false; field?: "phone" | "birth"; message: string }
 > {
+  let payload: Payload | undefined
   try {
-    const payload = await getIntakePayload()
+    payload = await getIntakePayload()
     const { user } = await payload.auth({ headers: await headers() })
     if (!isActiveStaff(user))
       return { ok: false, message: "다시 로그인해 주세요." }
     const parsed = parseIntakeSearchInput(input ?? {})
     if (!parsed.ok) return parsed
     const { phone, birth } = parsed
-    // 뒷자리·생년월일 칸이 생기기 전 글의 해시는 찾기를 제출할 때 채운다(목록을 그리는 GET 에서는 쓰지 않는다)
-    if (phone?.kind === "last4" || birth) await fillIntakeSearchHashes(payload)
     return {
       ok: true,
       search: {
@@ -101,7 +99,7 @@ export async function hashIntakeSearch(input: {
       },
     }
   } catch (error) {
-    logActionError(undefined, "접수 글 찾기", error)
+    logActionError(payload, "접수 글 찾기", error)
     return { ok: false, message: "찾지 못했습니다. 다시 시도해 주세요." }
   }
 }
@@ -114,8 +112,9 @@ const DELETE_FAILED = "지우지 못했습니다. 다시 시도해 주세요."
 export async function deleteIntakePost(
   publicId: string,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
+  let payload: Payload | undefined
   try {
-    const payload = await getIntakePayload()
+    payload = await getIntakePayload()
     const { user } = await payload.auth({ headers: await headers() })
     if (!canDeleteIntake(user) || !user)
       return { ok: false, message: "원장·관리자만 지울 수 있습니다." }
@@ -130,7 +129,7 @@ export async function deleteIntakePost(
       ? { ok: true }
       : { ok: false, message: "이미 지워진 글입니다." }
   } catch (error) {
-    logActionError(undefined, "접수 글 삭제", error)
+    logActionError(payload, "접수 글 삭제", error)
     return { ok: false, message: DELETE_FAILED }
   }
 }
@@ -139,8 +138,9 @@ export async function deleteIntakePost(
 export async function deleteSelectedIntakePosts(
   publicIds: string[],
 ): Promise<{ ok: true; deleted: number } | { ok: false; message: string }> {
+  let payload: Payload | undefined
   try {
-    const payload = await getIntakePayload()
+    payload = await getIntakePayload()
     const { user } = await payload.auth({ headers: await headers() })
     if (!canDeleteIntake(user) || !user)
       return { ok: false, message: "원장·관리자만 지울 수 있습니다." }
@@ -154,7 +154,7 @@ export async function deleteSelectedIntakePosts(
       ? { ok: true, deleted }
       : { ok: false, message: "이미 지워진 글입니다." }
   } catch (error) {
-    logActionError(undefined, "접수 글 선택 삭제", error)
+    logActionError(payload, "접수 글 선택 삭제", error)
     return { ok: false, message: DELETE_FAILED }
   }
 }
@@ -162,8 +162,9 @@ export async function deleteSelectedIntakePosts(
 export async function deleteAllIntakePosts(): Promise<
   { ok: true; deleted: number } | { ok: false; message: string }
 > {
+  let payload: Payload | undefined
   try {
-    const payload = await getIntakePayload()
+    payload = await getIntakePayload()
     const { user } = await payload.auth({ headers: await headers() })
     if (!canDeleteIntake(user) || !user)
       return { ok: false, message: "원장·관리자만 지울 수 있습니다." }
@@ -175,7 +176,7 @@ export async function deleteAllIntakePosts(): Promise<
           message: "접수가 열려 있습니다. 접수를 마감한 뒤에 지워 주세요.",
         }
   } catch (error) {
-    logActionError(undefined, "접수 글 전체 삭제", error)
+    logActionError(payload, "접수 글 전체 삭제", error)
     return { ok: false, message: DELETE_FAILED }
   }
 }
@@ -188,8 +189,9 @@ export async function saveIntakeReply(
   publicId: string,
   body: string,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
+  let payload: Payload | undefined
   try {
-    const payload = await getIntakePayload()
+    payload = await getIntakePayload()
     const { user } = await payload.auth({ headers: await headers() })
     if (!isActiveStaff(user) || !user)
       return { ok: false, message: "다시 로그인해 주세요." }
@@ -207,7 +209,7 @@ export async function saveIntakeReply(
       ? { ok: true }
       : { ok: false, message: "글을 찾지 못했습니다." }
   } catch (error) {
-    logActionError(undefined, "병원 답변 저장", error)
+    logActionError(payload, "병원 답변 저장", error)
     return { ok: false, message: "저장하지 못했습니다. 다시 시도해 주세요." }
   }
 }
@@ -215,8 +217,9 @@ export async function saveIntakeReply(
 export async function deleteIntakeReply(
   publicId: string,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
+  let payload: Payload | undefined
   try {
-    const payload = await getIntakePayload()
+    payload = await getIntakePayload()
     const { user } = await payload.auth({ headers: await headers() })
     if (!isActiveStaff(user) || !user)
       return { ok: false, message: "다시 로그인해 주세요." }
@@ -226,7 +229,7 @@ export async function deleteIntakeReply(
       ? { ok: true }
       : { ok: false, message: "글을 찾지 못했습니다." }
   } catch (error) {
-    logActionError(undefined, "병원 답변 삭제", error)
+    logActionError(payload, "병원 답변 삭제", error)
     return { ok: false, message: "지우지 못했습니다. 다시 시도해 주세요." }
   }
 }
@@ -241,8 +244,9 @@ export async function saveIntakeSchedule(input: {
 }): Promise<
   { ok: true } | { ok: false; message: string; field?: IntakeScheduleField }
 > {
+  let payload: Payload | undefined
   try {
-    const payload = await getIntakePayload()
+    payload = await getIntakePayload()
     const { user } = await payload.auth({ headers: await headers() })
     if (!isActiveStaff(user))
       return { ok: false, message: "다시 로그인해 주세요." }
@@ -257,7 +261,7 @@ export async function saveIntakeSchedule(input: {
     })
     return { ok: true }
   } catch (error) {
-    logActionError(undefined, "다음 접수 일시 저장", error)
+    logActionError(payload, "다음 접수 일시 저장", error)
     return { ok: false, message: "저장하지 못했습니다. 다시 시도해 주세요." }
   }
 }
@@ -279,8 +283,9 @@ export async function createStaffAccount(input: {
   role: StaffRole
   password: string
 }): Promise<{ ok: boolean; result?: "created" | "exists" | "invalid" }> {
+  let auth: Awaited<ReturnType<typeof requireDirector>> = null
   try {
-    const auth = await requireDirector()
+    auth = await requireDirector()
     if (!auth) return { ok: false }
     if (!isAssignableRole(input.role)) return { ok: true, result: "invalid" }
     const result = await createStaffUser(auth.payload, {
@@ -291,7 +296,7 @@ export async function createStaffAccount(input: {
     })
     return { ok: true, result }
   } catch (error) {
-    logActionError(undefined, "계정 만들기", error)
+    logActionError(auth?.payload, "계정 만들기", error)
     // DB 오류 등은 화면의 "저장하지 못했습니다" 안내로 보낸다(입력값은 남기지 않는다)
     return { ok: false }
   }

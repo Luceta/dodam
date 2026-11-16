@@ -83,7 +83,7 @@ PRD 12장 데이터 모델의 타입 계약이다. 필드 이름은 PRD 표와 �
 
 - 암호화 대상(`name`, `residentIdFront7`, `phone`, `memo`, `previousContent`)은 `EncryptedText` 브랜드 타입이다. 평문 `string`을 그대로 대입하면 타입 오류가 난다.
 - `residentIdFront7`은 칸 이름만 그대로이고 2026-11-16부터 생년월일 6자리(YYMMDD)를 담는다(사용자 결정). 예전 글에는 앞 7자리가 남아 있어 읽는 쪽은 둘 다 받는다.
-- 관리자 찾기용 HMAC은 `phoneHash`(전체 번호), `phoneLast4Hash`(뒷자리 4자리), `birthDateHash`(주민등록번호 앞 6자리)다(사용자 요청 2026-11-16). 뒤의 두 칸은 마이그레이션 `20261116_071035_intake_search_hashes`로 생기고, 그 전 글은 뒷자리·생년월일로 처음 찾을 때 `listAdminIntakes`가 채운다. 따로 채우는 명령은 없다.
+- 관리자 찾기용 HMAC은 `phoneHash`(전체 번호), `phoneLast4Hash`(뒷자리 4자리), `birthDateHash`(주민등록번호 앞 6자리)다(사용자 요청 2026-11-16). 뒤의 두 칸은 마이그레이션 `20261116_071035_intake_search_hashes`로 생기고, 새 글·작성자 수정 때 `requests.ts` 가 채운다. 칸이 생기기 전 글을 채우는 코드는 두지 않는다(2026-11-16 리뷰: 찾을 때마다 채우면 저장된 찾기 주소로 바로 들어올 때 빠지고, 수정과 겹치면 덮어쓴다). 운영 DB 는 글이 0건인 상태에서 이 마이그레이션을 적용하고, 적용 뒤 `select count(*) from intake_requests where phone_last4_hash is null or birth_date_hash is null` 가 0 인지 확인한다(로컬도 0건, 2026-11-17 확인).
 - `PublicId`도 브랜드 타입이다. `isValidPublicId`를 거친 값만 `PublicId`가 된다.
 
 ## 응답 타입

@@ -48,7 +48,7 @@ export type IntakeRequestStored = {
   phone: EncryptedText
   /** 정규화한 전화번호의 HMAC(암호화 키와 다른 키). 중복 확인·관리자 전체 번호 찾기용 */
   phoneHash: string
-  /** 전화번호 뒷자리 4자리의 HMAC. 관리자 뒷자리 찾기용(이 칸이 생기기 전 글은 처음 찾을 때 채운다) */
+  /** 전화번호 뒷자리 4자리의 HMAC. 관리자 뒷자리 찾기용(새 글·수정 때 채운다) */
   phoneLast4Hash?: string
   /** 주민등록번호 앞 6자리(생년월일)의 HMAC. 관리자 생년월일 찾기용 */
   birthDateHash?: string

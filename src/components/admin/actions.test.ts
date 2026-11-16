@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
   deleteIntakeRequests: vi.fn(),
   deleteAllIntakeRequests: vi.fn(),
   writeIntakeReply: vi.fn(),
-  fillIntakeSearchHashes: vi.fn(),
   createStaffUser: vi.fn(),
 }))
 
@@ -26,7 +25,6 @@ vi.mock("@/lib/intake/admin", async (importOriginal) => ({
   deleteIntakeRequests: mocks.deleteIntakeRequests,
   deleteAllIntakeRequests: mocks.deleteAllIntakeRequests,
   writeIntakeReply: mocks.writeIntakeReply,
-  fillIntakeSearchHashes: mocks.fillIntakeSearchHashes,
 }))
 vi.mock("@/lib/staff", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/staff")>()),
@@ -149,18 +147,21 @@ describe("병원 답변 액션", () => {
 })
 
 describe("찾기 액션", () => {
-  it("뒷자리·생년월일로 찾을 때만 빈 해시를 채우고, 전체 번호는 채우지 않는다", async () => {
+  it("뒷자리는 뒷자리 해시, 전체 번호는 전체 해시만 만든다", async () => {
     loginAs("staff")
     const last4 = await hashIntakeSearch({ phone: "1234", birth: "" })
-    expect(last4).toMatchObject({ ok: true })
-    expect(mocks.fillIntakeSearchHashes).toHaveBeenCalledTimes(1)
+    expect(last4).toMatchObject({
+      ok: true,
+      search: { phoneHash: undefined, birthDateHash: undefined },
+    })
+    expect(last4.ok && last4.search.phoneLast4Hash).toMatch(/^[\w-]{43}$/)
 
     const full = await hashIntakeSearch({ phone: "010-1234-5678", birth: "" })
     expect(full).toMatchObject({
       ok: true,
       search: { phoneLast4Hash: undefined },
     })
-    expect(mocks.fillIntakeSearchHashes).toHaveBeenCalledTimes(1)
+    expect(full.ok && full.search.phoneHash).toMatch(/^[\w-]{43}$/)
   })
 
   it("틀린 입력은 해시를 만들지 않고 칸과 안내를 돌려준다", async () => {

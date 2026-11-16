@@ -26,7 +26,7 @@ export const IntakeRequests: CollectionConfig = {
     { name: 'residentIdFront7', type: 'text', required: true },
     { name: 'phone', type: 'text', required: true },
     { name: 'phoneHash', type: 'text', required: true, index: true },
-    // 사용자 요청 2026-11-16. 이 칸이 생기기 전 글은 비어 있고, 뒷자리·생년월일로 처음 찾을 때 채운다(admin.ts)
+    // 사용자 요청 2026-11-16. 새 글·수정 때 requests.ts 가 채운다. 칸이 생기기 전 글은 없다(운영 0건에서 적용, docs/data-model.md)
     { name: 'phoneLast4Hash', type: 'text', index: true },
     { name: 'birthDateHash', type: 'text', index: true },
     // 희망하는 의사의 진료실 번호. 비면 "상관없음"

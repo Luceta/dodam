@@ -26,8 +26,8 @@ export function isDocId(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value > 0
 }
 
-/** 화면이 아는 id 목록. 누구나 부를 수 있는 입구라 문서 id(양의 정수)만 남긴다 */
-export function parseKnownIds(input: unknown): number[] {
+/** 화면이 넘긴 id 목록(지운 항목). 누구나 부를 수 있는 입구라 문서 id(양의 정수)만 남긴다 */
+export function parseDocIds(input: unknown): number[] {
   return Array.isArray(input) ? input.filter(isDocId) : []
 }
 
@@ -98,7 +98,7 @@ export function parseFacilityItems(
 }
 
 // ---------------------------------------------------------------------------
-// 의료진·상담진 공통: 목록 통째로. id 가 없는 줄이 새 사람이고, 목록에 없는 기존 사람은 지운다
+// 의료진·상담진 공통: 목록 통째로. id 가 없는 줄이 새 사람이고, 화면에서 × 로 뺀 기존 사람(deletedIds)만 지운다
 // (사용자 결정 2026-11-14: 이름 고치기·추가·삭제, 삭제는 완전 삭제)
 // ---------------------------------------------------------------------------
 
@@ -114,31 +114,31 @@ export type StaffSavePlan<T extends { id?: number }> = {
   deletes: number[]
 }
 
-/** 화면이 모르는 id 가 DB 에 있으면(다른 관리자가 그 사이 추가) 통째로 저장하면 그 항목이 지워지므로 거부한다 */
-function hasUnknownIds(
-  existingIds: readonly number[],
-  knownIds: readonly number[] | undefined,
-): boolean {
-  if (!knownIds) return false
-  const known = new Set(knownIds)
-  return existingIds.some((id) => !known.has(id))
+/**
+ * 지울 id: 화면이 직접 지웠다고 보낸 id 중 아직 DB 에 있고 목록에 남지 않은 것.
+ * "목록에서 빠졌으면 지운다"로 추측하지 않는다(2026-11-16 리뷰). 그래서 다른 관리자가 그 사이 추가한 항목은
+ * 이 화면의 목록에 없어도 지워지지 않고, 저장도 거절되지 않는다. 이미 지워진 id 는 건너뛴다
+ */
+function deletesOf(
+  existing: ReadonlySet<number>,
+  kept: ReadonlySet<number>,
+  deletedIds: readonly number[],
+): number[] {
+  return [...new Set(deletedIds)].filter(
+    (id) => existing.has(id) && !kept.has(id),
+  )
 }
 
-const ADDED_ELSEWHERE =
-  "다른 관리자가 그 사이 추가한 항목이 있습니다. 화면을 새로 고친 뒤 다시 저장해 주세요."
-
 /**
- * 지금 DB 의 사람 id(같은 구분만)와 화면 목록을 대조해 만들기·고치기·지우기로 나눈다(planFaqSave 와 같은 규칙).
- * 화면 목록에 DB 에 없는 id 가 있으면(다른 사람이 먼저 지운 경우) 거부한다.
- * knownIds(화면이 아는 id)를 받으면 거기 없는 id 가 DB 에 있을 때도 거부한다(다른 사람이 먼저 추가한 경우, 2026-11-16 리뷰)
+ * 지금 DB 의 사람 id(같은 구분만)와 화면 목록을 대조해 만들기·고치기로 나누고, 화면이 지운 id(deletedIds)를 지우기로 둔다
+ * (planFaqSave 와 같은 규칙). 화면 목록에 DB 에 없는 id 가 있으면(다른 사람이 먼저 지운 경우) 거부한다
  */
 export function planStaffSave<T extends { id?: number }>(
   existingIds: readonly number[],
   items: readonly T[],
   noun: string,
-  knownIds?: readonly number[],
+  deletedIds: readonly number[],
 ): Parsed<StaffSavePlan<T>> {
-  if (hasUnknownIds(existingIds, knownIds)) return fail(ADDED_ELSEWHERE)
   const existing = new Set(existingIds)
   const plan: StaffSavePlan<T> = { creates: [], updates: [], deletes: [] }
   for (const [index, item] of items.entries()) {
@@ -154,7 +154,7 @@ export function planStaffSave<T extends { id?: number }>(
     }
   }
   const kept = new Set(plan.updates.map(({ id }) => id))
-  plan.deletes = existingIds.filter((id) => !kept.has(id))
+  plan.deletes = deletesOf(existing, kept, deletedIds)
   return { ok: true, value: plan }
 }
 
@@ -446,9 +446,8 @@ export type FaqSavePlan = {
 export function planFaqSave(
   existingIds: readonly number[],
   items: readonly FaqItemInput[],
-  knownIds?: readonly number[],
+  deletedIds: readonly number[],
 ): Parsed<FaqSavePlan> {
-  if (hasUnknownIds(existingIds, knownIds)) return fail(ADDED_ELSEWHERE)
   const existing = new Set(existingIds)
   const plan: FaqSavePlan = { creates: [], updates: [], deletes: [] }
   for (const [index, item] of items.entries()) {
@@ -469,6 +468,6 @@ export function planFaqSave(
     }
   }
   const kept = new Set(plan.updates.map(({ id }) => id))
-  plan.deletes = existingIds.filter((id) => !kept.has(id))
+  plan.deletes = deletesOf(existing, kept, deletedIds)
   return { ok: true, value: plan }
 }

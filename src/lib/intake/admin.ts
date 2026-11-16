@@ -1,9 +1,8 @@
 import "server-only"
 
-import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
+import { sql } from "@payloadcms/db-postgres"
 import type { CollectionSlug, Payload, PayloadRequest, Where } from "payload"
 
-import { logActionError } from "../action-log"
 import {
   transactionDb,
   withTransaction,
@@ -13,12 +12,7 @@ import { isoDateTime } from "../kst"
 import { staffRoles, type StaffRole } from "../staff"
 import { intakeFilterWhere, type IntakeFilter } from "./admin-filter"
 import { postRateLimitKey, rateLimitKeyPrefix } from "./password-check"
-import {
-  decryptField,
-  encryptField,
-  hashBirthDate,
-  hashPhoneLast4,
-} from "./protect"
+import { decryptField, encryptField } from "./protect"
 import type {
   AdminIntakeDetail,
   AdminIntakeListItem,
@@ -169,45 +163,6 @@ async function phoneHashOf(
     select: { phoneHash: true },
   })
   return docs[0]?.phoneHash ? String(docs[0].phoneHash) : null
-}
-
-/**
- * 뒷자리·생년월일 찾기 칸(사용자 요청 2026-11-16)이 생기기 전 글은 해시가 비어 있다.
- * 찾기 폼을 제출할 때(Server Action, 화면을 그리는 GET 이 아님) 빈 글을 원문에서 채운다. 한 번 채우면 빈 글이 없어 다음부터는 조회만 한다.
- * 글마다 "아직 비어 있을 때만" 쓰는 조건부 UPDATE 로 따로 저장한다(2026-11-16 리뷰):
- * - 읽은 뒤 작성자가 그 글을 고쳤으면(새 해시가 이미 채워짐) 옛 값으로 덮어쓰지 않는다
- * - 두 사람이 동시에 찾아도 같은 값을 쓰거나 건너뛸 뿐이다
- * - 한 글이 실패해도(복호화·그 사이 삭제 등) 로그만 남기고 나머지는 채운다
- * 해시 두 칸만 바꾸고 글 내용·수정 횟수·처리 상태는 그대로 둔다. 원문은 메모리에서만 쓰고 남기지 않는다
- */
-export async function fillIntakeSearchHashes(payload: Payload): Promise<void> {
-  const { docs } = await payload.find({
-    collection: "intake-requests",
-    where: {
-      or: [
-        { phoneLast4Hash: { exists: false } },
-        { birthDateHash: { exists: false } },
-      ],
-    },
-    pagination: false,
-    depth: 0,
-    overrideAccess: true,
-    select: { phone: true, residentIdFront7: true },
-  })
-  const db = (payload.db as unknown as PostgresAdapter).drizzle
-  for (const doc of docs) {
-    try {
-      const phoneLast4Hash = hashPhoneLast4(decrypt(doc.phone))
-      const birthDateHash = hashBirthDate(decrypt(doc.residentIdFront7))
-      await db.execute(sql`
-        UPDATE intake_requests
-        SET phone_last4_hash = ${phoneLast4Hash}, birth_date_hash = ${birthDateHash}
-        WHERE id = ${Number(doc.id)}
-          AND (phone_last4_hash IS NULL OR birth_date_hash IS NULL)`)
-    } catch (error) {
-      logActionError(payload, `접수 글 ${doc.id} 검색 해시 채우기`, error)
-    }
-  }
 }
 
 const statusOf = (value: unknown): IntakeStatus =>

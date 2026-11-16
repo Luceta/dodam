@@ -6,6 +6,7 @@ import { logActionError } from "@/lib/action-log";
 import { getDoctors, getIntakeCopy } from "@/lib/content/queries";
 import { isValidPublicId } from "@/lib/ids";
 import {
+  getIntakePayload,
   isValidEditGrant,
   issueEditGrant,
   verifyIntakePassword,
@@ -73,7 +74,11 @@ export async function unlockIntake(form: FormData): Promise<UnlockResult> {
     return await unlockIntakeUnsafe(form);
   } catch (error) {
     // 오류가 화면까지 올라가면 게시판 전체가 오류 화면이 되므로(error.tsx) 폼 안 안내로 바꾼다
-    logActionError(undefined, "접수 글 비밀번호 확인", error);
+    logActionError(
+      await getIntakePayload().catch(() => undefined),
+      "접수 글 비밀번호 확인",
+      error,
+    );
     return { status: "failed" };
   }
 }
@@ -121,7 +126,11 @@ export async function saveIntakeEdit(form: FormData): Promise<EditResult> {
   try {
     return await saveIntakeEditUnsafe(form);
   } catch (error) {
-    logActionError(undefined, "접수 글 수정 저장", error);
+    logActionError(
+      await getIntakePayload().catch(() => undefined),
+      "접수 글 수정 저장",
+      error,
+    );
     return { status: "failed", draft: draftFromForm(form) };
   }
 }
@@ -187,7 +196,11 @@ export async function deleteOwnIntake(
   } catch (error) {
     // 원본 오류를 다시 던지면 Next 가 통째로 서버 로그에 찍으므로 결과로 돌려준다.
     // 삭제 창(intake-author-forms.tsx)이 받아 "삭제하지 못했습니다"를 보인다
-    logActionError(undefined, "접수 글 작성자 삭제", error);
+    logActionError(
+      await getIntakePayload().catch(() => undefined),
+      "접수 글 작성자 삭제",
+      error,
+    );
     return { status: "failed" };
   }
 }

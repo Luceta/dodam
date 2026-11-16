@@ -5,6 +5,7 @@ import {
   checkDoctorRooms,
   mergeCounselorCareers,
   parseCounselors,
+  parseDocIds,
   parseDoctors,
   parseFacilityItems,
   parseFaqItems,
@@ -142,11 +143,12 @@ describe("checkDoctorRooms", () => {
 })
 
 describe("planStaffSave", () => {
-  it("새 줄은 만들기, 있는 id 는 고치기, 목록에서 빠진 id 는 지우기", () => {
+  it("새 줄은 만들기, 있는 id 는 고치기, 화면이 지운 id 는 지우기", () => {
     const plan = planStaffSave(
       [1, 2, 3],
       [{ id: 3, name: "c" }, { name: "new" }, { id: 1, name: "a" }],
       "원장",
+      [2],
     )
     expect(plan).toEqual({
       ok: true,
@@ -162,7 +164,7 @@ describe("planStaffSave", () => {
   })
 
   it("DB 에 없는 id(다른 구분이거나 이미 지워짐)가 있으면 거부", () => {
-    const plan = planStaffSave([1], [{ id: 5, name: "x" }], "상담진")
+    const plan = planStaffSave([1], [{ id: 5, name: "x" }], "상담진", [])
     expect(plan.ok).toBe(false)
     expect(!plan.ok && plan.message).toMatch("1번째 상담진")
   })
@@ -367,7 +369,7 @@ describe("parseFaqItems · planFaqSave", () => {
     ])
     expect(items.ok).toBe(true)
     if (!items.ok) return
-    expect(planFaqSave([1, 2, 3], items.value)).toEqual({
+    expect(planFaqSave([1, 2, 3], items.value, [2])).toEqual({
       ok: true,
       value: {
         creates: [{ question: "새 질문", answer: "n", order: 2 }],
@@ -381,51 +383,50 @@ describe("parseFaqItems · planFaqSave", () => {
   })
 
   it("DB 에 없는 id 가 있으면 거부(먼저 지워진 질문)", () => {
-    expect(planFaqSave([1], [{ id: 9, question: "q", answer: "a" }]).ok).toBe(
-      false,
-    )
+    expect(
+      planFaqSave([1], [{ id: 9, question: "q", answer: "a" }], []).ok,
+    ).toBe(false)
   })
 
-  it("빈 목록은 모두 지우기", () => {
-    expect(planFaqSave([1, 2], [])).toEqual({
+  it("모두 지우면(화면이 다 지웠다고 보냄) 모두 지우기", () => {
+    expect(planFaqSave([1, 2], [], [1, 2])).toEqual({
       ok: true,
       value: { creates: [], updates: [], deletes: [1, 2] },
     })
   })
 })
 
-describe("planStaffSave·planFaqSave 의 knownIds(다른 관리자가 그 사이 추가한 항목)", () => {
-  it("화면이 모르는 id 가 DB 에 있으면 통째로 저장하지 않고 거부한다", () => {
+describe("planStaffSave·planFaqSave 는 화면이 지운 id 만 지운다(목록에서 빠졌다고 추측하지 않음)", () => {
+  it("다른 관리자가 그 사이 추가한 항목(이 화면 목록에 없음)은 지우지도 거절하지도 않는다", () => {
     const staff = planStaffSave(
       [1, 2, 9],
-      [{ id: 1, name: "a" }],
+      [
+        { id: 1, name: "a" },
+        { id: 2, name: "b" },
+      ],
       "원장",
-      [1, 2],
+      [],
     )
-    expect(staff.ok).toBe(false)
-    expect(!staff.ok && staff.message).toMatch("다른 관리자")
+    expect(staff).toMatchObject({ ok: true, value: { deletes: [] } })
 
-    const faq = planFaqSave(
-      [1, 9],
-      [{ id: 1, question: "q", answer: "a" }],
-      [1],
-    )
-    expect(faq.ok).toBe(false)
-    expect(!faq.ok && faq.message).toMatch("다른 관리자")
+    const faq = planFaqSave([1, 9], [{ id: 1, question: "q", answer: "a" }], [])
+    expect(faq).toMatchObject({ ok: true, value: { deletes: [] } })
   })
 
-  it("화면이 아는 id 만 DB 에 있으면 전처럼 목록에서 빠진 id 를 지운다", () => {
+  it("지운 id 중 이미 없는 것·목록에 남아 있는 것·중복은 지우기에서 뺀다", () => {
     const plan = planStaffSave(
       [1, 2],
       [{ id: 1, name: "a" }],
       "원장",
-      [1, 2, 3],
+      [2, 2, 1, 7],
     )
     expect(plan).toMatchObject({ ok: true, value: { deletes: [2] } })
   })
+})
 
-  it("knownIds 를 넘기지 않으면(예전 호출) 검사하지 않는다", () => {
-    const plan = planStaffSave([1, 9], [{ id: 1, name: "a" }], "원장")
-    expect(plan).toMatchObject({ ok: true, value: { deletes: [9] } })
+describe("parseDocIds", () => {
+  it("문서 id(양의 정수)만 남긴다", () => {
+    expect(parseDocIds([1, 0, -3, 2.5, "4", null, 5])).toEqual([1, 5])
+    expect(parseDocIds("1,2")).toEqual([])
   })
 })
