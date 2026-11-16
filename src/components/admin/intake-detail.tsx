@@ -2,6 +2,7 @@ import { SiteCard } from "@/components/site/card"
 import { LinkButton } from "@/components/site/link-button"
 import { StatusIndicator } from "@/components/site/status-indicator"
 import { CopyValueButton } from "./copy-value-button"
+import { IntakeDeleteButton } from "./intake-delete"
 import { IntakeReplyBox } from "./intake-reply"
 import type { StaffMember } from "@/lib/content/types"
 import { doctorLabel } from "@/lib/intake/doctor-label"
@@ -17,7 +18,9 @@ import { formatKstDateTime } from "@/lib/kst"
 // (payload) 레이아웃에는 globals.css 가 없어 Tailwind 클래스·디자인 토큰 적용 방법은 확인 필요 41번이다.
 // "원문 보기"는 서버가 복호화해 그 응답에만 담는다(raw, 캐시 금지). 전화번호는 원문일 때 눌러서 거는 tel: 링크다.
 // 원문 보기는 접수 담당자가 바로 찾게 제목 아래 주 버튼으로 두고, 원문일 때는 이름·주민번호·전화번호 옆에 복사 버튼과
-// 다시 가리는 링크를 둔다(사용자 결정 2026-11-06). 접수 글 내용의 수정·삭제 버튼은 두지 않는다.
+// 다시 가리는 링크를 둔다(사용자 결정 2026-11-06). 접수 글 내용의 수정 버튼은 두지 않는다.
+// 원장·관리자에게는 "목록으로" 옆에 글 삭제를 둔다(사용자 요청 2026-11-16, intake-delete.tsx).
+// 같은 전화번호 글이 더 있으면 "중복" 줄에 건수와 모아 보기 링크를 둔다.
 // 2차: 처리 상태(답변대기·답변완료)를 보이고, 아래 병원 답변 상자에서 답하면 답변완료가 된다(intake-reply.tsx, 사용자 결정 2026-11-14).
 // 작성자가 고친 글은 "수정 이력 보기"로 수정마다 고치기 전 내용을 본다(PRD 17-2, 원문 보기처럼 열람 기록이 남는다).
 function AdminIntakeDetail({
@@ -29,6 +32,7 @@ function AdminIntakeDetail({
   maskedHref,
   revisions,
   revisionsHref,
+  canDelete = false,
 }: {
   detail: AdminIntakeDetailData
   doctors: readonly StaffMember[]
@@ -44,6 +48,8 @@ function AdminIntakeDetail({
   revisions?: readonly AdminIntakeRevision[]
   /** 수정 이력 보기 주소. 작성자가 고친 글에만 있다 */
   revisionsHref?: string
+  /** 원장·관리자면 글 삭제를 보인다 */
+  canDelete?: boolean
 }) {
   // 있음·없음, 예·아니오 같은 표시 글자는 원문이 없어 잠정이다
   const rows = [
@@ -62,7 +68,8 @@ function AdminIntakeDetail({
       copy: raw?.name,
     },
     {
-      label: "주민등록번호 앞 7자리",
+      // 2026-11-16 부터 생년월일 6자리만 받는다. 그 전 글은 주민등록번호 앞 7자리가 그대로 보인다
+      label: "생년월일(주민번호 앞자리)",
       value: raw ? raw.residentIdFront7 : detail.maskedResidentIdFront7,
       copy: raw?.residentIdFront7,
     },
@@ -94,6 +101,23 @@ function AdminIntakeDetail({
     { label: "동의 일시", value: formatKstDateTime(detail.consentAt) },
     { label: "동의 문구 버전", value: String(detail.consentVersion) },
     {
+      label: "중복",
+      value:
+        detail.samePhoneCount > 1 ? (
+          <>
+            같은 전화번호 글 {detail.samePhoneCount}건
+            <a
+              href={`${listHref}?dup=${detail.publicId}`}
+              className="inline-flex min-h-11 items-center underline underline-offset-4"
+            >
+              모아 보기
+            </a>
+          </>
+        ) : (
+          "없음"
+        ),
+    },
+    {
       label: "작성자 수정 여부",
       value: detail.isEditedByAuthor ? "수정함" : "수정 안 함",
     },
@@ -105,10 +129,11 @@ function AdminIntakeDetail({
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <LinkButton href={listHref} variant="outline">
           목록으로
         </LinkButton>
+        {canDelete ? <IntakeDeleteButton publicId={detail.publicId} /> : null}
       </div>
       <h1 className="font-heading text-display-2 font-bold text-foreground">
         초진접수 상세
@@ -205,7 +230,7 @@ function IntakeRevisionList({
                   {[
                     ["제목", revision.title],
                     ["이름", revision.name],
-                    ["주민등록번호 앞 7자리", revision.residentIdFront7],
+                    ["생년월일(주민번호 앞자리)", revision.residentIdFront7],
                     ["전화번호", revision.phone],
                     [
                       "희망 의사",

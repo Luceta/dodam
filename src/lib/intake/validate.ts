@@ -48,10 +48,23 @@ export type IntakeDraft = Partial<
 const text = (form: FormData, name: string) =>
   String(form.get(name) ?? "").trim()
 
-/** "900101-1", "9001011" → "900101-1". 생년월일 6자리 + 성별 숫자 1자리 */
-export function normalizeResidentIdFront7(value: string): string | undefined {
-  const match = /^(\d{6})-?([1-8])$/.exec(value.replace(/\s/g, ""))
-  return match ? `${match[1]}-${match[2]}` : undefined
+/**
+ * 생년월일(주민등록번호 앞 6자리, YYMMDD). "900101" → "900101".
+ * 사용자 결정 2026-11-16: 성별 숫자(7번째)는 받지 않는다(개인정보 최소 수집, 병원 생년월일 찾기와 같은 6자리).
+ * 습관대로 "900101-1"처럼 성별 숫자까지 적어도 받고 앞 6자리만 남긴다. 달력에 없는 날이면 undefined.
+ * 저장 칸 이름(residentIdFront7)은 예전 이름 그대로이고, 그 전에 7자리로 받은 글은 값이 그대로 남는다
+ */
+export function normalizeBirthDate(value: string): string | undefined {
+  const match = /^(\d{2})(\d{2})(\d{2})(?:-?[1-8])?$/.exec(
+    value.replace(/\s/g, ""),
+  )
+  if (!match) return undefined
+  const month = Number(match[2])
+  const day = Number(match[3])
+  // 세기를 모르므로 2월 29일은 받는다
+  const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
+  if (days === undefined || day < 1 || day > days) return undefined
+  return `${match[1]}${match[2]}${match[3]}`
 }
 
 /** 국내 전화번호(휴대전화·지역번호). 숫자와 하이픈만, 숫자 9~11자리 */
@@ -95,10 +108,9 @@ export function validateIntakeForm(
   else if (name.length > NAME_MAX_LENGTH)
     errors.name = `이름은 ${NAME_MAX_LENGTH}자 이하로 입력해 주세요.`
 
-  const residentIdFront7 = normalizeResidentIdFront7(residentRaw)
+  const residentIdFront7 = normalizeBirthDate(residentRaw)
   if (!residentIdFront7)
-    errors.residentIdFront7 =
-      "주민등록번호 앞 7자리를 입력해 주세요. (예: 900101-1)"
+    errors.residentIdFront7 = "생년월일 6자리를 900101 형식으로 입력해 주세요."
 
   if (!isValidPhone(phone))
     errors.phone = "전화번호를 확인해 주세요. (예: 010-1234-5678)"

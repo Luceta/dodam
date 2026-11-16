@@ -15,7 +15,11 @@ import { Notices } from './Notices'
 import { Popups } from './Popups'
 import { StaffMembers } from './StaffMembers'
 import { Users } from './Users'
-import { canManageStaffAccounts, isActiveStaff } from './staff-access'
+import {
+  canDeleteIntake,
+  canManageStaffAccounts,
+  isActiveStaff,
+} from './staff-access'
 import { ClinicHours } from '../globals/ClinicHours'
 import { ClinicInfo } from '../globals/ClinicInfo'
 import { FacilityGallery } from '../globals/FacilityGallery'
@@ -92,6 +96,12 @@ const rows: Row[] = [
     name: '초진접수 공지 수정',
     check: all(canWriteCollection(Notices), isActiveStaff),
     expected: everyStaff,
+  },
+  {
+    // 글마다·전체 삭제 서버 액션(actions.ts deleteIntakePost·deleteAllIntakePosts)과 버튼 표시가 같이 쓴다
+    name: '초진 접수 글 지우기(글마다·전체)',
+    check: canDeleteIntake,
+    expected: directorOrManager,
   },
   {
     name: '팝업·홈 배너 수정',

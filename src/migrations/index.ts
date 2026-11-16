@@ -7,6 +7,7 @@ import * as migration_20261114_090820_intake_reply from "./20261114_090820_intak
 import * as migration_20261114_132807_audit_actions from "./20261114_132807_audit_actions";
 import * as migration_20261114_162223_treatment_programs from "./20261114_162223_treatment_programs";
 import * as migration_20261116_071035_intake_search_hashes from "./20261116_071035_intake_search_hashes";
+import * as migration_20261116_083136_intake_delete from "./20261116_083136_intake_delete";
 
 export const migrations = [
   {
@@ -53,5 +54,10 @@ export const migrations = [
     up: migration_20261116_071035_intake_search_hashes.up,
     down: migration_20261116_071035_intake_search_hashes.down,
     name: "20261116_071035_intake_search_hashes",
+  },
+  {
+    up: migration_20261116_083136_intake_delete.up,
+    down: migration_20261116_083136_intake_delete.down,
+    name: "20261116_083136_intake_delete",
   },
 ];

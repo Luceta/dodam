@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation"
 import type { AdminViewServerProps } from "payload"
 
+import { canDeleteIntake } from "@/collections/staff-access"
 import { AdminIntakeDetail } from "@/components/admin/intake-detail"
 import { getDoctors } from "@/lib/content/queries"
 import { isValidPublicId } from "@/lib/ids"
@@ -14,10 +15,11 @@ import {
 import { requireActiveStaff, StaffViewTemplate } from "./staff-view"
 
 // 초진접수 상세(PRD 11-2, 17-2): /admin/intake/{publicId}. 기본은 마스킹이고, 서버가 복호화하는 것은 두 경우뿐이다.
-// - ?view=raw: 원문 보기(이름·주민번호 앞 7자리·전화번호·기타 특이사항)
+// - ?view=raw: 원문 보기(이름·생년월일(예전 글은 주민번호 앞 7자리)·전화번호·기타 특이사항)
 // - ?view=revisions: 작성자 수정 이력 보기(수정마다 그 전 내용, 2차)
 // 화면을 열 때마다 감사 로그 한 줄을 남긴다(PRD 13-3). 원문·수정 이력은 행위(raw-view·revision-view)와 함께 먼저 남기고,
-// 기록이 실패하면 복호화하지 않고 오류 화면이 된다(PRD 18장). 접수 글 내용의 수정·삭제는 없다.
+// 기록이 실패하면 복호화하지 않고 오류 화면이 된다(PRD 18장). 접수 글 내용은 고치지 않는다.
+// 원장·관리자는 글을 지울 수 있다(사용자 요청 2026-11-16, intake-delete.tsx).
 // 병원 답변 쓰기·지우기(답변완료·답변대기)는 상세 아래 답변 상자가 한다(intake-reply.tsx).
 const actionOf = (view: unknown): IntakeAuditAction | undefined =>
   view === "raw"
@@ -74,6 +76,7 @@ export async function IntakeDetailView(props: AdminViewServerProps) {
         revisionsHref={
           found.detail.isEditedByAuthor ? `${base}?view=revisions` : undefined
         }
+        canDelete={canDeleteIntake(user)}
       />
     </StaffViewTemplate>
   )

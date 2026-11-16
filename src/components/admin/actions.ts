@@ -5,6 +5,7 @@ import { headers } from "next/headers"
 import type { Payload, PayloadRequest } from "payload"
 
 import {
+  canDeleteIntake,
   canManageStaffAccounts,
   isActiveStaff,
 } from "@/collections/staff-access"
@@ -12,6 +13,10 @@ import { isValidPublicId } from "@/lib/ids"
 import { getIntakePayload } from "@/lib/intake/access"
 import {
   clearIntakeReply,
+  DELETE_SELECTED_MAX,
+  deleteAllIntakeRequests,
+  deleteIntakeRequest,
+  deleteIntakeRequests,
   writeIntakeReply,
   type AuditActor,
 } from "@/lib/intake/admin"
@@ -102,6 +107,77 @@ export async function hashIntakeSearch(input: {
     }
   } catch {
     return { ok: false, message: "찾지 못했습니다. 다시 시도해 주세요." }
+  }
+}
+
+// 접수 글 지우기(사용자 요청 2026-11-16: Creatorlink 처럼 글마다, 또는 접수를 마감하고 처리를 마친 뒤 전체를 지운다).
+// 원장·관리자만 쓴다(canDeleteIntake). 지우면 되돌릴 수 없고, 감사 로그에는 누가·언제·몇 건만 남는다(admin.ts).
+// 공개 게시판·관리 목록은 요청마다 읽으므로 따로 캐시를 비울 것이 없다.
+const DELETE_FAILED = "지우지 못했습니다. 다시 시도해 주세요."
+
+export async function deleteIntakePost(
+  publicId: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const payload = await getIntakePayload()
+    const { user } = await payload.auth({ headers: await headers() })
+    if (!canDeleteIntake(user) || !user)
+      return { ok: false, message: "원장·관리자만 지울 수 있습니다." }
+    if (!isValidPublicId(publicId))
+      return { ok: false, message: "이미 지워진 글입니다." }
+    const deleted = await deleteIntakeRequest(
+      payload,
+      publicId,
+      auditActorOf(user),
+    )
+    return deleted
+      ? { ok: true }
+      : { ok: false, message: "이미 지워진 글입니다." }
+  } catch {
+    return { ok: false, message: DELETE_FAILED }
+  }
+}
+
+/** 목록에서 고른 글들(선택 삭제). 지운 글 수를 돌려준다 */
+export async function deleteSelectedIntakePosts(
+  publicIds: string[],
+): Promise<{ ok: true; deleted: number } | { ok: false; message: string }> {
+  try {
+    const payload = await getIntakePayload()
+    const { user } = await payload.auth({ headers: await headers() })
+    if (!canDeleteIntake(user) || !user)
+      return { ok: false, message: "원장·관리자만 지울 수 있습니다." }
+    const ids = Array.isArray(publicIds) ? publicIds.map(String) : []
+    if (ids.length === 0)
+      return { ok: false, message: "지울 글을 골라 주세요." }
+    if (ids.length > DELETE_SELECTED_MAX || !ids.every(isValidPublicId))
+      return { ok: false, message: DELETE_FAILED }
+    const deleted = await deleteIntakeRequests(payload, ids, auditActorOf(user))
+    return deleted > 0
+      ? { ok: true, deleted }
+      : { ok: false, message: "이미 지워진 글입니다." }
+  } catch {
+    return { ok: false, message: DELETE_FAILED }
+  }
+}
+
+export async function deleteAllIntakePosts(): Promise<
+  { ok: true; deleted: number } | { ok: false; message: string }
+> {
+  try {
+    const payload = await getIntakePayload()
+    const { user } = await payload.auth({ headers: await headers() })
+    if (!canDeleteIntake(user) || !user)
+      return { ok: false, message: "원장·관리자만 지울 수 있습니다." }
+    const result = await deleteAllIntakeRequests(payload, auditActorOf(user))
+    return result.ok
+      ? result
+      : {
+          ok: false,
+          message: "접수가 열려 있습니다. 접수를 마감한 뒤에 지워 주세요.",
+        }
+  } catch {
+    return { ok: false, message: DELETE_FAILED }
   }
 }
 

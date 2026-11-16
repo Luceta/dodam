@@ -27,6 +27,14 @@ export const directorOrManagerOnly: Access = ({ req }) =>
   hasStaffRole(req.user, ['director', 'manager'])
 
 /**
+ * 초진 접수 글 지우기(글마다·전체, 사용자 요청 2026-11-16: Creatorlink 처럼 접수를 마치면 지운다). 원장·관리자만.
+ * 직원은 초진접수 조회·처리만 한다(PRD 23-2 확정 30)
+ */
+export function canDeleteIntake(user: PayloadRequest['user']): boolean {
+  return hasStaffRole(user, ['director', 'manager'])
+}
+
+/**
  * 계정 추가·삭제·역할 변경·임시 비밀번호 정하기(PRD 16장: 원장만). 관리자 계정 화면·메뉴·서버 액션·role 필드 규칙이 함께 쓴다
  */
 export function canManageStaffAccounts(user: PayloadRequest['user']): boolean {

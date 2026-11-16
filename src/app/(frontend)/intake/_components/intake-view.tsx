@@ -14,18 +14,18 @@ import type {
   AuthorIntakeLockedView,
   AuthorIntakeView,
 } from "@/lib/intake/types";
-import { LOCK_MINUTES, MAX_FAILURES } from "@/lib/intake/policy";
 import { formatKstDateTime, toKstDate } from "@/lib/kst";
 import { intakeStatusLabel, intakeStatusTone } from "./status";
 
-// 초진 접수 글 비밀번호 확인과 내 글 수정 화면의 머리(PRD 11-1, 와이어프레임 IntakeViewGFix*). 삭제 버튼은 두지 않는다(PRD 13-2).
+// 초진 접수 글 비밀번호 확인과 내 글 수정 화면의 머리(PRD 11-1, 와이어프레임 IntakeViewGFix*). 머리 오른쪽에 글 삭제 버튼을 둔다(사용자 요청 2026-11-16).
 // 글은 게시판 목록 위 팝업에서 비밀번호를 받고, 맞으면 목록 자리에 내 글 수정 화면이 펼쳐진다
 // (사용자 결정 2026-11-14: 페이지 이동 없음, '내 글 보기' 단계 없음, 글은 캐시 없이 열 때마다 비밀번호).
 
 // 비밀번호 확인: 제목·상태만 보이고 작성자·본문은 없다(AuthorIntakeLockedView 에 필드가 없다).
-// 비밀글이 아니면 기타 특이사항도 보인다. 이름·주민번호·전화번호와 수정은 어느 쪽이든 비밀번호를 넣어야 한다.
-// 실패 횟수·분실 안내·오류 문구는 잠정(확인 필요 12번, 사용자 요청으로 작성 2026-11-06)이다.
-// 병원도 비밀번호를 알려 주거나 바꿀 수 없어서(관리자 화면은 읽기 전용) 분실 안내는 전화 확인으로 보낸다.
+// 비밀글은 목록에서 누르면 바로 이 창이다(제목 "비밀글입니다"). 공개글은 내용을 목록 펼침에서 이미 보고(사용자 결정 2026-11-16),
+// 작성자가 [수정]·[삭제]를 눌렀을 때만 이 창이 뜬다(제목 "글 수정"·"글 삭제"). 이름·생년월일·전화번호와 수정은 어느 쪽이든 비밀번호를 넣어야 한다.
+// 제목·칸 이름·버튼이 할 일을 말하므로 안내 문장은 두지 않는다. 실패 횟수는 틀렸을 때만 오류 문구에 붙인다(사용자 결정 2026-11-16).
+// 병원도 비밀번호를 알려 주거나 바꿀 수 없어서(관리자 화면은 읽기 전용) 분실 안내는 전화 한 줄로 늘 둔다.
 // 제출은 action 으로 받은 Server Action 이 한다. action 이 없으면(검토 화면) 확인 버튼은 type="button" 이다.
 // 잠긴 동안(lockedNotice)은 비밀번호 칸·확인 버튼을 막고 남은 시간을 보인다(사용자 결정 2026-11-14). 막혀 포커스를 받을 수 없으니
 // 문구는 늘 있는 알림 영역(aria-live)에 넣어 읽히게 한다. 서버도 그동안의 시도를 계속 막는다(password-check.ts).
@@ -38,8 +38,11 @@ function IntakeLockedView({
   action,
   pending = false,
   inDialog = false,
+  purpose = "edit",
 }: {
   view: AuthorIntakeLockedView;
+  /** 비밀번호가 맞은 뒤 갈 곳. 공개글 창의 제목(글 수정·글 삭제)을 정한다 */
+  purpose?: "edit" | "delete";
   /** 병원 대표 전화번호(getClinicInfo 의 phone). 분실 안내에 쓴다 */
   clinicPhone: string;
   /** 비밀번호 오류 문구 */
@@ -61,8 +64,10 @@ function IntakeLockedView({
       <Lock aria-hidden className="size-5 shrink-0" strokeWidth={1.5} />
       비밀글입니다
     </>
+  ) : purpose === "delete" ? (
+    "글 삭제"
   ) : (
-    "작성자 확인"
+    "글 수정"
   );
 
   const body = (
@@ -82,22 +87,7 @@ function IntakeLockedView({
           {intakeStatusLabel[view.status]}
         </StatusIndicator>
       </p>
-      {view.isSecret ? null : (
-        <dl className="mt-4 text-body">
-          <dt className="text-label text-muted-foreground">기타 특이 사항</dt>
-          <dd className="mt-1 whitespace-pre-wrap wrap-anywhere text-foreground">
-            {view.memo ?? "—"}
-          </dd>
-        </dl>
-      )}
-      <p className="mt-3 text-label text-muted-foreground">
-        {view.isSecret
-          ? null
-          : "이름·주민등록번호 앞 7자리·전화번호는 글쓴이만 비밀번호로 볼 수 있습니다. "}
-        내 글이면 글을 쓸 때 정한 비밀번호를 넣고 고칠 수 있습니다.{" "}
-        {MAX_FAILURES}번 틀리면 {LOCK_MINUTES}분 동안 입력이 막힙니다.
-      </p>
-      <form aria-label="글 비밀번호 확인" className="mt-4" action={action}>
+      <form aria-label="글 비밀번호 확인" className="mt-5" action={action}>
         <input type="hidden" name="publicId" value={view.publicId} />
         <FormField id={id} label="글 비밀번호" required error={error}>
           {/* 글마다 따로 정한 비밀번호라 저장된 사이트 비밀번호를 채우지 않게 끈다 */}
@@ -126,8 +116,7 @@ function IntakeLockedView({
           >
             {clinicPhone}
           </a>
-          )으로 전화해 주세요. 본인 확인 뒤 접수 내용을 확인해 드립니다. 같은
-          내용으로 새 글을 다시 쓰지 않으셔도 됩니다(접수는 한 분에 1건).
+          )으로 전화해 주세요.
         </p>
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           {inDialog ? (
@@ -188,11 +177,14 @@ function IntakeReplyBox({
 function IntakeEditSummary({
   view,
   headingId,
+  action,
   children,
 }: {
   view: AuthorIntakeView;
   /** 수정 화면이 열릴 때 포커스를 받는 제목의 id */
   headingId: string;
+  /** 제목 줄 오른쪽 버튼(글 삭제). 좁은 화면에서는 제목 아래 줄로 내려간다 */
+  action?: ReactNode;
   /** 제목 아래 알림(충돌 등) */
   children?: ReactNode;
 }) {
@@ -201,13 +193,16 @@ function IntakeEditSummary({
     <SiteCard className="max-w-3xl">
       {/* 팝업을 닫고 이 화면을 열면 포커스가 여기로 온다. 누르는 대상이 아니라 포커스 링은 그리지 않는다.
           스크롤로 맞출 때 고정 머리말(64px)에 가리지 않게 위 여백을 둔다 */}
-      <h2
-        id={headingId}
-        tabIndex={-1}
-        className="scroll-mt-24 font-heading text-heading text-foreground outline-none"
-      >
-        내 글 수정
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2
+          id={headingId}
+          tabIndex={-1}
+          className="scroll-mt-24 font-heading text-heading text-foreground outline-none"
+        >
+          내 글 수정
+        </h2>
+        {action}
+      </div>
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-foreground">
         <span className="min-w-0 font-medium wrap-anywhere">{view.title}</span>
         <StatusIndicator tone={intakeStatusTone[view.status]}>
