@@ -74,14 +74,16 @@ PRD 12장 데이터 모델의 타입 계약이다. 필드 이름은 PRD 표와 �
 
 | 저장 모델 | 타입 | 비고 |
 | --- | --- | --- |
-| intake-requests | `IntakeRequestStored` | 삭제하지 않는다 |
-| intake-request-revisions | `IntakeRequestRevisionStored` | 삭제하지 않는다 |
+| intake-requests | `IntakeRequestStored` | 원장·관리자가 관리 화면에서 글마다·골라서·마감 뒤 전체를 지우고, 작성자는 비밀번호 확인 뒤 자기 글을 지운다(사용자 요청 2026-11-16) |
+| intake-request-revisions | `IntakeRequestRevisionStored` | 글을 지울 때 함께 지운다 |
 | intake-rate-limits | `IntakeRateLimitStored` | IP 평문은 저장하지 않는다. 키 종류: `{publicId}.{IP HMAC}`(IP별 비밀번호 실패), `post.{publicId}`(글 전체 실패), `submit-{분}m.{IP HMAC}`(새 글 제출 창). 늘리기는 `src/lib/intake/access.ts`의 SQL 한 문장(원자적) |
 | intake-settings (Global) | `IntakeSettingsStored` | 1차에는 `isOpen` 하나 |
 | users 추가 필드 | `StaffUserExtraFields` | `name`, `role`, `isActive` |
-| audit-logs | `AuditLogStored` | 글 내용과 전화번호 해시는 넣지 않는다. 볼 때의 계정 이름·이메일(`actorName`·`actorEmail`)을 함께 남겨 계정을 지워도 기록이 남는다(사용자 결정 2026-11-07) |
+| audit-logs | `AuditLogStored` | 글 내용과 전화번호 해시는 넣지 않는다. 볼 때의 계정 이름·이메일(`actorName`·`actorEmail`)을 함께 남겨 계정을 지워도 기록이 남는다(사용자 결정 2026-11-07). 글을 지우면 `request` 연결만 비고 기록은 남는다. 글 삭제·전체 삭제·작성자 삭제 기록은 지운 글 수(`itemCount`)만 남긴다. 작성자 삭제는 계정이 없어 `actor`가 비어 있다(마이그레이션 `20261116_083136_intake_delete`) |
 
 - 암호화 대상(`name`, `residentIdFront7`, `phone`, `memo`, `previousContent`)은 `EncryptedText` 브랜드 타입이다. 평문 `string`을 그대로 대입하면 타입 오류가 난다.
+- `residentIdFront7`은 칸 이름만 그대로이고 2026-11-16부터 생년월일 6자리(YYMMDD)를 담는다(사용자 결정). 예전 글에는 앞 7자리가 남아 있어 읽는 쪽은 둘 다 받는다.
+- 관리자 찾기용 HMAC은 `phoneHash`(전체 번호), `phoneLast4Hash`(뒷자리 4자리), `birthDateHash`(주민등록번호 앞 6자리)다(사용자 요청 2026-11-16). 뒤의 두 칸은 마이그레이션 `20261116_071035_intake_search_hashes`로 생기고, 그 전 글은 뒷자리·생년월일로 처음 찾을 때 `listAdminIntakes`가 채운다. 따로 채우는 명령은 없다.
 - `PublicId`도 브랜드 타입이다. `isValidPublicId`를 거친 값만 `PublicId`가 된다.
 
 ## 응답 타입
@@ -91,7 +93,7 @@ PRD 12장 데이터 모델의 타입 계약이다. 필드 이름은 PRD 표와 �
 | 응답 | 타입 | 담는 것 |
 | --- | --- | --- |
 | 공개 접수 목록 한 줄 | `PublicIntakeListItem` | `publicId`, 제목, 가린 작성자, 작성일, 상태, 비밀글 여부 |
-| 글 보기 1단계(비밀번호 확인 전) | `AuthorIntakeLockedView` | `publicId`, 제목, 상태 |
+| 글 보기 1단계(비밀번호 확인 전) | `AuthorIntakeLockedView` | `publicId`, 제목, 상태. 공개글이면 펼친 칸에 보일 희망 의사·기타 특이 사항·병원 답변도 담는다(비밀글은 담지 않음, 사용자 결정 2026-11-16) |
 | 글 보기 2단계(확인 후) | `AuthorIntakeView` | 본인 글의 복호화한 내용. 캐시 금지 |
 | 어드민 목록 한 줄 | `AdminIntakeListItem` | 마스킹한 이름·전화번호 |
 | 어드민 상세(기본) | `AdminIntakeDetail` | 마스킹한 값, 동의 정보 |
