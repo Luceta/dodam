@@ -1,10 +1,10 @@
 "use client"
 
-import { useEffect, useId, useRef, useState } from "react"
+import { useId } from "react"
 
 import { Button } from "@/components/site/button"
 
-import { AdminConfirm, AdminPopup, type PopupCloseReason } from "./admin-popup"
+import { AdminConfirm, AdminPopup, useAnchoredPopup } from "./admin-popup"
 import { rawButtonDisabled } from "./content-save"
 
 // 의료진·상담진 한 사람 줄의 오른쪽 위 × 버튼(사용자 결정 2026-11-14: 퇴사·교체 대비).
@@ -27,22 +27,17 @@ function PersonRemoveButton({
   registerRef?: (element: HTMLButtonElement | null) => (() => void) | void
   onRemove: () => void
 }) {
-  const [asking, setAsking] = useState(false)
-  const buttonRef = useRef<HTMLButtonElement | null>(null)
-  const cancelRef = useRef<HTMLButtonElement>(null)
+  // 확인 창 상태(열면 취소로 포커스, 닫으면 × 버튼으로 복귀)는 공용 훅이 맡는다
+  const {
+    open: asking,
+    setOpen: setAsking,
+    openerRef: buttonRef,
+    cancelRef,
+    close,
+    dismiss,
+  } = useAnchoredPopup()
   const popupId = useId()
   const titleId = useId()
-
-  // 확인 창을 열면 포커스를 창 안(취소)으로 옮긴다(intake-notice-box.tsx 와 같다)
-  useEffect(() => {
-    if (asking) cancelRef.current?.focus()
-  }, [asking])
-
-  function close(reason?: PopupCloseReason) {
-    setAsking(false)
-    // 바깥을 눌러 닫았으면 누른 곳에 포커스를 둔다
-    if (reason !== "outside") buttonRef.current?.focus()
-  }
 
   return (
     <div className="relative shrink-0">
@@ -104,7 +99,7 @@ function PersonRemoveButton({
                 <Button
                   type="button"
                   onClick={() => {
-                    setAsking(false)
+                    dismiss()
                     onRemove()
                   }}
                 >

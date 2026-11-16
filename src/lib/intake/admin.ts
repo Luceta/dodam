@@ -1,16 +1,18 @@
 import "server-only"
 
-import type { Payload, PayloadRequest } from "payload"
+import { sql } from "@payloadcms/db-postgres"
+import type { CollectionSlug, Payload, PayloadRequest, Where } from "payload"
 
+import {
+  transactionDb,
+  withTransaction,
+  type TransactionReq,
+} from "../db-transaction"
 import { isoDateTime } from "../kst"
 import { staffRoles, type StaffRole } from "../staff"
 import { intakeFilterWhere, type IntakeFilter } from "./admin-filter"
-import {
-  decryptField,
-  encryptField,
-  hashBirthDate,
-  hashPhoneLast4,
-} from "./protect"
+import { postRateLimitKey, rateLimitKeyPrefix } from "./password-check"
+import { decryptField, encryptField } from "./protect"
 import type {
   AdminIntakeDetail,
   AdminIntakeListItem,
@@ -37,28 +39,26 @@ export type AuditActor = {
   role?: string | null
 }
 
-/** 이 파일이 남기는 감사 로그 행위(audit-logs action). 비우면 1차의 상세(마스킹) 열람이다 */
-export type IntakeAuditAction =
-  "raw-view" | "revision-view" | "status-change" | "delete" | "bulk-delete"
-
-type TransactionReq = Partial<PayloadRequest>
-
-/** 한 트랜잭션 안에서 run 을 하고, 오류가 나면 모두 되돌린다 */
-async function inTransaction<T>(
-  payload: Payload,
-  run: (req: TransactionReq) => Promise<T>,
-): Promise<T> {
-  const transactionID = await payload.db.beginTransaction()
-  if (transactionID === null) return run({})
-  try {
-    const result = await run({ transactionID })
-    await payload.db.commitTransaction(transactionID)
-    return result
-  } catch (error) {
-    await payload.db.rollbackTransaction(transactionID).catch(() => {})
-    throw error
+/** 감사 로그에 남길 사람을 로그인한 계정에서 만든다(볼 때의 역할 포함). 뷰와 Server Action 이 같이 쓴다 */
+export function auditActorOf(
+  user: NonNullable<PayloadRequest["user"]>,
+): AuditActor {
+  return {
+    id: Number(user.id),
+    name: typeof user.name === "string" ? user.name : null,
+    email: user.email,
+    role: typeof user.role === "string" ? user.role : null,
   }
 }
+
+/** 이 파일이 남기는 감사 로그 행위(audit-logs action). 비우면 1차의 상세(마스킹) 열람이다 */
+export type IntakeAuditAction =
+  | "raw-view"
+  | "revision-view"
+  | "status-change"
+  | "delete"
+  | "bulk-delete"
+  | "author-delete"
 
 const decrypt = (value: unknown) =>
   value ? decryptField(String(value) as EncryptedText) : ""
@@ -90,8 +90,6 @@ export async function listAdminIntakes(
   totalPages: number
   totalDocs: number
 }> {
-  if (filter.phoneLast4Hash || filter.birthDateHash)
-    await fillIntakeSearchHashes(payload)
   const samePhoneHash = filter.samePhoneAs
     ? await phoneHashOf(payload, filter.samePhoneAs)
     : undefined
@@ -167,39 +165,6 @@ async function phoneHashOf(
   return docs[0]?.phoneHash ? String(docs[0].phoneHash) : null
 }
 
-/**
- * 뒷자리·생년월일 찾기 칸(사용자 요청 2026-11-16)이 생기기 전 글은 해시가 비어 있다.
- * 그 조건으로 찾기 전에 빈 글을 원문에서 채운다. 한 번 채우면 빈 글이 없어 색인 조회 한 번으로 끝난다.
- * 해시 두 칸만 바꾸고 글 내용·수정 횟수·처리 상태는 그대로 둔다. 원문은 메모리에서만 쓰고 남기지 않는다
- */
-async function fillIntakeSearchHashes(payload: Payload): Promise<void> {
-  const { docs } = await payload.find({
-    collection: "intake-requests",
-    where: {
-      or: [
-        { phoneLast4Hash: { exists: false } },
-        { birthDateHash: { exists: false } },
-      ],
-    },
-    pagination: false,
-    depth: 0,
-    overrideAccess: true,
-    select: { phone: true, residentIdFront7: true },
-  })
-  for (const doc of docs) {
-    await payload.update({
-      collection: "intake-requests",
-      id: doc.id,
-      data: {
-        phoneLast4Hash: hashPhoneLast4(decrypt(doc.phone)),
-        birthDateHash: hashBirthDate(decrypt(doc.residentIdFront7)),
-      },
-      depth: 0,
-      overrideAccess: true,
-    })
-  }
-}
-
 const statusOf = (value: unknown): IntakeStatus =>
   value === "answered" ? "answered" : "waiting"
 
@@ -231,6 +196,7 @@ export async function getAdminDetail(
     detail: {
       publicId,
       title: String(doc.title),
+      isSecret: doc.isSecret !== false,
       maskedName: maskAdminName(decrypt(doc.name)),
       maskedResidentIdFront7: "******",
       maskedPhone: maskPhone(decrypt(doc.phone)),
@@ -273,7 +239,7 @@ export async function writeIntakeReply(
   actor: AuditActor,
   body: string,
 ): Promise<boolean> {
-  return inTransaction(payload, async (req) => {
+  return withTransaction(payload, async (req) => {
     const doc = await findRequest(payload, publicId, req)
     if (!doc) return false
     await payload.update({
@@ -290,7 +256,12 @@ export async function writeIntakeReply(
         status: "answered",
       },
     })
-    await recordIntakeView(payload, actor, Number(doc.id), "status-change", req)
+    await writeAudit(payload, {
+      actor,
+      action: "status-change",
+      request: Number(doc.id),
+      req,
+    })
     return true
   })
 }
@@ -301,7 +272,7 @@ export async function clearIntakeReply(
   publicId: PublicId,
   actor: AuditActor,
 ): Promise<boolean> {
-  return inTransaction(payload, async (req) => {
+  return withTransaction(payload, async (req) => {
     const doc = await findRequest(payload, publicId, req)
     if (!doc) return false
     await payload.update({
@@ -318,7 +289,12 @@ export async function clearIntakeReply(
         status: "waiting",
       },
     })
-    await recordIntakeView(payload, actor, Number(doc.id), "status-change", req)
+    await writeAudit(payload, {
+      actor,
+      action: "status-change",
+      request: Number(doc.id),
+      req,
+    })
     return true
   })
 }
@@ -383,19 +359,33 @@ export async function getAdminRevisions(
 
 /**
  * 감사 로그 한 줄(PRD 13-3·18장, F032): 시각·계정·볼 때의 역할·행위·글 id. 글 내용·전화번호 해시는 넣지 않는다.
- * action 을 비우면 1차의 상세(마스킹) 열람이다. req 를 넘기면 부르는 쪽 트랜잭션 안에서 남긴다
+ * action 을 비우면 1차의 상세(마스킹) 열람이다. actor 가 "author" 면 계정 없이 행위만 남긴다(작성자 수정·삭제).
+ * req 를 넘기면 부르는 쪽 트랜잭션 안에서 남긴다
  */
-export async function recordIntakeView(
+export async function writeAudit(
   payload: Payload,
-  actor: AuditActor,
-  requestId: number | null,
-  action?: IntakeAuditAction,
-  req?: TransactionReq,
-  itemCount?: number,
-) {
-  const role = staffRoles.includes(actor.role as StaffRole)
-    ? (actor.role as StaffRole)
-    : undefined
+  entry: {
+    actor: AuditActor | "author"
+    action?: IntakeAuditAction
+    /** 글의 내부 id. 지운 글·전체 삭제 기록은 비운다 */
+    request?: number | null
+    /** 글 삭제·전체 삭제에서 지운 글 수 */
+    itemCount?: number
+    req?: TransactionReq
+  },
+): Promise<void> {
+  const { actor, action, request = null, itemCount, req } = entry
+  const who =
+    actor === "author"
+      ? {}
+      : {
+          actor: actor.id,
+          actorName: actor.name ?? "",
+          actorEmail: actor.email ?? "",
+          actorRole: staffRoles.includes(actor.role as StaffRole)
+            ? (actor.role as StaffRole)
+            : undefined,
+        }
   await payload.create({
     collection: "audit-logs",
     overrideAccess: true,
@@ -403,15 +393,37 @@ export async function recordIntakeView(
     req,
     data: {
       occurredAt: new Date().toISOString(),
-      actor: actor.id,
-      actorName: actor.name ?? "",
-      actorEmail: actor.email ?? "",
-      actorRole: role,
+      ...who,
       action,
-      request: requestId,
+      request,
       itemCount,
     },
   })
+}
+
+/** 조건으로 여러 건 지우기. Payload 는 문서별 실패를 던지지 않고 errors 에 모으므로, 하나라도 실패하면 던져 트랜잭션을 되돌린다 */
+async function deleteWhere(
+  payload: Payload,
+  collection: CollectionSlug,
+  where: Where,
+  req: TransactionReq,
+): Promise<void> {
+  const { errors } = await payload.delete({
+    collection,
+    where,
+    overrideAccess: true,
+    depth: 0,
+    req,
+  })
+  if (errors.length > 0) {
+    // Payload 의 문서별 실패는 일반 객체다. 공개해도 되는 메시지(isPublic)만 원인으로 남긴다
+    const [first] = errors
+    throw new Error(`${collection} ${errors.length}건을 지우지 못했습니다.`, {
+      cause: new Error(
+        first.isPublic ? first.message : "문서별 삭제 실패(사유 비공개)",
+      ),
+    })
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -436,55 +448,45 @@ export async function deleteIntakeRequests(
 ): Promise<number> {
   const unique = [...new Set(publicIds)]
   if (unique.length === 0) return 0
-  return inTransaction(payload, async (req) => {
-    const { docs } = await payload.find({
-      collection: "intake-requests",
-      where: { publicId: { in: unique } },
-      pagination: false,
-      depth: 0,
-      overrideAccess: true,
-      select: { publicId: true },
+  return withTransaction(payload, async (req) => {
+    // 글 행을 먼저 잠그고, 잠근 결과로 지울 글과 건수를 정한다(2026-11-16 리뷰).
+    // - 작성자 수정(requests.ts)은 같은 행을 잡고 이력을 넣으므로, 잠그지 않으면 고치기 전 내용이 남을 수 있다
+    // - 같은 글을 동시에 지우면 늦은 쪽은 잠금을 기다린 뒤 0건을 보고 기록도 남기지 않는다
+    // - id 순서로 잠가 전체 삭제와 겹쳐도 교착이 생기지 않는다
+    const db = await transactionDb(payload, req)
+    const locked = await db.execute(sql`
+      SELECT id, public_id FROM intake_requests
+      WHERE public_id IN (${sql.join(
+        unique.map((publicId) => sql`${publicId}`),
+        sql`, `,
+      )})
+      ORDER BY id FOR UPDATE`)
+    const rows = locked.rows as { id: number | string; public_id: string }[]
+    if (rows.length === 0) return 0
+    await writeAudit(payload, {
+      actor,
+      action: actor === "author" ? "author-delete" : "delete",
+      itemCount: rows.length,
       req,
     })
-    if (docs.length === 0) return 0
-    if (actor === "author") {
-      await payload.create({
-        collection: "audit-logs",
-        overrideAccess: true,
-        depth: 0,
-        req,
-        data: {
-          occurredAt: new Date().toISOString(),
-          action: "author-delete",
-          itemCount: docs.length,
-        },
-      })
-    } else {
-      await recordIntakeView(payload, actor, null, "delete", req, docs.length)
-    }
-    const ids = docs.map((doc) => doc.id)
-    await payload.delete({
-      collection: "intake-request-revisions",
-      where: { request: { in: ids } },
-      overrideAccess: true,
+    const ids = rows.map((row) => Number(row.id))
+    await deleteWhere(
+      payload,
+      "intake-request-revisions",
+      { request: { in: ids } },
       req,
-    })
-    // 비밀번호 시도 기록의 키는 "{publicId}.{IP HMAC}"·"post.{publicId}"다
-    await payload.delete({
-      collection: "intake-rate-limits",
-      where: {
-        or: docs.map((doc) => ({ key: { like: String(doc.publicId) } })),
-      },
-      overrideAccess: true,
-      req,
-    })
-    await payload.delete({
-      collection: "intake-requests",
-      where: { id: { in: ids } },
-      overrideAccess: true,
-      req,
-    })
-    return docs.length
+    )
+    // 비밀번호 시도 기록(password-check.ts 의 키 모양). Payload 의 like 는 부분 일치라
+    // (publicId 의 _ 도 와일드카드) 정확한 키·접두사로 SQL 로 지운다
+    const keyMatches = rows.flatMap(({ public_id: publicId }) => [
+      sql`key = ${postRateLimitKey(publicId)}`,
+      sql`starts_with(key, ${rateLimitKeyPrefix(publicId)})`,
+    ])
+    await db.execute(
+      sql`DELETE FROM intake_rate_limits WHERE ${sql.join(keyMatches, sql` OR `)}`,
+    )
+    await deleteWhere(payload, "intake-requests", { id: { in: ids } }, req)
+    return rows.length
   })
 }
 
@@ -502,13 +504,16 @@ export type DeleteAllResult =
 
 /**
  * 접수 글 전체를 지운다. 접수가 마감된 상태에서만 한다(Creatorlink 처럼 마감 → 처리 → 전체 삭제 → 다시 열기).
- * 마감 여부는 지우는 트랜잭션 안에서 다시 읽는다. 새 글 제출 창 기록("submit-")은 IP 기준이라 남긴다
+ * 마감 여부는 지우는 트랜잭션 안에서 설정 행을 잠근 뒤 읽는다(같은 순간의 "접수 열기"는 이 트랜잭션이 끝난 뒤에 저장된다).
+ * 새 글 제출 창 기록("submit-")은 IP 기준이라 남긴다
  */
 export async function deleteAllIntakeRequests(
   payload: Payload,
   actor: AuditActor,
 ): Promise<DeleteAllResult> {
-  return inTransaction(payload, async (req) => {
+  return withTransaction(payload, async (req) => {
+    const db = await transactionDb(payload, req)
+    await db.execute(sql`SELECT id FROM intake_settings FOR UPDATE`)
     const settings = await payload.findGlobal({
       slug: "intake-settings",
       depth: 0,
@@ -516,31 +521,33 @@ export async function deleteAllIntakeRequests(
       req,
     })
     if (settings.isOpen !== false) return { ok: false, reason: "open" }
-    const { totalDocs } = await payload.count({
-      collection: "intake-requests",
-      overrideAccess: true,
+    // 글 행을 모두 id 순서로 잠근 뒤(글 하나 지우기와 같은 이유·같은 순서) 잠근 수로 기록한다
+    const locked = await db.execute(
+      sql`SELECT id FROM intake_requests ORDER BY id FOR UPDATE`,
+    )
+    // 잠근 글만 지운다. 잠근 뒤 들어온 글(마감 직전 열림을 확인하고 제출된 글)은 다음 전체 삭제까지 남고, 기록 건수와 지운 건수가 같다
+    const ids = (locked.rows as { id: number | string }[]).map((row) =>
+      Number(row.id),
+    )
+    await writeAudit(payload, {
+      actor,
+      action: "bulk-delete",
+      itemCount: ids.length,
       req,
     })
-    await recordIntakeView(payload, actor, null, "bulk-delete", req, totalDocs)
-    const all = { id: { exists: true } }
-    await payload.delete({
-      collection: "intake-request-revisions",
-      where: all,
-      overrideAccess: true,
-      req,
-    })
-    await payload.delete({
-      collection: "intake-rate-limits",
-      where: { key: { not_like: "submit-" } },
-      overrideAccess: true,
-      req,
-    })
-    await payload.delete({
-      collection: "intake-requests",
-      where: all,
-      overrideAccess: true,
-      req,
-    })
-    return { ok: true, deleted: totalDocs }
+    if (ids.length > 0) {
+      await deleteWhere(
+        payload,
+        "intake-request-revisions",
+        { request: { in: ids } },
+        req,
+      )
+    }
+    await db.execute(
+      sql`DELETE FROM intake_rate_limits WHERE NOT starts_with(key, 'submit-')`,
+    )
+    if (ids.length > 0)
+      await deleteWhere(payload, "intake-requests", { id: { in: ids } }, req)
+    return { ok: true, deleted: ids.length }
   })
 }

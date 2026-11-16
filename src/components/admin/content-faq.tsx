@@ -47,6 +47,8 @@ const questionText = (faq: EditableFaq) => faq.question.trim() || "새 질문"
 
 function AdminContentFaq({ faqs: initialFaqs }: { faqs: readonly AdminFaq[] }) {
   const [faqs, setFaqs] = useState(() => toEditableFaqs(initialFaqs))
+  // 삭제로 뺀 기존 질문 id(의료진 화면과 같다). 저장하지 않은 새 질문은 id 가 없어 담지 않는다
+  const deletedIds = useRef(new Set<number>())
   const [problem, setProblem] = useState<FaqProblem | null>(null)
   const { saving, state: saveState, run: runSave, reset } = useContentSave()
   const focusLater = usePendingFocus(saving)
@@ -82,6 +84,8 @@ function AdminContentFaq({ faqs: initialFaqs }: { faqs: readonly AdminFaq[] }) {
 
   function remove(key: string) {
     const target = focusAfterFaqRemove(faqs, key)
+    const removedId = faqs.find((faq) => faq.key === key)?.id
+    if (removedId !== undefined) deletedIds.current.add(removedId)
     setFaqs((current) => removeFaq(current, key))
     if (problem?.key === key) setProblem(null)
     reset()
@@ -103,9 +107,12 @@ function AdminContentFaq({ faqs: initialFaqs }: { faqs: readonly AdminFaq[] }) {
       return
     }
     const input = toFaqSaveInput(faqs)
-    runSave(() => saveFaqs(input), {
-      onSuccess: (result) =>
-        setFaqs((current) => applySavedFaqs(current, result.faqs)),
+    const deleted = [...deletedIds.current]
+    runSave(() => saveFaqs(input, deleted), {
+      onSuccess: (result) => {
+        deleted.forEach((id) => deletedIds.current.delete(id))
+        setFaqs((current) => applySavedFaqs(current, result.faqs))
+      },
       onSettled: () => {
         focusLater(() => saveButton.current?.focus())
       },

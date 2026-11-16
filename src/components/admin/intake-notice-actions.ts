@@ -1,6 +1,7 @@
 "use server"
 
 import { headers } from "next/headers"
+import { logActionError } from "@/lib/action-log"
 import type { Payload, PayloadRequest } from "payload"
 
 import { isActiveStaff } from "@/collections/staff-access"
@@ -49,8 +50,9 @@ async function isIntakeNotice(payload: Payload, user: User, id: number) {
 export async function saveIntakeNotice(
   input: unknown,
 ): Promise<NoticeActionResult> {
+  let auth: Awaited<ReturnType<typeof requireStaff>> = null
   try {
-    const auth = await requireStaff()
+    auth = await requireStaff()
     if (!auth) return { ok: false, message: DENIED }
     const parsed = parseNoticeInput(input)
     if (!parsed.ok) return { ok: false, message: parsed.message }
@@ -85,7 +87,8 @@ export async function saveIntakeNotice(
       depth: 0,
     })
     return { ok: true }
-  } catch {
+  } catch (error) {
+    logActionError(auth?.payload, "초진접수 공지 저장", error)
     return { ok: false, message: FAILED }
   }
 }
@@ -93,8 +96,9 @@ export async function saveIntakeNotice(
 export async function deleteIntakeNotice(
   id: unknown,
 ): Promise<NoticeActionResult> {
+  let auth: Awaited<ReturnType<typeof requireStaff>> = null
   try {
-    const auth = await requireStaff()
+    auth = await requireStaff()
     if (!auth) return { ok: false, message: DENIED }
     if (!isDocId(id)) return { ok: false, message: "입력값을 확인해 주세요." }
     const { payload, user } = auth
@@ -109,7 +113,8 @@ export async function deleteIntakeNotice(
       depth: 0,
     })
     return { ok: true }
-  } catch {
+  } catch (error) {
+    logActionError(auth?.payload, "초진접수 공지 삭제", error)
     return { ok: false, message: "지우지 못했습니다. 다시 시도해 주세요." }
   }
 }

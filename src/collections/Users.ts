@@ -99,15 +99,15 @@ export const Users: CollectionConfig = {
     ],
     beforeDelete: [
       async ({ id, req }) => {
-        const target = await req.payload
-          .findByID({
-            collection: 'users',
-            id,
-            overrideAccess: true,
-            depth: 0,
-            req,
-          })
-          .catch(() => null)
+        // 없으면 던지지 않고 null(던지면 Payload 가 트랜잭션을 끝내 뒤의 삭제가 트랜잭션 밖에서 저장된다)
+        const target = await req.payload.findByID({
+          collection: 'users',
+          id,
+          overrideAccess: true,
+          depth: 0,
+          disableErrors: true,
+          req,
+        })
         if (
           target &&
           wouldRemoveLastDirector({

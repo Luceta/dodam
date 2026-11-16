@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { logActionError } from "@/lib/action-log";
 import { getDoctors, getIntakeCopy } from "@/lib/content/queries";
 import {
   createCounterStore,
@@ -74,8 +75,9 @@ export async function submitNewIntake(
       { ...result.input, password: result.input.password ?? "" },
       new Date(),
     );
-  } catch {
-    // 원인은 서버 오류 로그에 남지만 입력값은 담지 않는다(createIntakeRequest 의 오류 문구)
+  } catch (error) {
+    // 원인(오류 종류)만 서버 로그에 남기고 입력값은 담지 않는다
+    logActionError(payload, "접수 글 저장", error);
     return {
       status: "failed",
       draft: { title, name, residentIdFront7, phone, memo, isSecret },

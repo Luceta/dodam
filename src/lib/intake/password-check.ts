@@ -58,9 +58,14 @@ const postRule: CounterRule = {
 let dummyHash: Promise<string> | undefined
 const getDummyHash = () => (dummyHash ??= hashPassword("dummy-password"))
 
+/** 접속 IP 별 시도 제한 키의 앞부분(그 글의 IP 별 키를 모두 지울 때 쓴다) */
+export function rateLimitKeyPrefix(publicId: string): string {
+  return `${publicId}.`
+}
+
 /** 접속 IP 별 시도 제한 키. IP 원문은 저장하지 않는다 */
 export function rateLimitKey(publicId: string, ip: string): string {
-  return `${publicId}.${hashIp(ip)}`
+  return `${rateLimitKeyPrefix(publicId)}${hashIp(ip)}`
 }
 
 /** 잠긴 키 중 늦게 풀리는 시각으로 "locked" 결과를 만든다 */

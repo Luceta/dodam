@@ -407,11 +407,16 @@ export async function getHospitalInfo() {
 - **클라이언트 컴포넌트 안에서는 정의할 수 없다.** `"use server"` 파일에서 import해 쓰거나 prop으로 받는다.
 - 호출: `<form action={...}>`, `<button formAction={...}>`, 이벤트 핸들러, `useEffect`.
 - 내부적으로 `POST`로만 호출된다. **UI를 거치지 않고 직접 POST로도 호출될 수 있으므로 함수마다 인증·권한을 확인한다.**
-- 클라이언트는 Server Function을 **하나씩 순서대로** 보낸다. 병렬 데이터 조회 용도로 쓰지 않는다.
+- 클라이언트는 Server Function을 **하나씩 순서대로** 보낸다. 병렬 데이터 조회 용도로 쓰지 않는다. 읽기만 하는 조회는 GET Route Handler 로 둔다(예: `/intake/preview/[publicId]`).
 - 진행 상태 표시는 `useActionState`의 `pending`을 쓴다. 제출 버튼을 별도 컴포넌트로 뺄 때는 React의 `useFormStatus`(`react-dom`)도 쓸 수 있다(그 컴포넌트가 `<form>` 안에 렌더링되어야 한다).
 - 변경 후: `refresh()`(화면만 새로 고침), `revalidateTag`/`updateTag`/`revalidatePath`(캐시 무효화), `redirect()`.
 - `redirect()`는 예외를 던지므로 **뒤의 코드는 실행되지 않는다.** 재검증은 `redirect()` 전에 한다.
 - Server Action에서 쿠키를 설정·삭제하면 현재 페이지와 레이아웃이 서버에서 다시 렌더링된다.
+
+- 이 프로젝트의 서버 쪽 공통 규칙(2026-11-16 리뷰 반영):
+  - 여러 쓰기를 묶을 때는 `src/lib/db-transaction.ts` 의 `withTransaction` 하나만 쓴다. 트랜잭션을 못 열면 던지고, `run` 이 `{ ok: false }` 를 돌려주거나 던지면 되돌린다. 원시 SQL(잠금·조건부 UPDATE)은 `transactionDb(payload, req)` 로 같은 트랜잭션 안에서 돌린다.
+  - 액션의 `catch` 에서 실패를 돌려주기 전에 `src/lib/action-log.ts` 의 `logActionError` 로 남긴다. DB 드라이버 오류 메시지에는 쿼리 값이 실리므로 우리가 던진 순수 `Error` 만 메시지를 남기고, 그 밖에는 오류 종류와 pg 코드만 남긴다. `console.error(error)` 처럼 원본을 찍지 않는다.
+  - 화면까지 오류를 던지지 않는다(게시판 전체가 `error.tsx` 가 된다). 결과(`{ status: "failed" }` 등)로 돌려주고 폼 안에 안내한다.
 
 출처: `01-getting-started/07-mutating-data.md`, `02-guides/forms.md`
 

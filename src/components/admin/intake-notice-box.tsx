@@ -15,7 +15,12 @@ import { FieldError, FormField } from "@/components/site/form-field"
 import { Input, Textarea } from "@/components/site/input"
 import { LoadingSpinner } from "@/components/site/loading-spinner"
 
-import { AdminConfirm, AdminPopup, type PopupCloseReason } from "./admin-popup"
+import {
+  AdminConfirm,
+  AdminPopup,
+  type PopupCloseReason,
+  usePendingFocus,
+} from "./admin-popup"
 import { deleteIntakeNotice, saveIntakeNotice } from "./intake-notice-actions"
 import {
   parseNoticeInput,
@@ -53,7 +58,8 @@ function IntakeNoticeBox({
   const titleRef = useRef<HTMLInputElement>(null)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
   const cancelDeleteRef = useRef<HTMLButtonElement>(null)
-  const focusAfterPending = useRef(false)
+  // 저장·삭제하는 동안 버튼이 disabled 라 focus 가 안 걸린다. 끝난 뒤 옮긴다
+  const focusLater = usePendingFocus(pending)
 
   const editorKey = editor ? (editor.id ?? "new") : null
   useEffect(() => {
@@ -74,14 +80,6 @@ function IntakeNoticeBox({
       else writeRef.current?.focus()
     })
   }
-
-  // 저장·삭제하는 동안 버튼이 disabled 라 focus 가 안 걸린다. 끝난 뒤 옮긴다
-  useEffect(() => {
-    if (focusAfterPending.current && !pending) {
-      focusAfterPending.current = false
-      restoreFocus()
-    }
-  }, [pending])
 
   function openEditor(next: Editor, opener: HTMLElement) {
     openerRef.current = opener
@@ -118,7 +116,7 @@ function IntakeNoticeBox({
       }
       setEditor(null)
       setFormError(null)
-      focusAfterPending.current = true
+      focusLater(restoreFocus)
       router.refresh()
     })
   }
@@ -147,7 +145,7 @@ function IntakeNoticeBox({
       }))
       setDeleting(null)
       if (!result.ok) setListError(result.message)
-      focusAfterPending.current = true
+      focusLater(restoreFocus)
       router.refresh()
     })
   }

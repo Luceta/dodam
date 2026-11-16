@@ -3,11 +3,14 @@
 import { headers } from "next/headers"
 import type { Payload, PayloadRequest } from "payload"
 
+import { logActionError } from "@/lib/action-log"
 import { getContentPayload } from "@/lib/content/payload-client"
+import { lockInTransaction, withTransaction } from "@/lib/db-transaction"
 import type { CareerCategory } from "@/lib/content/types"
 
 import {
   checkDoctorRooms,
+  keptDoctorRooms,
   mergeCounselorCareers,
   parseCounselors,
   parseDoctors,
@@ -15,6 +18,7 @@ import {
   parseFaqItems,
   parseProgramItems,
   planFaqSave,
+  parseDocIds,
   planStaffSave,
 } from "./content-input"
 import { canUseContentScreen, type ContentScreen } from "./content-roles"
@@ -56,6 +60,16 @@ async function requireScreen(screen: ContentScreen): Promise<Auth | null> {
   return { payload, user }
 }
 
+/**
+ * 통째 저장을 화면마다 하나씩 차례로 돌리는 잠금 키(트랜잭션이 끝날 때 풀린다). 두 관리자가 같은 화면을 동시에 저장하면
+ * 뒤의 저장은 앞의 저장이 끝난 뒤의 DB 를 읽는다. 진료실 검사가 서로의 새 원장을 보고, 같은 행을 반대 순서로 고쳐 생기던 교착도 없다
+ */
+const CONTENT_SAVE_LOCK = {
+  doctors: 72_011_080,
+  counselors: 72_011_081,
+  faq: 72_011_082,
+} as const
+
 /** 화면이 넘긴 media id 가 모두 있는지 */
 async function allMediaExist(
   payload: Payload,
@@ -70,44 +84,6 @@ async function allMediaExist(
     req,
   })
   return totalDocs === unique.length
-}
-
-/**
- * 트랜잭션 하나로 묶어 실행한다. fn 이 { ok: false } 를 돌려주거나 던지면 되돌리고, 아니면 커밋한다.
- * Local API 에 같은 req(transactionID)를 넘기면 Payload 는 자기 트랜잭션을 따로 열지 않고 이 트랜잭션에 쓴다.
- * 저장 하나가 실패하면 Payload 가 그 자리에서 트랜잭션을 되돌린다(killTransaction). 여기서 다시 되돌려도 무해하다.
- */
-async function inTransaction<R extends ContentSaveResult>(
-  auth: Auth,
-  fn: (
-    req: Partial<PayloadRequest>,
-  ) => Promise<R | { ok: false; message: string }>,
-): Promise<R | { ok: false; message: string }> {
-  const { payload, user } = auth
-  const transactionID = await payload.db.beginTransaction().catch(() => null)
-  // 트랜잭션을 열 수 없으면 반쯤 저장될 수 있으므로 저장하지 않는다
-  if (transactionID == null) return { ok: false, message: FAILED }
-  const req: Partial<PayloadRequest> = { transactionID, user }
-  try {
-    const result = await fn(req)
-    if (result.ok) await payload.db.commitTransaction(transactionID)
-    else await payload.db.rollbackTransaction(transactionID)
-    return result
-  } catch (error) {
-    await payload.db.rollbackTransaction(transactionID).catch(() => {})
-    throw error
-  }
-}
-
-function logFailure(
-  payload: Payload | undefined,
-  what: string,
-  error: unknown,
-) {
-  // 입력값은 남기지 않는다(오류 종류만)
-  payload?.logger.error(
-    `${what} 저장 실패: ${error instanceof Error ? error.name : "알 수 없는 오류"}`,
-  )
 }
 
 // ---------------------------------------------------------------------------
@@ -148,7 +124,7 @@ export async function saveFacilityGallery(
     })
     return { ok: true }
   } catch (error) {
-    logFailure(auth?.payload, "내부시설", error)
+    logActionError(auth?.payload, "내부시설 저장", error)
     return { ok: false, message: FAILED }
   }
 }
@@ -210,13 +186,15 @@ async function nextStaffOrder(
 
 /**
  * 원장 목록을 통째로 저장한다(이름·사진·진료 요일). 지금 DB 의 원장과 대조해
- * 목록에서 빠진 원장은 지우고(완전 삭제, 사용자 결정 2026-11-14), id 없는 줄은 새 원장으로 만든다.
+ * 화면에서 × 로 뺀 원장(deletedIds)은 지우고(완전 삭제, 사용자 결정 2026-11-14), id 없는 줄은 새 원장으로 만든다.
  * 진료실은 1·2·3 고정이라 기존 원장의 진료실은 바꾸지 않고, 새 원장은 비어 있는 진료실에 넣는다.
  * 원장의 표시 순서는 진료실 번호와 같다(지우고 새로 넣어도 같은 자리에 보인다).
  * 지운 원장의 번역서 연결은 함께 빠진다(books 관계 ON DELETE CASCADE). 사진 media 문서는 지우지 않는다
  */
 export async function saveDoctors(
   doctors: DoctorSaveRow[],
+  /** 화면에서 × 로 뺀 기존 원장 id. 여기 있는 원장만 지운다(목록에 없다고 지우지 않는다) */
+  deletedIds: number[],
 ): Promise<StaffSaveResult> {
   let auth: Auth | null = null
   try {
@@ -225,76 +203,95 @@ export async function saveDoctors(
     const parsed = parseDoctors(doctors)
     if (!parsed.ok) return parsed
     const { payload, user } = auth
-    return await inTransaction<StaffSaveResult>(auth, async (req) => {
-      const current = await readStaffOfKind(payload, "doctor", req)
-      const plan = planStaffSave([...current.keys()], parsed.value, "원장")
-      if (!plan.ok) return plan
-      const { creates, updates, deletes } = plan.value
-      const roomProblem = checkDoctorRooms(
-        updates.map(({ id }) => current.get(id)?.roomNumber ?? null),
-        creates.map(({ roomNumber }) => roomNumber ?? 0),
-      )
-      if (roomProblem) return { ok: false, message: roomProblem }
-      if (
-        !(await allMediaExist(
-          payload,
-          parsed.value.map(({ photoMediaId }) => photoMediaId),
-          req,
-        ))
-      )
-        return { ok: false, message: MISSING_PHOTO }
-      const options = { depth: 0, overrideAccess: false, user, req } as const
-      for (const id of deletes) {
-        await payload.delete({ collection: "staff-members", id, ...options })
-      }
-      for (const doctor of updates) {
-        await payload.update({
-          collection: "staff-members",
-          id: doctor.id,
-          data: {
-            name: doctor.name,
-            photo: doctor.photoMediaId,
-            weeklySchedule: doctor.weeklySchedule,
-          },
-          ...options,
-        })
-      }
-      const createdIds: number[] = []
-      for (const doctor of creates) {
-        const room = doctor.roomNumber ?? 0
-        const created = await payload.create({
-          collection: "staff-members",
-          data: {
-            kind: "doctor",
-            name: doctor.name,
-            title: NEW_DOCTOR_TITLE,
-            roomNumber: room,
-            photo: doctor.photoMediaId,
-            summary: doctor.summary ?? "",
-            careers: [],
-            weeklySchedule: doctor.weeklySchedule,
-            order: room,
-            isVisible: true,
-          },
-          ...options,
-        })
-        createdIds.push(Number(created.id))
-      }
-      return { ok: true, createdIds }
-    })
+    return await withTransaction<StaffSaveResult>(
+      auth.payload,
+      async (req) => {
+        await lockInTransaction(payload, req, CONTENT_SAVE_LOCK.doctors)
+        const current = await readStaffOfKind(payload, "doctor", req)
+        const plan = planStaffSave(
+          [...current.keys()],
+          parsed.value,
+          "원장",
+          parseDocIds(deletedIds),
+        )
+        if (!plan.ok) return plan
+        const { creates, updates, deletes } = plan.value
+        const roomProblem = checkDoctorRooms(
+          keptDoctorRooms(
+            new Map(
+              [...current].map(([id, doctor]) => [
+                id,
+                doctor.roomNumber ?? null,
+              ]),
+            ),
+            deletes,
+          ),
+          creates.map(({ roomNumber }) => roomNumber ?? 0),
+        )
+        if (roomProblem) return { ok: false, message: roomProblem }
+        if (
+          !(await allMediaExist(
+            payload,
+            parsed.value.map(({ photoMediaId }) => photoMediaId),
+            req,
+          ))
+        )
+          return { ok: false, message: MISSING_PHOTO }
+        const options = { depth: 0, overrideAccess: false, user, req } as const
+        for (const id of deletes) {
+          await payload.delete({ collection: "staff-members", id, ...options })
+        }
+        for (const doctor of updates) {
+          await payload.update({
+            collection: "staff-members",
+            id: doctor.id,
+            data: {
+              name: doctor.name,
+              photo: doctor.photoMediaId,
+              weeklySchedule: doctor.weeklySchedule,
+            },
+            ...options,
+          })
+        }
+        const createdIds: number[] = []
+        for (const doctor of creates) {
+          const room = doctor.roomNumber ?? 0
+          const created = await payload.create({
+            collection: "staff-members",
+            data: {
+              kind: "doctor",
+              name: doctor.name,
+              title: NEW_DOCTOR_TITLE,
+              roomNumber: room,
+              photo: doctor.photoMediaId,
+              summary: doctor.summary ?? "",
+              careers: [],
+              weeklySchedule: doctor.weeklySchedule,
+              order: room,
+              isVisible: true,
+            },
+            ...options,
+          })
+          createdIds.push(Number(created.id))
+        }
+        return { ok: true, createdIds }
+      },
+      { user: auth.user },
+    )
   } catch (error) {
-    logFailure(auth?.payload, "의료진", error)
+    logActionError(auth?.payload, "의료진 저장", error)
     return { ok: false, message: FAILED }
   }
 }
 
 /**
  * 상담진 목록을 통째로 저장한다(이름·사진·상담 요일·약력). 지금 DB 의 상담진과 대조해
- * 목록에서 빠진 상담진은 지우고(완전 삭제), id 없는 줄은 새 상담진으로 만들어 맨 뒤에 둔다.
+ * 화면에서 × 로 뺀 상담진(deletedIds)은 지우고(완전 삭제), id 없는 줄은 새 상담진으로 만들어 맨 뒤에 둔다.
  * 약력의 빈 줄은 빼고 저장한다. 화면에 없는 약력 구분(학력·수련, 수상·논문) 줄은 그대로 둔다
  */
 export async function saveCounselors(
   counselors: CounselorSaveRow[],
+  deletedIds: number[],
 ): Promise<StaffSaveResult> {
   let auth: Auth | null = null
   try {
@@ -303,63 +300,73 @@ export async function saveCounselors(
     const parsed = parseCounselors(counselors)
     if (!parsed.ok) return parsed
     const { payload, user } = auth
-    return await inTransaction<StaffSaveResult>(auth, async (req) => {
-      const current = await readStaffOfKind(payload, "counselor", req)
-      const plan = planStaffSave([...current.keys()], parsed.value, "상담진")
-      if (!plan.ok) return plan
-      const { creates, updates, deletes } = plan.value
-      if (
-        !(await allMediaExist(
-          payload,
-          parsed.value.map(({ photoMediaId }) => photoMediaId),
-          req,
-        ))
-      )
-        return { ok: false, message: MISSING_PHOTO }
-      const options = { depth: 0, overrideAccess: false, user, req } as const
-      for (const id of deletes) {
-        await payload.delete({ collection: "staff-members", id, ...options })
-      }
-      for (const counselor of updates) {
-        const existing = current.get(counselor.id)?.careers ?? []
-        await payload.update({
-          collection: "staff-members",
-          id: counselor.id,
-          data: {
-            name: counselor.name,
-            photo: counselor.photoMediaId,
-            counselingDays: counselor.counselingDays,
-            careers: mergeCounselorCareers(existing, counselor.careers),
-          },
-          ...options,
-        })
-      }
-      const createdIds: number[] = []
-      let order = creates.length > 0 ? await nextStaffOrder(payload, req) : 0
-      for (const counselor of creates) {
-        const title = counselor.title ?? ""
-        const created = await payload.create({
-          collection: "staff-members",
-          data: {
-            kind: "counselor",
-            name: counselor.name,
-            title,
-            photo: counselor.photoMediaId,
-            // 한 줄 약력은 스키마 필수인데 공개 상담진 화면은 쓰지 않는다(상담 요일 문구는 요일에서 만든다). 직함으로 채운다
-            summary: title,
-            counselingDays: counselor.counselingDays,
-            careers: mergeCounselorCareers([], counselor.careers),
-            order: order++,
-            isVisible: true,
-          },
-          ...options,
-        })
-        createdIds.push(Number(created.id))
-      }
-      return { ok: true, createdIds }
-    })
+    return await withTransaction<StaffSaveResult>(
+      auth.payload,
+      async (req) => {
+        await lockInTransaction(payload, req, CONTENT_SAVE_LOCK.counselors)
+        const current = await readStaffOfKind(payload, "counselor", req)
+        const plan = planStaffSave(
+          [...current.keys()],
+          parsed.value,
+          "상담진",
+          parseDocIds(deletedIds),
+        )
+        if (!plan.ok) return plan
+        const { creates, updates, deletes } = plan.value
+        if (
+          !(await allMediaExist(
+            payload,
+            parsed.value.map(({ photoMediaId }) => photoMediaId),
+            req,
+          ))
+        )
+          return { ok: false, message: MISSING_PHOTO }
+        const options = { depth: 0, overrideAccess: false, user, req } as const
+        for (const id of deletes) {
+          await payload.delete({ collection: "staff-members", id, ...options })
+        }
+        for (const counselor of updates) {
+          const existing = current.get(counselor.id)?.careers ?? []
+          await payload.update({
+            collection: "staff-members",
+            id: counselor.id,
+            data: {
+              name: counselor.name,
+              photo: counselor.photoMediaId,
+              counselingDays: counselor.counselingDays,
+              careers: mergeCounselorCareers(existing, counselor.careers),
+            },
+            ...options,
+          })
+        }
+        const createdIds: number[] = []
+        let order = creates.length > 0 ? await nextStaffOrder(payload, req) : 0
+        for (const counselor of creates) {
+          const title = counselor.title ?? ""
+          const created = await payload.create({
+            collection: "staff-members",
+            data: {
+              kind: "counselor",
+              name: counselor.name,
+              title,
+              photo: counselor.photoMediaId,
+              // 한 줄 약력은 스키마 필수인데 공개 상담진 화면은 쓰지 않는다(상담 요일 문구는 요일에서 만든다). 직함으로 채운다
+              summary: title,
+              counselingDays: counselor.counselingDays,
+              careers: mergeCounselorCareers([], counselor.careers),
+              order: order++,
+              isVisible: true,
+            },
+            ...options,
+          })
+          createdIds.push(Number(created.id))
+        }
+        return { ok: true, createdIds }
+      },
+      { user: auth.user },
+    )
   } catch (error) {
-    logFailure(auth?.payload, "상담진", error)
+    logActionError(auth?.payload, "상담진 저장", error)
     return { ok: false, message: FAILED }
   }
 }
@@ -386,45 +393,49 @@ export async function saveTreatmentPrograms(
     auth = await requireScreen("programs")
     if (!auth) return { ok: false, message: DENIED }
     const { payload, user } = auth
-    return await inTransaction(auth, async (req) => {
-      // 같은 트랜잭션에서 지금 프로그램 수를 읽어 대조한다
-      const current = (await payload.findGlobal({
-        slug: "treatment-programs",
-        depth: 0,
-        req,
-      })) as { items?: unknown[] | null }
-      const parsed = parseProgramItems(programs, current.items?.length ?? 0)
-      if (!parsed.ok) return parsed
-      if (
-        !(await allMediaExist(
-          payload,
-          parsed.value.map(({ photoMediaId }) => photoMediaId),
+    return await withTransaction(
+      auth.payload,
+      async (req) => {
+        // 같은 트랜잭션에서 지금 프로그램 수를 읽어 대조한다
+        const current = (await payload.findGlobal({
+          slug: "treatment-programs",
+          depth: 0,
           req,
-        ))
-      )
-        return { ok: false, message: MISSING_PHOTO }
-      await payload.updateGlobal({
-        slug: "treatment-programs",
-        data: {
-          items: parsed.value.map(
-            ({ photoMediaId, name, description, target }) => ({
-              photo: photoMediaId,
-              name,
-              description,
-              // 비운 "이런 분께"는 빈 값(null)으로 저장한다
-              target: target ?? null,
-            }),
-          ),
-        },
-        depth: 0,
-        overrideAccess: false,
-        user,
-        req,
-      })
-      return { ok: true }
-    })
+        })) as { items?: unknown[] | null }
+        const parsed = parseProgramItems(programs, current.items?.length ?? 0)
+        if (!parsed.ok) return parsed
+        if (
+          !(await allMediaExist(
+            payload,
+            parsed.value.map(({ photoMediaId }) => photoMediaId),
+            req,
+          ))
+        )
+          return { ok: false, message: MISSING_PHOTO }
+        await payload.updateGlobal({
+          slug: "treatment-programs",
+          data: {
+            items: parsed.value.map(
+              ({ photoMediaId, name, description, target }) => ({
+                photo: photoMediaId,
+                name,
+                description,
+                // 비운 "이런 분께"는 빈 값(null)으로 저장한다
+                target: target ?? null,
+              }),
+            ),
+          },
+          depth: 0,
+          overrideAccess: false,
+          user,
+          req,
+        })
+        return { ok: true }
+      },
+      { user: auth.user },
+    )
   } catch (error) {
-    logFailure(auth?.payload, "치료 프로그램", error)
+    logActionError(auth?.payload, "치료 프로그램 저장", error)
     return { ok: false, message: FAILED }
   }
 }
@@ -434,12 +445,13 @@ export async function saveTreatmentPrograms(
 // ---------------------------------------------------------------------------
 
 /**
- * 질문 목록을 통째로 저장한다. 지금 DB 와 대조해 새 질문은 만들고, 있는 질문은 고치고, 목록에서 빠진 질문은 지운다.
+ * 질문 목록을 통째로 저장한다. 지금 DB 와 대조해 새 질문은 만들고, 있는 질문은 고치고, 화면에서 지운 질문(deletedIds)만 지운다.
  * 표시 순서는 목록 순서(1, 2, 3…)다. 질문·답이 비면 거부한다. id 없는 줄이 새 질문이다.
  * 성공하면 저장된 목록을 돌려준다. 화면은 이 값으로 새 질문에 id 를 붙여, 바로 다시 저장해도 질문이 또 만들어지지 않게 한다
  */
 export async function saveFaqs(
   faqs: { id?: number | null; question: string; answer: string }[],
+  deletedIds: number[],
 ): Promise<FaqSaveResult> {
   let auth: Auth | null = null
   try {
@@ -448,49 +460,55 @@ export async function saveFaqs(
     const parsed = parseFaqItems(faqs)
     if (!parsed.ok) return parsed
     const { payload, user } = auth
-    return await inTransaction<FaqSaveResult>(auth, async (req) => {
-      const { docs } = await payload.find({
-        collection: "faqs",
-        depth: 0,
-        pagination: false,
-        select: { order: true },
-        req,
-      })
-      const plan = planFaqSave(
-        docs.map((doc) => Number(doc.id)),
-        parsed.value,
-      )
-      if (!plan.ok) return plan
-      const options = { depth: 0, overrideAccess: false, user, req } as const
-      for (const id of plan.value.deletes) {
-        await payload.delete({ collection: "faqs", id, ...options })
-      }
-      for (const { id, ...data } of plan.value.updates) {
-        await payload.update({ collection: "faqs", id, data, ...options })
-      }
-      for (const data of plan.value.creates) {
-        await payload.create({ collection: "faqs", data, ...options })
-      }
-      // 같은 트랜잭션 안에서 다시 읽어 저장된 그대로(앞뒤 공백 정리 뒤, 표시 순서대로) 돌려준다
-      const saved = await payload.find({
-        collection: "faqs",
-        sort: ["order", "id"],
-        depth: 0,
-        pagination: false,
-        select: { question: true, answer: true },
-        req,
-      })
-      return {
-        ok: true,
-        faqs: saved.docs.map((doc) => ({
-          id: Number(doc.id),
-          question: String(doc.question ?? ""),
-          answer: String(doc.answer ?? ""),
-        })),
-      }
-    })
+    return await withTransaction<FaqSaveResult>(
+      auth.payload,
+      async (req) => {
+        await lockInTransaction(payload, req, CONTENT_SAVE_LOCK.faq)
+        const { docs } = await payload.find({
+          collection: "faqs",
+          depth: 0,
+          pagination: false,
+          select: { order: true },
+          req,
+        })
+        const plan = planFaqSave(
+          docs.map((doc) => Number(doc.id)),
+          parsed.value,
+          parseDocIds(deletedIds),
+        )
+        if (!plan.ok) return plan
+        const options = { depth: 0, overrideAccess: false, user, req } as const
+        for (const id of plan.value.deletes) {
+          await payload.delete({ collection: "faqs", id, ...options })
+        }
+        for (const { id, ...data } of plan.value.updates) {
+          await payload.update({ collection: "faqs", id, data, ...options })
+        }
+        for (const data of plan.value.creates) {
+          await payload.create({ collection: "faqs", data, ...options })
+        }
+        // 같은 트랜잭션 안에서 다시 읽어 저장된 그대로(앞뒤 공백 정리 뒤, 표시 순서대로) 돌려준다
+        const saved = await payload.find({
+          collection: "faqs",
+          sort: ["order", "id"],
+          depth: 0,
+          pagination: false,
+          select: { question: true, answer: true },
+          req,
+        })
+        return {
+          ok: true,
+          faqs: saved.docs.map((doc) => ({
+            id: Number(doc.id),
+            question: String(doc.question ?? ""),
+            answer: String(doc.answer ?? ""),
+          })),
+        }
+      },
+      { user: auth.user },
+    )
   } catch (error) {
-    logFailure(auth?.payload, "자주 묻는 질문", error)
+    logActionError(auth?.payload, "자주 묻는 질문 저장", error)
     return { ok: false, message: FAILED }
   }
 }

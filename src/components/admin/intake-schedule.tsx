@@ -12,7 +12,7 @@ import type { IsoDateTime } from "@/lib/content/types"
 import { formatKstDateTime, isoToKstLocal } from "@/lib/kst"
 
 import { saveIntakeSchedule } from "./actions"
-import { AdminPopup } from "./admin-popup"
+import { AdminPopup, usePendingFocus } from "./admin-popup"
 import type { IntakeScheduleField } from "./intake-schedule-input"
 
 // 초진접수 화면의 "다음 초진 접수" 한 줄과 고치기 창(사용자 결정 2026-11-14: 2개월마다 바뀌어 직원이 직접 고친다).
@@ -46,15 +46,8 @@ function IntakeSchedule({
   const [error, setError] = useState<FormError | null>(null)
   const [pending, startTransition] = useTransition()
   const editButton = useRef<HTMLButtonElement>(null)
-  // 저장하는 동안 버튼이 disabled 라 포커스가 안 걸린다. 끝난 뒤 옮긴다(intake-notice-box.tsx 와 같다)
-  const focusAfterPending = useRef<(() => void) | null>(null)
-
-  useEffect(() => {
-    if (pending || !focusAfterPending.current) return
-    const focus = focusAfterPending.current
-    focusAfterPending.current = null
-    focus()
-  }, [pending])
+  // 저장하는 동안 버튼이 disabled 라 포커스가 안 걸린다. 끝난 뒤 옮긴다
+  const focusLater = usePendingFocus(pending)
 
   useEffect(() => {
     if (open) document.getElementById(fieldIds.nextOpenAt)?.focus()
@@ -82,13 +75,14 @@ function IntakeSchedule({
       if (!result.ok) {
         const field = "field" in result ? result.field : undefined
         setError({ message: result.message, field })
-        focusAfterPending.current = () =>
-          document.getElementById(fieldIds[field ?? "nextOpenAt"])?.focus()
+        focusLater(() =>
+          document.getElementById(fieldIds[field ?? "nextOpenAt"])?.focus(),
+        )
         return
       }
       setError(null)
       setOpen(false)
-      focusAfterPending.current = () => editButton.current?.focus()
+      focusLater(() => editButton.current?.focus())
       router.refresh()
     })
   }

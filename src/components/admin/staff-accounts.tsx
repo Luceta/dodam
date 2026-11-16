@@ -27,7 +27,7 @@ import {
   deleteStaffAccount,
   issueTemporaryPassword,
 } from "./actions"
-import { AdminConfirm, AdminPopup } from "./admin-popup"
+import { AdminConfirm, AdminPopup, usePendingFocus } from "./admin-popup"
 
 // 원장 전용 관리자 계정 화면(사용자 결정 2026-11-07, 2026-11-14). 원장이 어드민을 운영할 관리자를 정해 계정을 만들고,
 // 역할을 바꾸고, 비밀번호를 잊은 계정에 임시 비밀번호를 정해 주고, 그만두면 계정을 지운다. 열람 기록에는 볼 때의 이름·이메일이 남는다.
@@ -126,18 +126,11 @@ function StaffAccountCard({
   const passwordButton = useRef<HTMLButtonElement>(null)
   const deleteButton = useRef<HTMLButtonElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
-  // 처리 중에는 버튼이 disabled 라 포커스가 안 걸린다. 끝난 뒤 옮긴다(intake-schedule.tsx 와 같다)
-  const focusAfterPending = useRef<(() => void) | null>(null)
+  // 처리 중에는 버튼이 disabled 라 포커스가 안 걸린다. 끝난 뒤 옮긴다
+  const focusLater = usePendingFocus(pending)
   const titleId = useId()
   const fieldId = useId()
   const name = account.name || account.email
-
-  useEffect(() => {
-    if (pending || !focusAfterPending.current) return
-    const focus = focusAfterPending.current
-    focusAfterPending.current = null
-    focus()
-  }, [pending])
 
   // 창을 열면 포커스를 창 안으로 옮긴다. 지우기는 취소 버튼, 역할은 고른 역할, 비밀번호는 입력 칸이다
   useEffect(() => {
@@ -184,7 +177,7 @@ function StaffAccountCard({
           ? refusalMessages[result.refusal]
           : "지우지 못했습니다. 다시 시도해 주세요.",
       })
-      focusAfterPending.current = () => deleteButton.current?.focus()
+      focusLater(() => deleteButton.current?.focus())
     })
   }
 
@@ -214,7 +207,7 @@ function StaffAccountCard({
         kind: "done",
         text: `역할을 ${isAssignableRole(role) ? roleLabels[role] : ""}(으)로 바꿨습니다. 그 계정의 다음 화면부터 메뉴와 권한에 반영됩니다.`,
       })
-      focusAfterPending.current = () => roleButton.current?.focus()
+      focusLater(() => roleButton.current?.focus())
       router.refresh()
     })
   }
@@ -235,8 +228,7 @@ function StaffAccountCard({
             ? temporaryPasswordRefusalMessages[result.refusal]
             : "정하지 못했습니다. 다시 시도해 주세요.",
         )
-        focusAfterPending.current = () =>
-          document.getElementById(fieldId)?.focus()
+        focusLater(() => document.getElementById(fieldId)?.focus())
         return
       }
       // 창을 닫으면 입력 칸도 함께 사라져 입력값이 남지 않는다
@@ -245,7 +237,7 @@ function StaffAccountCard({
         kind: "done",
         text: "임시 비밀번호를 정했습니다. 임시 비밀번호는 직접 전해 주세요. 첫 로그인 뒤 계정 화면에서 바꾸라고 안내해 주세요. 이 계정은 다른 기기에서도 로그아웃되었습니다.",
       })
-      focusAfterPending.current = () => passwordButton.current?.focus()
+      focusLater(() => passwordButton.current?.focus())
     })
   }
 

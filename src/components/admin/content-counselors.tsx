@@ -66,6 +66,8 @@ function AdminContentCounselors({
   const [counselors, setCounselors] = useState(() =>
     toEditableCounselors(initialCounselors),
   )
+  // × 로 뺀 기존 상담진 id(의료진 화면과 같다)
+  const deletedIds = useRef(new Set<number>())
   // "+ 줄 추가"로 만든 줄의 임시 키 번호
   const nextNewLine = useRef(0)
   const { saving, state: saveState, run: runSave, reset } = useContentSave()
@@ -105,6 +107,7 @@ function AdminContentCounselors({
 
   function removeCounselor(id: number) {
     const target = focusAfterPersonRemove(counselors, id)
+    if (!isNewPerson({ id })) deletedIds.current.add(id)
     edit((current) => removePerson(current, id))
     focusLater(
       target.kind === "person"
@@ -143,11 +146,14 @@ function AdminContentCounselors({
 
   function save() {
     const input = toCounselorSaveInput(counselors)
-    runSave(() => saveCounselors(input), {
-      onSuccess: ({ createdIds }) =>
+    const deleted = [...deletedIds.current]
+    runSave(() => saveCounselors(input, deleted), {
+      onSuccess: ({ createdIds }) => {
+        deleted.forEach((id) => deletedIds.current.delete(id))
         setCounselors((current) =>
           applyCreatedIds(dropBlankCareerLines(current), createdIds),
-        ),
+        )
+      },
       onSettled: () => {
         focusLater(() => saveButton.current?.focus())
       },

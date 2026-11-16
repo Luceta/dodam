@@ -67,6 +67,8 @@ function AdminContentDoctors({
   doctors: readonly AdminDoctor[]
 }) {
   const [doctors, setDoctors] = useState(initialDoctors)
+  // × 로 뺀 기존 원장 id. 저장할 때 서버에 보내 이것만 지운다(다른 관리자가 그 사이 추가한 원장은 지우지 않는다)
+  const deletedIds = useRef(new Set<number>())
   const { saving, state: saveState, run: runSave, reset } = useContentSave()
   const photos = usePhotoChange((id, media) => {
     setDoctors((current) => replacePhoto(current, id, media))
@@ -104,6 +106,7 @@ function AdminContentDoctors({
 
   function removeDoctor(id: number) {
     const target = focusAfterPersonRemove(doctors, id)
+    if (!isNewPerson({ id })) deletedIds.current.add(id)
     edit((current) => removePerson(current, id))
     focusLater(
       target.kind === "person"
@@ -114,9 +117,12 @@ function AdminContentDoctors({
 
   function save() {
     const input = toDoctorSaveInput(doctors)
-    runSave(() => saveDoctors(input), {
-      onSuccess: ({ createdIds }) =>
-        setDoctors((current) => applyCreatedIds(current, createdIds)),
+    const deleted = [...deletedIds.current]
+    runSave(() => saveDoctors(input, deleted), {
+      onSuccess: ({ createdIds }) => {
+        deleted.forEach((id) => deletedIds.current.delete(id))
+        setDoctors((current) => applyCreatedIds(current, createdIds))
+      },
       onSettled: () => {
         focusLater(() => saveButton.current?.focus())
       },

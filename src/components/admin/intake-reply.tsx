@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { useEffect, useId, useRef, useState, useTransition } from "react"
+import { useId, useRef, useState, useTransition } from "react"
 import type { FormEvent } from "react"
 
 import { Button } from "@/components/site/button"
@@ -13,7 +13,12 @@ import type { AdminIntakeDetail } from "@/lib/intake/types"
 import { formatKstDateTime } from "@/lib/kst"
 
 import { deleteIntakeReply, saveIntakeReply } from "./actions"
-import { AdminConfirm, AdminPopup, type PopupCloseReason } from "./admin-popup"
+import {
+  AdminConfirm,
+  AdminPopup,
+  useAnchoredPopup,
+  usePendingFocus,
+} from "./admin-popup"
 
 // 초진접수 상세의 병원 답변(사용자 결정 2026-11-14: 현재 홈페이지처럼 직원이 글에 답하면 답변완료, 지우면 답변대기).
 // - 답변이 없으면 입력 칸과 "답변 올리기". 올리면 답변완료가 되고 작성자는 글 비밀번호로 열었을 때 답변을 본다.
@@ -24,36 +29,34 @@ type Reply = NonNullable<AdminIntakeDetail["reply"]>
 function IntakeReplyBox({
   publicId,
   reply,
+  isSecret,
 }: {
   publicId: string
   reply?: Reply
+  /** 공개글이면 답변도 누구나 본다(사용자 결정 2026-11-16). 안내 문구를 그에 맞춘다 */
+  isSecret: boolean
 }) {
   const router = useRouter()
   const [editing, setEditing] = useState(!reply)
   const [error, setError] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState(false)
   const [pending, startTransition] = useTransition()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
-  const deleteButton = useRef<HTMLButtonElement>(null)
-  const cancelDeleteRef = useRef<HTMLButtonElement>(null)
-  const focusAfterPending = useRef<(() => void) | null>(null)
+  // 답변 삭제 확인 창(여는 버튼·취소 버튼·열림). 처리 중 표시는 저장과 같은 pending 을 쓴다
+  const {
+    open: confirmingDelete,
+    setOpen: setConfirmingDelete,
+    openerRef: deleteButton,
+    cancelRef: cancelDeleteRef,
+    close: closeDelete,
+    dismiss: dismissDelete,
+  } = useAnchoredPopup()
+  // 저장하는 동안 버튼이 disabled 라 포커스가 안 걸린다. 끝난 뒤 옮긴다
+  const focusLater = usePendingFocus(pending)
   const id = useId()
   const fieldId = `${id}-reply`
   const deleteTitleId = `${id}-delete-title`
   const deletePopupId = `${id}-delete`
-
-  // 저장하는 동안 버튼이 disabled 라 포커스가 안 걸린다. 끝난 뒤 옮긴다(intake-notice-box.tsx 와 같다)
-  useEffect(() => {
-    if (pending || !focusAfterPending.current) return
-    const focus = focusAfterPending.current
-    focusAfterPending.current = null
-    focus()
-  }, [pending])
-
-  useEffect(() => {
-    if (confirming) cancelDeleteRef.current?.focus()
-  }, [confirming])
 
   // 서버가 새 답변을 넘기면(저장·삭제 뒤 다시 읽음) 보기 상태로 맞춘다
   const [shownReply, setShownReply] = useState(reply)
@@ -86,18 +89,13 @@ function IntakeReplyBox({
       }))
       if (!result.ok) {
         setError(result.message)
-        focusAfterPending.current = () => textareaRef.current?.focus()
+        focusLater(() => textareaRef.current?.focus())
         return
       }
       setError(null)
-      focusAfterPending.current = () => editButton.current?.focus()
+      focusLater(() => editButton.current?.focus())
       router.refresh()
     })
-  }
-
-  function closeDelete(reason?: PopupCloseReason) {
-    setConfirming(false)
-    if (reason !== "outside") deleteButton.current?.focus()
   }
 
   function confirmDelete() {
@@ -106,14 +104,14 @@ function IntakeReplyBox({
         ok: false as const,
         message: "지우지 못했습니다. 다시 시도해 주세요.",
       }))
-      setConfirming(false)
+      dismissDelete()
       if (!result.ok) {
         setError(result.message)
-        focusAfterPending.current = () => deleteButton.current?.focus()
+        focusLater(() => deleteButton.current?.focus())
         return
       }
       setError(null)
-      focusAfterPending.current = () => textareaRef.current?.focus()
+      focusLater(() => textareaRef.current?.focus())
       router.refresh()
     })
   }
@@ -129,7 +127,11 @@ function IntakeReplyBox({
           <FormField
             id={fieldId}
             label={reply ? "답변 고치기" : "답변 쓰기"}
-            hint="작성자가 글 비밀번호로 글을 열면 보입니다. 올리면 답변완료가 됩니다."
+            hint={
+              isSecret
+                ? "작성자가 글 비밀번호로 글을 열면 보입니다. 올리면 답변완료가 됩니다."
+                : "공개글이라 답변도 누구나 볼 수 있습니다. 이름·연락처는 적지 마세요. 올리면 답변완료가 됩니다."
+            }
             error={error ?? undefined}
           >
             <Textarea
@@ -191,15 +193,17 @@ function IntakeReplyBox({
               type="button"
               variant="outline"
               aria-haspopup="dialog"
-              aria-expanded={confirming}
-              aria-controls={confirming ? deletePopupId : undefined}
+              aria-expanded={confirmingDelete}
+              aria-controls={confirmingDelete ? deletePopupId : undefined}
               disabled={pending}
               onPointerDown={(event) => event.stopPropagation()}
-              onClick={() => (confirming ? closeDelete() : setConfirming(true))}
+              onClick={() =>
+                confirmingDelete ? closeDelete() : setConfirmingDelete(true)
+              }
             >
               삭제
             </Button>
-            {confirming ? (
+            {confirmingDelete ? (
               <AdminPopup
                 id={deletePopupId}
                 labelledBy={deleteTitleId}

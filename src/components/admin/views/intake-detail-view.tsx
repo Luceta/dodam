@@ -9,7 +9,8 @@ import {
   getAdminDetail,
   getAdminRaw,
   getAdminRevisions,
-  recordIntakeView,
+  auditActorOf,
+  writeAudit,
   type IntakeAuditAction,
 } from "@/lib/intake/admin"
 import { requireActiveStaff, StaffViewTemplate } from "./staff-view"
@@ -42,17 +43,11 @@ export async function IntakeDetailView(props: AdminViewServerProps) {
     action === "revision-view" && !found.detail.isEditedByAuthor
       ? undefined
       : action
-  await recordIntakeView(
-    payload,
-    {
-      id: Number(user.id),
-      name: typeof user.name === "string" ? user.name : null,
-      email: user.email,
-      role: typeof user.role === "string" ? user.role : null,
-    },
-    found.requestId,
-    view,
-  )
+  await writeAudit(payload, {
+    actor: auditActorOf(user),
+    action: view,
+    request: found.requestId,
+  })
 
   const [doctors, raw, revisions] = await Promise.all([
     getDoctors(),

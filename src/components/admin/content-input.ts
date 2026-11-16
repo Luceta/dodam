@@ -26,6 +26,11 @@ export function isDocId(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value > 0
 }
 
+/** 화면이 넘긴 id 목록(지운 항목). 누구나 부를 수 있는 입구라 문서 id(양의 정수)만 남긴다 */
+export function parseDocIds(input: unknown): number[] {
+  return Array.isArray(input) ? input.filter(isDocId) : []
+}
+
 /** 앞뒤 공백을 지운 문자열. 문자열이 아니면 null */
 function trimmed(value: unknown): string | null {
   return typeof value === "string" ? value.trim() : null
@@ -93,7 +98,7 @@ export function parseFacilityItems(
 }
 
 // ---------------------------------------------------------------------------
-// 의료진·상담진 공통: 목록 통째로. id 가 없는 줄이 새 사람이고, 목록에 없는 기존 사람은 지운다
+// 의료진·상담진 공통: 목록 통째로. id 가 없는 줄이 새 사람이고, 화면에서 × 로 뺀 기존 사람(deletedIds)만 지운다
 // (사용자 결정 2026-11-14: 이름 고치기·추가·삭제, 삭제는 완전 삭제)
 // ---------------------------------------------------------------------------
 
@@ -110,13 +115,29 @@ export type StaffSavePlan<T extends { id?: number }> = {
 }
 
 /**
- * 지금 DB 의 사람 id(같은 구분만)와 화면 목록을 대조해 만들기·고치기·지우기로 나눈다(planFaqSave 와 같은 규칙).
- * 화면 목록에 DB 에 없는 id 가 있으면(다른 사람이 먼저 지운 경우) 거부한다
+ * 지울 id: 화면이 직접 지웠다고 보낸 id 중 아직 DB 에 있고 목록에 남지 않은 것.
+ * "목록에서 빠졌으면 지운다"로 추측하지 않는다(2026-11-16 리뷰). 그래서 다른 관리자가 그 사이 추가한 항목은
+ * 이 화면의 목록에 없어도 지워지지 않고, 저장도 거절되지 않는다. 이미 지워진 id 는 건너뛴다
+ */
+function deletesOf(
+  existing: ReadonlySet<number>,
+  kept: ReadonlySet<number>,
+  deletedIds: readonly number[],
+): number[] {
+  return [...new Set(deletedIds)].filter(
+    (id) => existing.has(id) && !kept.has(id),
+  )
+}
+
+/**
+ * 지금 DB 의 사람 id(같은 구분만)와 화면 목록을 대조해 만들기·고치기로 나누고, 화면이 지운 id(deletedIds)를 지우기로 둔다
+ * (planFaqSave 와 같은 규칙). 화면 목록에 DB 에 없는 id 가 있으면(다른 사람이 먼저 지운 경우) 거부한다
  */
 export function planStaffSave<T extends { id?: number }>(
   existingIds: readonly number[],
   items: readonly T[],
   noun: string,
+  deletedIds: readonly number[],
 ): Parsed<StaffSavePlan<T>> {
   const existing = new Set(existingIds)
   const plan: StaffSavePlan<T> = { creates: [], updates: [], deletes: [] }
@@ -133,7 +154,7 @@ export function planStaffSave<T extends { id?: number }>(
     }
   }
   const kept = new Set(plan.updates.map(({ id }) => id))
-  plan.deletes = existingIds.filter((id) => !kept.has(id))
+  plan.deletes = deletesOf(existing, kept, deletedIds)
   return { ok: true, value: plan }
 }
 
@@ -215,6 +236,20 @@ export function parseDoctors(input: unknown): Parsed<DoctorInput[]> {
   )
   if (duplicate !== undefined) return fail("같은 원장이 두 번 있습니다.")
   return { ok: true, value: doctors }
+}
+
+/**
+ * 저장 뒤에도 남는 기존 원장의 진료실(DB 값). 화면이 지운 원장만 빼고, 화면 목록에 없는 원장(다른 관리자가 그 사이 추가)도 넣는다.
+ * 고치는 원장만 넣으면 그런 원장의 진료실이 비어 보여 한 진료실에 원장이 둘 들어간다(2026-11-17 재채점)
+ */
+export function keptDoctorRooms(
+  currentRooms: ReadonlyMap<number, number | null>,
+  deletes: readonly number[],
+): (number | null)[] {
+  const deleted = new Set(deletes)
+  return [...currentRooms]
+    .filter(([id]) => !deleted.has(id))
+    .map(([, room]) => room)
 }
 
 /**
@@ -425,6 +460,7 @@ export type FaqSavePlan = {
 export function planFaqSave(
   existingIds: readonly number[],
   items: readonly FaqItemInput[],
+  deletedIds: readonly number[],
 ): Parsed<FaqSavePlan> {
   const existing = new Set(existingIds)
   const plan: FaqSavePlan = { creates: [], updates: [], deletes: [] }
@@ -446,6 +482,6 @@ export function planFaqSave(
     }
   }
   const kept = new Set(plan.updates.map(({ id }) => id))
-  plan.deletes = existingIds.filter((id) => !kept.has(id))
+  plan.deletes = deletesOf(existing, kept, deletedIds)
   return { ok: true, value: plan }
 }

@@ -4,6 +4,7 @@ import config from "@payload-config"
 import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
 import { getPayload, type Payload } from "payload"
 
+import { logActionError } from "../action-log"
 import {
   checkIntakePassword,
   type PasswordCheckResult,
@@ -100,7 +101,7 @@ export async function pruneExpiredCounters(payload: Payload, now: Date) {
       WHERE (locked_until IS NULL OR locked_until <= ${at}::timestamptz)
         AND updated_at <= ${at}::timestamptz - make_interval(mins => ${COUNTER_RETENTION_MINUTES})`)
   } catch (error) {
-    console.error("[intake] 시도 횟수 행 정리 실패", error)
+    logActionError(payload, "시도 횟수 행 정리", error)
   }
 }
 
