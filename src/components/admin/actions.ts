@@ -162,7 +162,7 @@ export async function saveIntakeSchedule(input: {
 }
 
 // 원장 전용 관리자 계정 화면의 저장(사용자 결정 2026-11-07). 로그인한 활성 원장만 쓸 수 있다.
-// 화면에서 새로 만드는 계정의 역할은 staff.ts assignableRoles(관리자·원장)뿐이다.
+// 화면에서 새로 만드는 계정의 역할은 staff.ts assignableRoles(관리자·원장·직원)다.
 // Users 의 접근 규칙은 만들기·남의 계정 바꾸기를 막아 두었으므로, 여기서 원장인지 확인한 뒤 overrideAccess 로 바꾼다.
 // 비밀번호·입력값은 로그에 남기지 않고 응답에도 담지 않는다.
 async function requireDirector() {

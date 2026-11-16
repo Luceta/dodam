@@ -113,8 +113,11 @@ describe("checkRoleChange", () => {
     ).toBeNull()
   })
 
-  it("직원 역할이나 없는 역할로는 바꿀 수 없다", () => {
-    expect(checkRoleChange({ ...role, toRole: "staff" })).toBe("invalid-role")
+  it("직원으로도 바꿀 수 있다", () => {
+    expect(checkRoleChange({ ...role, toRole: "staff" })).toBeNull()
+  })
+
+  it("없는 역할로는 바꿀 수 없다", () => {
     expect(checkRoleChange({ ...role, toRole: "admin" })).toBe("invalid-role")
   })
 
@@ -122,9 +125,12 @@ describe("checkRoleChange", () => {
     expect(checkRoleChange({ ...role, targetId: 1 })).toBe("self")
   })
 
-  it("활성 원장이 한 명뿐이면 그 원장을 관리자로 바꿀 수 없다", () => {
+  it("활성 원장이 한 명뿐이면 그 원장을 관리자·직원으로 바꿀 수 없다", () => {
     expect(
       checkRoleChange({ ...role, fromRole: "director", toRole: "manager" }),
+    ).toBe("last-director")
+    expect(
+      checkRoleChange({ ...role, fromRole: "director", toRole: "staff" }),
     ).toBe("last-director")
   })
 

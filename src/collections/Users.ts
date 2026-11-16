@@ -137,7 +137,7 @@ export const Users: CollectionConfig = {
       type: 'select',
       required: true,
       defaultValue: 'staff',
-      // 역할별 메뉴·쓰기 권한(PRD 16장). 새 계정·역할 변경에서 고를 수 있는 것은 원장·관리자뿐이고 직원은 기존 계정에만 있다
+      // 역할별 메뉴·쓰기 권한(PRD 16장). 새 계정·역할 변경에서 원장이 셋 중 하나를 고른다(사용자 요청 2026-11-16)
       options: [
         { label: '원장', value: 'director' },
         { label: '관리자', value: 'manager' },

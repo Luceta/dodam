@@ -11,12 +11,13 @@ export const staffRoles = ["director", "manager", "staff"] as const
 export type StaffRole = (typeof staffRoles)[number]
 
 /**
- * 원장이 새 계정·역할 변경에서 고를 수 있는 역할(PRD 23-2 확정 31, 사용자 확정 2026-11-14).
- * 직원 역할은 기존 계정에만 남는다. 화면의 선택지·서버 액션 검사가 모두 이 목록을 쓴다
+ * 원장이 새 계정·역할 변경에서 고를 수 있는 역할(PRD 23-2 확정 31, 사용자 요청 2026-11-16: 직원도 고른다).
+ * 화면의 선택지(이 순서)·서버 액션 검사가 모두 이 목록을 쓴다
  */
 export const assignableRoles = [
   "manager",
   "director",
+  "staff",
 ] as const satisfies readonly StaffRole[]
 export type AssignableRole = (typeof assignableRoles)[number]
 
@@ -116,8 +117,8 @@ export function checkDeleteAccount(input: {
 }
 
 /**
- * 역할을 바꿔도 되는지(사용자 결정 2026-11-14). 고를 수 있는 역할은 관리자·원장뿐이다(직원 역할은 기존 계정에만 남는다).
- * 본인 역할은 바꿀 수 없고, 마지막 활성 원장을 관리자로 바꿀 수 없다
+ * 역할을 바꿔도 되는지(사용자 결정 2026-11-14, 2026-11-16). 고를 수 있는 역할은 assignableRoles(관리자·원장·직원)다.
+ * 본인 역할은 바꿀 수 없고, 마지막 활성 원장을 다른 역할로 바꿀 수 없다
  */
 export function checkRoleChange(input: {
   actorId: number

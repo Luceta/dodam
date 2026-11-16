@@ -57,8 +57,8 @@ const refusalMessages: Record<DeleteRefusal, string> = {
 const roleChangeRefusalMessages: Record<RoleChangeRefusal, string> = {
   self: "본인 역할은 바꿀 수 없습니다.",
   "last-director":
-    "원장 계정이 하나뿐이라 관리자로 바꿀 수 없습니다. 다른 원장 계정을 먼저 만들어 주세요.",
-  "invalid-role": "관리자나 원장 중에서 골라 주세요.",
+    "원장 계정이 하나뿐이라 다른 역할로 바꿀 수 없습니다. 다른 원장 계정을 먼저 만들어 주세요.",
+  "invalid-role": "관리자·원장·직원 중에서 골라 주세요.",
 }
 
 const temporaryPasswordRefusalMessages: Record<
@@ -249,7 +249,7 @@ function StaffAccountCard({
     })
   }
 
-  // 역할 창에서 처음 골라 둘 역할. 직원 계정은 고를 수 있는 첫 역할(관리자)이다
+  // 역할 창에서 처음 골라 둘 역할. 지금 역할이고, 고를 수 없는 역할이면 첫 역할(관리자)이다
   const initialRole: AssignableRole = isAssignableRole(account.role)
     ? account.role
     : assignableRoles[0]
