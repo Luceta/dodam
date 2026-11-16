@@ -1,20 +1,31 @@
+// 오류 로그(action-log.ts). DB 드라이버 오류는 실제 클래스로 검사한다(2026-11-16 재채점: 이름만 흉내 낸 가짜 오류가
+// 실제 DrizzleQueryError 의 메시지 누출을 가렸다. 실제 클래스는 이름이 "Error" 그대로다).
+import { DrizzleQueryError } from "@payloadcms/db-postgres/drizzle"
 import type { Payload } from "payload"
 import { describe, expect, it, vi } from "vitest"
 
 import { logActionError } from "./action-log"
 
-/** drizzle 의 쿼리 오류 모양: 메시지에 실패한 SQL 과 값이 실린다 */
-class DrizzleQueryError extends Error {
-  constructor() {
-    super("Failed query: insert into ... params: 점검 제목,hash$abc")
-    this.name = "DrizzleQueryError"
+/** pg 의 DatabaseError 모양: 이름이 "error" 이고 코드가 있다 */
+class DatabaseError extends Error {
+  code = "23505"
+  constructor(message: string) {
+    super(message)
+    this.name = "error"
   }
 }
 
+const secretTitle = "비밀 제목"
+const passwordHash = "scrypt$abcdef"
+
+function collect() {
+  const error = vi.fn()
+  return { error, payload: { logger: { error } } as unknown as Payload }
+}
+
 describe("logActionError", () => {
-  it("무슨 일이었는지와 우리가 던진 오류의 메시지·원인을 payload 로그에 남긴다", () => {
-    const error = vi.fn()
-    const payload = { logger: { error } } as unknown as Payload
+  it("우리가 던진 오류의 메시지와 원인을 남긴다", () => {
+    const { error, payload } = collect()
     logActionError(
       payload,
       "접수 글 삭제",
@@ -25,30 +36,36 @@ describe("logActionError", () => {
     )
   })
 
-  it("DB 드라이버 오류는 이름과 pg 코드만 남기고 쿼리 값이 실린 메시지는 남기지 않는다", () => {
-    const error = vi.fn()
-    const payload = { logger: { error } } as unknown as Payload
-    const pgError = Object.assign(new Error("duplicate key … (title)=(점검)"), {
-      name: "error",
-      code: "23505",
-    })
-    logActionError(payload, "접수 글 저장", new DrizzleQueryError())
+  it("실제 DrizzleQueryError 를 바로 넘기거나 감싸 넘겨도 쿼리와 값은 남기지 않는다", () => {
+    const { error, payload } = collect()
+    const pgError = new DatabaseError(
+      `duplicate key value violates unique constraint (title)=(${secretTitle})`,
+    )
+    const queryError = new DrizzleQueryError(
+      "insert into intake_requests (title, password_hash) values ($1, $2)",
+      [secretTitle, passwordHash],
+      pgError,
+    )
+    expect(queryError.name).toBe("Error")
+
+    logActionError(payload, "접수 글 저장", queryError)
     logActionError(
       payload,
       "접수 글 저장",
-      new Error("접수 글을 저장하지 못했습니다.", { cause: pgError }),
+      new Error("접수 글을 저장하지 못했습니다.", { cause: queryError }),
     )
-    expect(error).toHaveBeenNthCalledWith(
-      1,
-      "접수 글 저장 실패: DrizzleQueryError: (메시지 생략)",
-    )
-    expect(error).toHaveBeenNthCalledWith(
-      2,
-      "접수 글 저장 실패: Error: 접수 글을 저장하지 못했습니다. (원인: error: code 23505)",
-    )
-    for (const call of error.mock.calls) {
-      expect(String(call[0])).not.toContain("점검")
-      expect(String(call[0])).not.toContain("params")
+    logActionError(payload, "접수 글 저장", pgError)
+
+    expect(error.mock.calls.map(([line]) => line)).toEqual([
+      "접수 글 저장 실패: DrizzleQueryError (code 23505)",
+      "접수 글 저장 실패: Error: 접수 글을 저장하지 못했습니다. (원인: DrizzleQueryError (code 23505))",
+      "접수 글 저장 실패: DatabaseError (code 23505)",
+    ])
+    for (const [line] of error.mock.calls) {
+      expect(line).not.toContain(secretTitle)
+      expect(line).not.toContain(passwordHash)
+      expect(line).not.toContain("params")
+      expect(line).not.toContain("insert into")
     }
   })
 
