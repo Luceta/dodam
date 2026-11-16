@@ -168,7 +168,9 @@ async function saveIntakeEditUnsafe(form: FormData): Promise<EditResult> {
  */
 export async function deleteOwnIntake(
   form: FormData,
-): Promise<{ status: "deleted" } | { status: "expired" }> {
+): Promise<
+  { status: "deleted" } | { status: "expired" } | { status: "failed" }
+> {
   const publicId = String(form.get("publicId") ?? "");
   if (
     !isValidPublicId(publicId) ||
@@ -181,8 +183,9 @@ export async function deleteOwnIntake(
       ? { status: "deleted" }
       : { status: "expired" };
   } catch (error) {
+    // 원본 오류를 다시 던지면 Next 가 통째로 서버 로그에 찍으므로 결과로 돌려준다.
     // 삭제 창(intake-author-forms.tsx)이 받아 "삭제하지 못했습니다"를 보인다
     logActionError(undefined, "접수 글 작성자 삭제", error);
-    throw error;
+    return { status: "failed" };
   }
 }

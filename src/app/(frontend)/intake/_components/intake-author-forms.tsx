@@ -421,7 +421,7 @@ function IntakeDeleteDialog({
       form.set("publicId", publicId);
       form.set("editGrant", editGrant);
       const result = await deleteOwnIntake(form).catch(() => null);
-      if (!result) {
+      if (!result || result.status === "failed") {
         setFailed(true);
         return;
       }

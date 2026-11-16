@@ -19,11 +19,22 @@ function codeOf(error: Error): string | undefined {
   return typeof cause === "string" ? cause : undefined
 }
 
+/**
+ * 오류 종류 이름. 운영 빌드는 클래스 이름을 줄이므로(constructor.name 이 "i" 같은 한 글자) 아는 모양은 이름을 직접 붙인다:
+ * drizzle 쿼리 오류는 query·params 를 가진다, pg 오류는 이름이 "error" 이고 코드가 있다
+ */
+function labelOf(error: Error): string {
+  if ("query" in error && "params" in error) return "DrizzleQueryError"
+  if (error.name === "error" && codeOf(error)) return "DatabaseError"
+  if (error.name && error.name !== "Error") return error.name
+  return error.constructor.name || "Error"
+}
+
 function describe(error: unknown): string {
   if (!(error instanceof Error)) return "알 수 없는 오류"
   if (isPlainError(error)) return `Error: ${error.message}`
   const code = codeOf(error)
-  return `${error.constructor.name}${code ? ` (code ${code})` : ""}`
+  return `${labelOf(error)}${code ? ` (code ${code})` : ""}`
 }
 
 /** `what` 은 "접수 글 삭제"처럼 무슨 일이었는지. payload 가 아직 없으면(auth 전) console 에 남긴다 */

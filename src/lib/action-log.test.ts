@@ -69,6 +69,19 @@ describe("logActionError", () => {
     }
   })
 
+  it("운영 빌드에서 클래스 이름이 줄어도 오류 종류를 읽을 수 있다", () => {
+    const { error, payload } = collect()
+    // 번들이 클래스 이름을 줄인 상황(constructor.name "i")
+    const minified = { i: class extends Error {} }.i
+    Object.defineProperty(minified, "name", { value: "i" })
+    const shortened = Object.assign(new minified("Failed query: … params: …"), {
+      query: "select 1",
+      params: [secretTitle],
+    })
+    logActionError(payload, "접수 글 저장", shortened)
+    expect(error).toHaveBeenCalledWith("접수 글 저장 실패: DrizzleQueryError")
+  })
+
   it("Error 가 아닌 값과 payload 가 없을 때도 남긴다", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {})
     logActionError(undefined, "계정 만들기", "문자열 오류")
