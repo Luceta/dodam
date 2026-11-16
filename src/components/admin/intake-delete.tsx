@@ -8,7 +8,6 @@ import {
   useId,
   useRef,
   useState,
-  useTransition,
   type ReactNode,
 } from "react"
 
@@ -22,7 +21,12 @@ import {
   deleteIntakePost,
   deleteSelectedIntakePosts,
 } from "./actions"
-import { AdminConfirm, AdminPopup, type PopupCloseReason } from "./admin-popup"
+import {
+  AdminConfirm,
+  AdminPopup,
+  useAnchoredPopup,
+  type PopupCloseReason,
+} from "./admin-popup"
 
 // 접수 글 지우기(사용자 요청 2026-11-16: Creatorlink 처럼 글마다, 또는 접수를 마감하고 처리를 마친 뒤 전체를 지운다).
 // 원장·관리자에게만 보인다(뷰가 canDeleteIntake 로 정한다). 지우면 되돌릴 수 없어 확인 질문을 띄운다.
@@ -33,36 +37,6 @@ import { AdminConfirm, AdminPopup, type PopupCloseReason } from "./admin-popup"
 // - 전체 삭제: 목록. 접수가 마감된 상태에서만 지우고, 열려 있으면 먼저 마감하라고 알린다.
 //   실수로 누르지 않게 "전체 삭제"를 직접 적어야 지우기 버튼이 눌린다.
 const CONFIRM_WORD = "전체 삭제"
-
-function useDeletePopup() {
-  const [open, setOpen] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [pending, startTransition] = useTransition()
-  const openerRef = useRef<HTMLButtonElement>(null)
-  const cancelRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (open) cancelRef.current?.focus()
-  }, [open])
-
-  function close(reason?: PopupCloseReason) {
-    setOpen(false)
-    setError(null)
-    if (reason !== "outside") openerRef.current?.focus()
-  }
-
-  return {
-    open,
-    setOpen,
-    error,
-    setError,
-    pending,
-    startTransition,
-    openerRef,
-    cancelRef,
-    close,
-  }
-}
 
 function IntakeDeleteButton({ publicId }: { publicId: string }) {
   const router = useRouter()
@@ -77,7 +51,7 @@ function IntakeDeleteButton({ publicId }: { publicId: string }) {
     openerRef,
     cancelRef,
     close,
-  } = useDeletePopup()
+  } = useAnchoredPopup()
 
   function confirm() {
     startTransition(async () => {
@@ -169,7 +143,7 @@ function IntakeDeleteAll({
     openerRef,
     cancelRef,
     close: closePopup,
-  } = useDeletePopup()
+  } = useAnchoredPopup()
   const [word, setWord] = useState("")
   const ready = word.trim() === CONFIRM_WORD
 
@@ -385,7 +359,7 @@ function IntakeSelectionBar() {
     openerRef,
     cancelRef,
     close,
-  } = useDeletePopup()
+  } = useAnchoredPopup()
   const allRef = useRef<HTMLInputElement>(null)
   const count = selected.size
   const all = pageIds.length > 0 && count === pageIds.length

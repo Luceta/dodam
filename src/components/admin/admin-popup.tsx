@@ -1,6 +1,13 @@
 "use client"
 
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react"
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type CSSProperties,
+  type ReactNode,
+} from "react"
 
 import { cn } from "@/lib/utils"
 
@@ -113,4 +120,56 @@ function AdminConfirm({
   )
 }
 
-export { AdminConfirm, AdminPopup }
+/**
+ * 처리 중에는 버튼이 disabled 라 포커스가 안 걸린다. 돌려준 함수에 포커스 함수를 넘기면 busy 가 풀린 첫 렌더 뒤에 부른다.
+ * 콘텐츠 저장·초진 스위치·답변·일정·공지·계정 화면이 같이 쓴다(2026-11-16 리뷰: 파일마다 같은 ref + effect 가 있었다)
+ */
+function usePendingFocus(busy: boolean) {
+  const pendingFocus = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    if (busy || !pendingFocus.current) return
+    const focus = pendingFocus.current
+    pendingFocus.current = null
+    focus()
+  })
+  return (focus: () => void) => {
+    pendingFocus.current = focus
+  }
+}
+
+/**
+ * 버튼 아래에 떠서 뜨는 확인 창 하나의 상태: 열림, 창 안 오류 문구, 처리 중, 여는 버튼·취소 버튼 ref.
+ * 열리면 취소 버튼으로 포커스를 옮기고, 닫으면 여는 버튼으로 되돌린다(바깥을 눌러 닫혔으면 누른 곳에 둔다).
+ * 여는 버튼에는 aria-haspopup·aria-expanded·aria-controls 와 onPointerDown 전파 막기(AdminPopup 주석)를 부르는 쪽이 단다
+ */
+function useAnchoredPopup() {
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [pending, startTransition] = useTransition()
+  const openerRef = useRef<HTMLButtonElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (open) cancelRef.current?.focus()
+  }, [open])
+
+  function close(reason?: PopupCloseReason) {
+    setOpen(false)
+    setError(null)
+    if (reason !== "outside") openerRef.current?.focus()
+  }
+
+  return {
+    open,
+    setOpen,
+    error,
+    setError,
+    pending,
+    startTransition,
+    openerRef,
+    cancelRef,
+    close,
+  }
+}
+
+export { AdminConfirm, AdminPopup, useAnchoredPopup, usePendingFocus }

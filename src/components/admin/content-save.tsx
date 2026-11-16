@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, useTransition } from "react"
+import { useState, useTransition } from "react"
 
 import { FieldError } from "@/components/site/form-field"
 import { LoadingSpinner } from "@/components/site/loading-spinner"
+
+import { usePendingFocus } from "./admin-popup"
 
 // 2차 콘텐츠 관리 화면(내부시설·의료진·상담진·자주 묻는 질문)이 같이 쓰는 저장 상태 표시(Task 024-3 에서 내부시설 화면에서 옮김).
 // 모양·문구는 Task 024-2 내부시설 화면 그대로다: 저장 중 로딩 표시(0.4초 넘게 걸릴 때만 보인다) → "저장했습니다."(role="status", 화면 낭독기에만),
@@ -61,23 +63,6 @@ function useContentSave() {
     run,
     /** 목록을 고치면 "저장했습니다."를 지운다 */
     reset: () => setState({ kind: "idle" }),
-  }
-}
-
-/**
- * 다음 렌더 뒤 옮길 포커스. 업로드·저장 중에는 버튼이 disabled 라 포커스가 안 걸려서 끝난 뒤 옮긴다(intake-switch.tsx 와 같다).
- * 돌려준 함수에 포커스 함수를 넘기면 busy 가 풀린 첫 렌더 뒤에 부른다(이벤트 처리·저장 완료 때 부른다)
- */
-function usePendingFocus(busy: boolean) {
-  const pendingFocus = useRef<(() => void) | null>(null)
-  useEffect(() => {
-    if (busy || !pendingFocus.current) return
-    const focus = pendingFocus.current
-    pendingFocus.current = null
-    focus()
-  })
-  return (focus: () => void) => {
-    pendingFocus.current = focus
   }
 }
 
