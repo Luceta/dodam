@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   checkDoctorRooms,
+  keptDoctorRooms,
   mergeCounselorCareers,
   parseCounselors,
   parseDocIds,
@@ -428,5 +429,29 @@ describe("parseDocIds", () => {
   it("문서 id(양의 정수)만 남긴다", () => {
     expect(parseDocIds([1, 0, -3, 2.5, "4", null, 5])).toEqual([1, 5])
     expect(parseDocIds("1,2")).toEqual([])
+  })
+})
+
+describe("keptDoctorRooms(저장 뒤에도 남는 원장의 진료실)", () => {
+  it("화면 목록에 없는 원장(다른 관리자가 그 사이 추가)의 진료실도 넣어, 같은 진료실에 새 원장을 넣지 못하게 한다", () => {
+    // 화면은 1·2진료실 원장만 안다. 그 사이 다른 관리자가 3진료실 원장(id 9)을 추가했다
+    const current = new Map<number, number | null>([
+      [1, 1],
+      [2, 2],
+      [9, 3],
+    ])
+    const kept = keptDoctorRooms(current, [])
+    expect(kept).toEqual([1, 2, 3])
+    expect(checkDoctorRooms(kept, [3])).toMatch("3진료실")
+  })
+
+  it("화면이 지운 원장의 진료실은 빠져서 그 진료실에 새 원장을 넣을 수 있다", () => {
+    const current = new Map<number, number | null>([
+      [1, 1],
+      [2, 2],
+    ])
+    const kept = keptDoctorRooms(current, [2])
+    expect(kept).toEqual([1])
+    expect(checkDoctorRooms(kept, [2])).toBeNull()
   })
 })

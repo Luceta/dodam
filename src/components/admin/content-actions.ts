@@ -5,11 +5,12 @@ import type { Payload, PayloadRequest } from "payload"
 
 import { logActionError } from "@/lib/action-log"
 import { getContentPayload } from "@/lib/content/payload-client"
-import { withTransaction } from "@/lib/db-transaction"
+import { lockInTransaction, withTransaction } from "@/lib/db-transaction"
 import type { CareerCategory } from "@/lib/content/types"
 
 import {
   checkDoctorRooms,
+  keptDoctorRooms,
   mergeCounselorCareers,
   parseCounselors,
   parseDoctors,
@@ -58,6 +59,16 @@ async function requireScreen(screen: ContentScreen): Promise<Auth | null> {
   if (!user || !canUseContentScreen(user, screen)) return null
   return { payload, user }
 }
+
+/**
+ * 통째 저장을 화면마다 하나씩 차례로 돌리는 잠금 키(트랜잭션이 끝날 때 풀린다). 두 관리자가 같은 화면을 동시에 저장하면
+ * 뒤의 저장은 앞의 저장이 끝난 뒤의 DB 를 읽는다. 진료실 검사가 서로의 새 원장을 보고, 같은 행을 반대 순서로 고쳐 생기던 교착도 없다
+ */
+const CONTENT_SAVE_LOCK = {
+  doctors: 72_011_080,
+  counselors: 72_011_081,
+  faq: 72_011_082,
+} as const
 
 /** 화면이 넘긴 media id 가 모두 있는지 */
 async function allMediaExist(
@@ -195,6 +206,7 @@ export async function saveDoctors(
     return await withTransaction<StaffSaveResult>(
       auth.payload,
       async (req) => {
+        await lockInTransaction(payload, req, CONTENT_SAVE_LOCK.doctors)
         const current = await readStaffOfKind(payload, "doctor", req)
         const plan = planStaffSave(
           [...current.keys()],
@@ -205,7 +217,15 @@ export async function saveDoctors(
         if (!plan.ok) return plan
         const { creates, updates, deletes } = plan.value
         const roomProblem = checkDoctorRooms(
-          updates.map(({ id }) => current.get(id)?.roomNumber ?? null),
+          keptDoctorRooms(
+            new Map(
+              [...current].map(([id, doctor]) => [
+                id,
+                doctor.roomNumber ?? null,
+              ]),
+            ),
+            deletes,
+          ),
           creates.map(({ roomNumber }) => roomNumber ?? 0),
         )
         if (roomProblem) return { ok: false, message: roomProblem }
@@ -283,6 +303,7 @@ export async function saveCounselors(
     return await withTransaction<StaffSaveResult>(
       auth.payload,
       async (req) => {
+        await lockInTransaction(payload, req, CONTENT_SAVE_LOCK.counselors)
         const current = await readStaffOfKind(payload, "counselor", req)
         const plan = planStaffSave(
           [...current.keys()],
@@ -424,7 +445,7 @@ export async function saveTreatmentPrograms(
 // ---------------------------------------------------------------------------
 
 /**
- * 질문 목록을 통째로 저장한다. 지금 DB 와 대조해 새 질문은 만들고, 있는 질문은 고치고, 목록에서 빠진 질문은 지운다.
+ * 질문 목록을 통째로 저장한다. 지금 DB 와 대조해 새 질문은 만들고, 있는 질문은 고치고, 화면에서 지운 질문(deletedIds)만 지운다.
  * 표시 순서는 목록 순서(1, 2, 3…)다. 질문·답이 비면 거부한다. id 없는 줄이 새 질문이다.
  * 성공하면 저장된 목록을 돌려준다. 화면은 이 값으로 새 질문에 id 를 붙여, 바로 다시 저장해도 질문이 또 만들어지지 않게 한다
  */
@@ -442,6 +463,7 @@ export async function saveFaqs(
     return await withTransaction<FaqSaveResult>(
       auth.payload,
       async (req) => {
+        await lockInTransaction(payload, req, CONTENT_SAVE_LOCK.faq)
         const { docs } = await payload.find({
           collection: "faqs",
           depth: 0,

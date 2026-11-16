@@ -525,19 +525,29 @@ export async function deleteAllIntakeRequests(
     const locked = await db.execute(
       sql`SELECT id FROM intake_requests ORDER BY id FOR UPDATE`,
     )
-    const totalDocs = locked.rows.length
+    // 잠근 글만 지운다. 잠근 뒤 들어온 글(마감 직전 열림을 확인하고 제출된 글)은 다음 전체 삭제까지 남고, 기록 건수와 지운 건수가 같다
+    const ids = (locked.rows as { id: number | string }[]).map((row) =>
+      Number(row.id),
+    )
     await writeAudit(payload, {
       actor,
       action: "bulk-delete",
-      itemCount: totalDocs,
+      itemCount: ids.length,
       req,
     })
-    const all = { id: { exists: true } }
-    await deleteWhere(payload, "intake-request-revisions", all, req)
+    if (ids.length > 0) {
+      await deleteWhere(
+        payload,
+        "intake-request-revisions",
+        { request: { in: ids } },
+        req,
+      )
+    }
     await db.execute(
       sql`DELETE FROM intake_rate_limits WHERE NOT starts_with(key, 'submit-')`,
     )
-    await deleteWhere(payload, "intake-requests", all, req)
-    return { ok: true, deleted: totalDocs }
+    if (ids.length > 0)
+      await deleteWhere(payload, "intake-requests", { id: { in: ids } }, req)
+    return { ok: true, deleted: ids.length }
   })
 }

@@ -239,6 +239,20 @@ export function parseDoctors(input: unknown): Parsed<DoctorInput[]> {
 }
 
 /**
+ * 저장 뒤에도 남는 기존 원장의 진료실(DB 값). 화면이 지운 원장만 빼고, 화면 목록에 없는 원장(다른 관리자가 그 사이 추가)도 넣는다.
+ * 고치는 원장만 넣으면 그런 원장의 진료실이 비어 보여 한 진료실에 원장이 둘 들어간다(2026-11-17 재채점)
+ */
+export function keptDoctorRooms(
+  currentRooms: ReadonlyMap<number, number | null>,
+  deletes: readonly number[],
+): (number | null)[] {
+  const deleted = new Set(deletes)
+  return [...currentRooms]
+    .filter(([id]) => !deleted.has(id))
+    .map(([, room]) => room)
+}
+
+/**
  * 저장 뒤 진료실이 겹치지 않는지. 기존 원장의 진료실은 DB 값(화면에서 바꾸지 않는다), 새 원장은 고른 값이다.
  * 진료실은 1·2·3 고정이라 한 진료실에 원장은 한 명이다(초진 접수 희망 의사가 진료실 번호로 저장된다)
  */
