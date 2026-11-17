@@ -1,11 +1,5 @@
 import { useId } from "react";
 
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/site/accordion";
 import { Button } from "@/components/site/button";
 import { SiteCard } from "@/components/site/card";
 import { Checkbox } from "@/components/site/checkbox";
@@ -65,10 +59,7 @@ function IntakeForm({
   publicId,
 }: {
   mode: IntakeFormMode;
-  copy: Pick<
-    IntakeCopy,
-    "nextOpenAt" | "closedNotice" | "formNotice" | "consentText"
-  >;
+  copy: Pick<IntakeCopy, "nextOpenAt" | "closedNotice" | "formNotice">;
   doctors: readonly StaffMember[];
   /** 수정 모드에 채울 기존 내용 */
   values?: AuthorIntakeView;
@@ -347,8 +338,6 @@ function IntakeForm({
           />
         </FormField>
 
-        {/* 동의 전문은 접힘/펼침으로 보인다. 읽을 글을 폼 흐름 안에서 펼치는 것이라 모달(안내창)이 아니라
-            site/accordion 을 쓴다. 안내창은 알림(마감 안내·진료 일정 팝업) 용도다(screen-flow 8장) */}
         <div className="flex flex-col gap-1">
           <label className="flex min-h-11 items-center gap-3 text-body text-foreground">
             <Checkbox
@@ -364,20 +353,6 @@ function IntakeForm({
               *
             </span>
           </label>
-          <Accordion>
-            <AccordionItem value="consent" className="border-b-0">
-              {/* 동의 전문 펼치기는 구역 제목이 아니라 제목 요소(h3) 대신 div 로 둔다 */}
-              <AccordionTrigger
-                headerRender={<div />}
-                className="w-fit justify-start py-2 text-label font-medium md:text-label"
-              >
-                전문 보기
-              </AccordionTrigger>
-              <AccordionContent className="pl-1 text-label">
-                {copy.consentText}
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
           {errors.consent ? (
             <FieldError id={id("consent-error")}>{errors.consent}</FieldError>
           ) : null}

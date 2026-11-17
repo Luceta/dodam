@@ -18,10 +18,7 @@ function IntakeNewForm({
   doctors,
   submissionKey,
 }: {
-  copy: Pick<
-    IntakeCopy,
-    "nextOpenAt" | "closedNotice" | "formNotice" | "consentText"
-  >;
+  copy: Pick<IntakeCopy, "nextOpenAt" | "closedNotice" | "formNotice">;
   doctors: readonly StaffMember[];
   submissionKey: string;
 }) {
