@@ -4,11 +4,11 @@ import type { StaticImage } from "@/lib/content/types"
 // 화면에서는 use-media-upload.ts 의 useMediaUpload() 로 부른다. 이 파일은 React·Payload UI 를 불러오지 않아 단위 테스트로 확인한다.
 // - 사진 파일은 Server Action 으로 보내지 않는다. 브라우저가 Payload REST(POST /api/media)로 올리고(로그인 쿠키로 인증),
 //   돌려받은 media id 를 저장 Server Action 에 넘긴다(content-actions.ts).
-// - Vercel Blob 토큰이 있는 환경(clientUploads, payload.config.ts)에서는 Payload 관리자 화면이 쓰는 방식을 그대로 따른다:
-//   플러그인이 등록한 업로드 핸들러가 파일을 Blob 에 바로 올리고(서버 경유 4.5MB 한도 회피),
+// - 사진 저장소(Supabase Storage bucket) 설정이 있는 환경(clientUploads, payload.config.ts)에서는 Payload 관리자 화면이 쓰는 방식을 그대로 따른다:
+//   플러그인이 등록한 업로드 핸들러가 서버에서 받은 업로드 허가 주소로 파일을 bucket 에 바로 올리고(서버 경유 4.5MB 한도 회피),
 //   /api/media 에는 파일 대신 { clientUploadContext, collectionSlug, filename, mimeType, size } JSON 을 file 칸에 보낸다.
 //   (@payloadcms/ui forms/Form 의 createFormData, payload utilities/addDataAndFileToRequest 와 같은 꼴)
-// - 토큰이 없으면(로컬) 핸들러가 등록되지 않으므로 파일을 FormData 로 바로 보낸다. Payload 가 로컬 디스크 media/ 에 둔다.
+// - 설정이 없으면(로컬) 핸들러가 등록되지 않으므로 파일을 FormData 로 바로 보낸다. Payload 가 로컬 디스크 media/ 에 둔다.
 // - 오류는 직원이 읽는 한국어 문구로 바꿔 돌려준다(던지지 않는다). 서버 원문(영어)은 화면에 보이지 않는다.
 
 /** 올릴 수 있는 사진 형식. Media 컬렉션 upload.mimeTypes(src/collections/Media.ts)와 같아야 한다(테스트가 확인) */
@@ -32,7 +32,7 @@ export type MediaUploadField = "file" | "alt"
 export type UploadedMedia = {
   /** media 문서 id. 저장 Server Action 에 이 값을 넘긴다 */
   id: number
-  /** 화면에 바로 그릴 사진(src 는 media.url: 로컬이면 /api/media/file/<이름>, Blob 이면 https 주소) */
+  /** 화면에 바로 그릴 사진(src 는 media.url: 로컬이면 /api/media/file/<이름>, 저장소면 공개 bucket https 주소) */
   image: StaticImage
 }
 
@@ -105,7 +105,7 @@ async function readJson(response: Response): Promise<unknown> {
 
 /**
  * 사진 한 장을 media 문서로 올린다. 형식·설명 글은 보내기 전에 한 번 더 본다(서버도 다시 본다).
- * clientUploadHandler 가 있으면(Blob 토큰 환경) 파일은 Blob 으로 바로 가고, /api/media 에는 업로드 정보만 간다.
+ * clientUploadHandler 가 있으면(저장소 설정 환경) 파일은 bucket 으로 바로 가고, /api/media 에는 업로드 정보만 간다.
  */
 export async function uploadMedia({
   file,
@@ -130,7 +130,7 @@ export async function uploadMedia({
   form.append("_payload", JSON.stringify({ alt: alt.trim() }))
   try {
     if (clientUploadHandler) {
-      // Blob 이 정한 파일 이름(중복이면 바뀐다)을 그대로 Payload 에 알린다
+      // 서버가 정리한 파일 이름(허가 주소를 만들 때 바뀔 수 있다)을 그대로 Payload 에 알린다
       let filename = file.name
       const clientUploadContext = await clientUploadHandler({
         file,

@@ -152,7 +152,7 @@ export { MainNav }
 ### 2.6 서버 전용 코드 보호 (규칙 4.5)
 
 - 서버 전용 모듈(DB 조회, 비밀값 사용)에는 `import "server-only"`를 넣는다. 클라이언트에서 import하면 빌드 에러가 난다.
-- 클라이언트 컴포넌트에 `DATABASE_URL`·`PAYLOAD_SECRET`·`BLOB_READ_WRITE_TOKEN`을 쓰지 않는다(훅이 차단).
+- 클라이언트 컴포넌트에 `DATABASE_URL`·`PAYLOAD_SECRET`·사진 저장소 열쇠(`S3_ACCESS_KEY_ID`·`S3_SECRET_ACCESS_KEY`)를 쓰지 않는다(훅이 차단).
 
 ### 2.7 서드파티 컴포넌트 (규칙 4.4)
 
@@ -420,7 +420,7 @@ const MapView = dynamic(() => import("./map-view"), { ssr: false })
 ### 7.3 이미지·폰트 (규칙 12)
 
 - 사진은 `next/image`를 쓴다. 정적 import하면 `width`/`height`가 자동으로 정해진다.
-- 원격 이미지(Vercel Blob 등)는 `width`, `height`를 직접 넣고 `images.remotePatterns`에 등록한다.
+- 원격 이미지(Supabase Storage 등)는 `width`, `height`를 직접 넣고 `images.remotePatterns`에 등록한다.
 - 모든 이미지에 `alt`를 둔다(`Media.alt` 필수).
 - 폰트는 루트 레이아웃의 `next/font` 설정을 쓴다. 컴포넌트에서 새로 불러오지 않는다.
 

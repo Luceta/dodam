@@ -7,7 +7,7 @@ import { directorOrManagerOnly } from './staff-access'
 // 접근(PRD 16장, 사용자 확정 2026-11-14 23-2 확정 29·30): 읽기는 누구나(공개 화면이 사진 주소를 바로 읽는다),
 // 올리기·고치기·지우기는 원장·관리자만. 개인정보가 담긴 파일은 올리지 않는다(공개 읽기라서).
 // 원장·관리자는 커스텀 화면(Task 024)에서만 사진을 다루므로 기본 메뉴는 계속 숨긴다.
-// 저장 위치는 payload.config.ts 의 Vercel Blob 플러그인이 정한다(토큰이 없으면 로컬 디스크 media/).
+// 저장 위치는 payload.config.ts 의 S3 저장소 플러그인(Supabase Storage bucket)이 정한다(설정이 없으면 로컬 디스크 media/).
 export const Media: CollectionConfig = {
   slug: 'media',
   labels: { singular: '사진', plural: '사진' },
