@@ -119,7 +119,6 @@ async function IntakeContent({
       }}
       formCopy={{
         formNotice: intakeCopy.formNotice,
-        consentText: intakeCopy.consentText,
       }}
       doctors={doctors}
       clinicPhone={clinicInfo.phone}

@@ -51,10 +51,7 @@ import { useFocusFirstError } from "./use-focus-first-error";
 // 틀린 비밀번호와 없는 글은 같은 문구다(PRD 13-1). 문구는 잠정(확인 필요 12번, 사용자 요청으로 작성 2026-11-06)이다.
 // 수정 화면 머리 카드에서 작성자가 자기 글을 지울 수 있다(사용자 요청 2026-11-16, Creatorlink 와 같다). 지우면 되돌릴 수 없다.
 
-type EditCopy = Pick<
-  IntakeCopy,
-  "nextOpenAt" | "closedNotice" | "formNotice" | "consentText"
->;
+type EditCopy = Pick<IntakeCopy, "nextOpenAt" | "closedNotice" | "formNotice">;
 
 /**
  * 비밀번호 팝업을 연 글. trigger 는 닫은 뒤 포커스를 돌려줄 버튼(목록 제목, 공개글 펼침의 수정·삭제)이다.

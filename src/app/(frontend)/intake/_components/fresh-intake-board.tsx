@@ -67,8 +67,8 @@ function FreshIntakeBoard({
   initial: IntakeBoardData;
   noticeAuthor: string;
   copy: Pick<IntakeCopy, "nextOpenAt" | "closedNotice">;
-  /** 수정 폼의 안내·동의 문구 */
-  formCopy: Pick<IntakeCopy, "formNotice" | "consentText">;
+  /** 수정 폼의 안내 문구 */
+  formCopy: Pick<IntakeCopy, "formNotice">;
   /** 수정 폼의 희망 의사 선택지 */
   doctors: readonly StaffMember[];
   /** 비밀번호 분실 안내의 병원 전화번호 */
