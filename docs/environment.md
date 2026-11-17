@@ -57,5 +57,7 @@
 
 ## 접속 IP (시도 제한·제출 제한)
 
-- `src/lib/intake/client-ip.ts`가 읽는다. production에서는 Vercel이 넣는 `x-real-ip`·`x-vercel-forwarded-for`만 믿고, 요청자가 정할 수 있는 `x-forwarded-for`는 개발에서만 쓴다. Vercel은 요청자가 보낸 `X-Forwarded-For`를 덮어쓴다(Vercel 문서 Request headers).
+- `src/lib/intake/client-ip.ts`가 읽는다. 어느 헤더를 믿을지는 요청 헤더가 아니라 배포 플랫폼(`src/lib/deploy-platform.ts`)으로 정한다.
+  - Netlify: Netlify가 넣는 `x-nf-client-connection-ip`만 믿는다. Netlify인지는 빌드 때 `NETLIFY=true`(CI) 또는 `NETLIFY_LOCAL=true`(CLI 빌드)로 정해 `next.config.ts`의 `compiler.defineServer`로 서버 코드에 넣는다. 함수 실행 중에는 `NETLIFY`·`CONTEXT`가 없기 때문이다(Netlify 문서 Functions > Environment variables: 실행 중에는 `URL`·`SITE_NAME`·`SITE_ID`만).
+  - 그 밖(Vercel 포함): 이전과 같다. production에서는 Vercel이 넣는 `x-real-ip`·`x-vercel-forwarded-for`만 믿고, 요청자가 정할 수 있는 `x-forwarded-for`는 개발에서만 쓴다. Vercel은 요청자가 보낸 `X-Forwarded-For`를 덮어쓴다(Vercel 문서 Request headers). Netlify가 아니면 `x-nf-*`는 보지 않는다.
 - DNS는 Cloudflare DNS 전용(회색 구름)으로 둔다(사용자 결정 2026-11-13). 프록시(주황 구름)로 바꾸면 Vercel이 보는 IP가 Cloudflare 것이 되어 IP별 한도가 여러 사람에게 함께 걸리므로, 그때는 IP 처리를 다시 정한다. IP를 알 수 없을 때도 글 단위 한도(`POST_MAX_FAILURES`)가 대입을 막는다.

@@ -99,6 +99,8 @@ uploads/
 
 # ─── 배포 ───
 .vercel
+# Netlify CLI 로컬 빌드·실행 결과(netlify build·serve)
+.netlify
 
 # ─── 도구 산출물 ───
 # Playwright MCP 가 남기는 스크린샷·콘솔 로그·페이지 스냅샷

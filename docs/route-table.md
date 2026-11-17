@@ -142,6 +142,7 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 - 정적 폴더 `doctors/1`, `2`, `3`로 나누는 방법은 REST 규격(`/doctors/[id]`)에 맞지 않아 쓰지 않았다.
 - `/intake/[id]`는 id 검증이 없어 어떤 값이든 200이다(Task 014).
 - `/notices/[id]`(Task 011): 게시일은 요청 시점에 비교해야 해서 페이지 안의 `notFound()`로는 상태가 200으로 나간다(정적 셸이 먼저 흐름). 그래서 `src/proxy.ts`(matcher `/notices/:id`)가 렌더 전에 id 형식(`isValidNoticeId`)·게시 상태·게시일(KST)을 검사하고, 아니면 맞는 경로가 없는 주소로 rewrite 해 `global-not-found`(404)를 보인다. 운영 빌드에서 없는 id·`abc`·`01`·`0`·범위 초과·초안·미래 게시일 공지가 첫 요청부터 404, 게시된 공지는 200이다. 1차 공지는 코드 데이터라 Proxy가 직접 읽는다. 2차 DB로 옮길 때 이 조회를 바꾼다.
+  - (2026-11-17 Netlify 대응) Proxy는 Payload·DB를 직접 부르지 않는다. Netlify는 Node.js Proxy를 엣지 함수로 묶고 C++ 애드온(sharp)이 있으면 빌드를 멈추기 때문이다. 게시 상태·게시일 판단은 같은 사이트의 `GET /notices/{id}/visibility`(`{ "visible": true|false }`, 페이지와 같은 `findVisibleNotice`)에 묻는다. 형식이 틀린 id는 묻지 않고 바로 404다. 확인 주소가 답하지 못하면(시간 초과·5xx) 막지 않고 페이지로 넘기고, 그때만 페이지의 not-found 화면(200 + `noindex`)이 된다.
 
 **확인 필요 32번의 답 (Task 017, 2026-11-13 운영 빌드)**
 

@@ -1,18 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { LinkButton } from "@/components/site/link-button";
 import { notFoundMetadata } from "@/components/site/not-found-content";
-import { isNoticeVisible, visibleNotices } from "@/lib/content/notices";
-import {
-  getClinicInfo,
-  getNoticeById,
-  getNotices,
-} from "@/lib/content/queries";
-import { isValidNoticeId } from "@/lib/ids";
+import { visibleNotices } from "@/lib/content/notices";
+import { getClinicInfo, getNotices } from "@/lib/content/queries";
+import { findVisibleNotice } from "@/lib/content/visible-notice";
 import { toKstDate } from "@/lib/kst";
 import { excerpt, pageMetadata } from "@/lib/metadata";
 
@@ -20,17 +15,9 @@ import { excerpt, pageMetadata } from "@/lib/metadata";
 // 없는 id·형식이 틀린 id·게시 전(미래 게시일) 공지는 첫 요청부터 404 다. 게시일은 요청 시점에 비교해야 해서
 // 이 페이지는 서버에서 렌더가 끝난 뒤 응답한다(instant = false). Suspense 안에서 notFound() 를 부르면
 // 응답이 이미 200 으로 시작돼 상태 코드가 404 가 되지 않는다(next 문서 loading.md "Status codes").
+// 그래서 첫 요청의 404 는 Proxy(src/proxy.ts)가 같은 판단(findVisibleNotice)을 묻는 주소로 미리 가른다.
 // 문서 제목은 공지 제목이다(F015). 404 면 404 화면과 같은 제목이다.
 export const instant = false;
-
-async function findVisibleNotice(id: string) {
-  if (!isValidNoticeId(id)) return undefined;
-  await connection();
-  const now = new Date();
-  const notice = await getNoticeById(Number(id));
-  if (!notice || !isNoticeVisible(notice, now)) return undefined;
-  return { notice, now };
-}
 
 export async function generateMetadata({
   params,

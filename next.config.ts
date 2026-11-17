@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 import { withPayload } from "@payloadcms/next/withPayload";
 
+import {
+  netlifyBuildDefines,
+  PLATFORM_DEFAULT_HOST_PATTERN,
+} from "./src/lib/deploy-platform";
 import { mediaRemotePattern } from "./src/lib/media-storage";
 
 // 사진 저장소의 공개 주소. 비어 있으면(로컬 디스크) 바깥 사진 주소를 하나도 허용하지 않는다.
@@ -42,7 +46,8 @@ const nextConfig: NextConfig = {
       { key: "Critical-CH", value: "Sec-CH-Prefers-Color-Scheme" },
     ];
     return [
-      // 공개 화면 웹 글꼴(public/fonts). 폴더 이름에 버전(v1)이 있어 바뀌지 않는 파일로 오래 저장하게 한다
+      // 공개 화면 웹 글꼴(public/fonts). 폴더 이름에 버전(v1)이 있어 바뀌지 않는 파일로 오래 저장하게 한다.
+      // Netlify 는 public 파일을 CDN 이 바로 내주어 이 헤더가 닿지 않으므로 netlify.toml 에도 같은 값을 둔다
       {
         source: "/fonts/:path*",
         headers: [
@@ -54,13 +59,20 @@ const nextConfig: NextConfig = {
       },
       { source: "/admin", headers: clientHints },
       { source: "/admin/:path*", headers: clientHints },
-      // Vercel 기본 주소(*.vercel.app)는 검색에서 뺀다. 병원 도메인만 검색에 나오게 한다(사용자 결정, robots.ts 와 같은 기준)
+      // 플랫폼 기본 주소(*.vercel.app, *.netlify.app)는 검색에서 뺀다. 병원 도메인만 검색에 나오게 한다
+      // (사용자 결정, robots.ts 와 같은 기준 src/lib/deploy-platform.ts). Netlify 배포 미리보기 주소도 netlify.app 이다
       {
         source: "/:path*",
-        has: [{ type: "host", value: "(?<sub>.*)\\.vercel\\.app" }],
+        has: [{ type: "host", value: PLATFORM_DEFAULT_HOST_PATTERN }],
         headers: [{ key: "X-Robots-Tag", value: "noindex" }],
       },
     ];
+  },
+  compiler: {
+    // Netlify 빌드 때만 있는 NETLIFY·CONTEXT 를 서버 코드에 글자로 넣는다(함수 실행 중에는 없다, src/lib/deploy-platform.ts).
+    // 접속 IP 헤더(client-ip.ts)와 미리보기 배포의 검색 제외(site.ts)가 쓴다. defineServer 라 브라우저 코드에는 들어가지 않는다
+    // (node_modules/next/dist/docs/03-architecture/nextjs-compiler.md "Define")
+    defineServer: netlifyBuildDefines(process.env),
   },
   turbopack: {
     rules: {

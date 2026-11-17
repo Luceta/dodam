@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Netlify CLI 로컬 빌드 결과(netlify build·serve)
+    ".netlify/**",
     // Payload 가 생성하는 파일
     "src/payload-types.ts",
     "src/app/(payload)/**",
