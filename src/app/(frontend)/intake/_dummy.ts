@@ -1,6 +1,5 @@
 // Phase 2 더미: 초진 접수 목록·글 보기용 가짜 값. 실제 개인정보가 아니다.
 // Task 014 에서 마감 스위치(intake-settings)와 접수 글 조회로 바뀐다. 타입은 src/lib/intake/types.ts 그대로다.
-import { notices } from "@/lib/content/data/notices";
 import { isValidPublicId } from "@/lib/ids";
 import type {
   AuthorIntakeLockedView,
@@ -19,11 +18,6 @@ function publicId(value: string): PublicId {
 // 마감 스위치 값. 열림이면 글쓰기는 /intake/new, 마감이면 마감 안내창이다.
 // 마감 상태 화면은 /dev/screen-states 에서 본다.
 export const intakeSettings: IntakeSettingsStored = { isOpen: true };
-
-// 게시판 위 고정 공지(구분 "초진접수")
-export const pinnedIntakeNotices = notices.filter(
-  (notice) => notice.category === "intake" && notice.isPinned,
-);
 
 // 1차에는 처리 상태를 바꾸는 기능이 없어 모두 "답변대기"다(PRD 13-2). 상태 칸 노출은 잠정(확인 필요 19번).
 // 순서는 더미 그대로 그린다. 정렬 기준은 Task 014 에서 조회와 함께 정한다.

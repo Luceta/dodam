@@ -31,4 +31,18 @@ function LoadingSpinner({
   )
 }
 
-export { LoadingSpinner }
+// 버튼 안의 작은 로딩 표시. 누른 뒤 서버를 기다리는 동안 버튼 글자 앞에 바로 보인다(늦게 나타나지 않는다).
+// 글을 올리는 것처럼 사람이 직접 누른 동작은 반응이 바로 보여야 다시 누르거나 떠나지 않는다(사용자 지적 2026-11-14).
+// 읽어 주는 글은 버튼 글자(예: "올리는 중…")가 맡으므로 아이콘은 화면 낭독기에서 숨긴다.
+function ButtonSpinner({ className }: { className?: string }) {
+  return (
+    <Spinner
+      role={undefined}
+      aria-label={undefined}
+      aria-hidden
+      className={cn("size-5", className)}
+    />
+  )
+}
+
+export { ButtonSpinner, LoadingSpinner }

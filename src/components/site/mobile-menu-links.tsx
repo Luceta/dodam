@@ -5,16 +5,17 @@ import { ContactIcon } from "@/components/site/contact-icon"
 import { getContactLinks } from "@/components/site/contact-links"
 import { LinkButton } from "@/components/site/link-button"
 import { LinkPendingBar } from "@/components/site/link-pending-bar"
-import { intakeHref, navItems } from "@/components/site/nav-items"
+import { getNavItems, intakeHref } from "@/components/site/nav-items"
 import { weekdayHoursLine } from "@/lib/content/hours"
 import { getClinicHours, getClinicInfo } from "@/lib/content/queries"
 
 // 모바일 메뉴 안쪽(PRD F001, 와이어프레임 MobileMenuGMobile):
 // 메뉴 7개 + 초진 접수, 바로 연결 6개(3열 타일), 전화번호·평일 진료시간 한 줄.
 async function MobileMenuLinks() {
-  const [clinicInfo, clinicHours] = await Promise.all([
+  const [clinicInfo, clinicHours, navItems] = await Promise.all([
     getClinicInfo(),
     getClinicHours(),
+    getNavItems(),
   ])
   const { quickLinks } = getContactLinks(clinicInfo)
   return (

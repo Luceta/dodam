@@ -11,6 +11,7 @@ import { hashIp, hashPassword, verifyPassword } from "./protect"
 import {
   isAllowed,
   isLocked,
+  type CounterRow,
   type CounterRule,
   type CounterStore,
 } from "./rate-limit"
@@ -25,9 +26,18 @@ import {
 // - 두 가지로 센다: (publicId, 접속 IP 의 HMAC) 은 MAX_FAILURES 번에 LOCK_MINUTES 잠금,
 //   글 하나 전체(IP 와 상관없이)는 POST_MAX_FAILURES 번에 POST_LOCK_MINUTES 잠금. 어느 쪽이든 잠기면 "locked"다.
 // - 없는 글도 같은 방식으로 세므로 잠금도 존재 여부를 알리지 않는다. 성공하면 두 횟수를 0 으로 되돌린다.
+// - "locked"에는 다시 확인할 수 있는 시각(lockedUntil)을 함께 준다. 잠긴 키(IP 키·글 키) 중 늦게 풀리는 쪽이다.
+//   화면이 남은 시간을 보이고 그동안 입력을 막는 데 쓴다(사용자 결정 2026-11-14). 없는 글도 같은 규칙으로 계산한다.
 
 export type PasswordCheckResult =
-  { ok: true } | { ok: false; reason: "invalid" | "locked" }
+  | { ok: true }
+  | { ok: false; reason: "invalid" }
+  | {
+      ok: false
+      reason: "locked"
+      /** 다시 확인할 수 있는 시각(UTC ISO). 그 전의 시도는 계속 막힌다 */
+      lockedUntil: string
+    }
 
 export type PasswordCheckStore = CounterStore & {
   /** 글 비밀번호 해시. 글이 없으면 undefined */
@@ -48,9 +58,34 @@ const postRule: CounterRule = {
 let dummyHash: Promise<string> | undefined
 const getDummyHash = () => (dummyHash ??= hashPassword("dummy-password"))
 
+/** 접속 IP 별 시도 제한 키의 앞부분(그 글의 IP 별 키를 모두 지울 때 쓴다) */
+export function rateLimitKeyPrefix(publicId: string): string {
+  return `${publicId}.`
+}
+
 /** 접속 IP 별 시도 제한 키. IP 원문은 저장하지 않는다 */
 export function rateLimitKey(publicId: string, ip: string): string {
-  return `${publicId}.${hashIp(ip)}`
+  return `${rateLimitKeyPrefix(publicId)}${hashIp(ip)}`
+}
+
+/** 잠긴 키 중 늦게 풀리는 시각으로 "locked" 결과를 만든다 */
+function lockedResult(
+  rows: readonly CounterRow[],
+  now: Date,
+): PasswordCheckResult {
+  const until = rows.flatMap((row) =>
+    row.lockedUntil && isLocked(row, now) ? [row.lockedUntil.getTime()] : [],
+  )
+  // 잠금 규칙에서는 한도를 넘은 키가 늘 잠겨 있어 비지 않는다. 비면 짧은 잠금 시간으로 둔다
+  const latest =
+    until.length > 0
+      ? Math.max(...until)
+      : now.getTime() + LOCK_MINUTES * 60_000
+  return {
+    ok: false,
+    reason: "locked",
+    lockedUntil: new Date(latest).toISOString(),
+  }
 }
 
 /** 글 하나 전체의 시도 제한 키 */
@@ -78,7 +113,7 @@ export async function checkIntakePassword(
   ])
   // 이미 잠겨 있던 키는 비밀번호를 보지 않는다
   if (!isAllowed(ipRow, ipRule) || !isAllowed(postRow, postRule)) {
-    return { ok: false, reason: "locked" }
+    return lockedResult([ipRow, postRow], now)
   }
 
   const stored = await store.findPasswordHash(publicId)
@@ -91,6 +126,7 @@ export async function checkIntakePassword(
     return { ok: true }
   }
   // 이번 실패로 한도에 이르렀으면 잠금을 알린다
-  const locked = isLocked(ipRow, now) || isLocked(postRow, now)
-  return { ok: false, reason: locked ? "locked" : "invalid" }
+  return isLocked(ipRow, now) || isLocked(postRow, now)
+    ? lockedResult([ipRow, postRow], now)
+    : { ok: false, reason: "invalid" }
 }

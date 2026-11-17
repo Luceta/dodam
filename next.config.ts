@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 import { withPayload } from "@payloadcms/next/withPayload";
 
+import { mediaRemotePattern } from "./src/lib/media-storage";
+
+// 사진 저장소의 공개 주소. 비어 있으면(로컬 디스크) 바깥 사진 주소를 하나도 허용하지 않는다.
+// 다른 저장소 값이 빠진 경우는 payload.config.ts 가 알린다. 여기서는 공개 주소만 본다
+const mediaPublicUrl = process.env.MEDIA_PUBLIC_URL?.trim();
+
 const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
@@ -16,6 +22,16 @@ const nextConfig: NextConfig = {
       validationLevel: "manual-warning",
     },
   },
+  // 2차 사진(media)은 Supabase Storage 공개 bucket 주소(MEDIA_PUBLIC_URL, 예:
+  // https://<ref>.supabase.co/storage/v1/object/public/media/...)에 있고 공개 화면이 이 주소를 next/image 로 바로 읽는다
+  // (PRD 19장 미디어). 그 bucket 경로만 허용하고 쿼리 문자열과 다른 포트는 막는다(src/lib/media-storage.ts).
+  // 주소는 빌드 때 읽으므로 바꾸면 다시 배포한다
+  images: {
+    remotePatterns: mediaPublicUrl ? [mediaRemotePattern(mediaPublicUrl)] : [],
+  },
+  // 개발 서버의 Next 표시(N 동그라미)가 기본값(왼쪽 아래)이면 관리자 사이드바의 로그아웃 버튼을 덮어 잘못 눌린다.
+  // 오른쪽 아래로 옮긴다. 개발 서버에서만 보이는 표시라 배포 화면과는 상관없다
+  devIndicators: { position: "bottom-right" },
   cacheComponents: true,
   partialPrefetching: false,
   // Payload 관리자는 서버에서 Sec-CH-Prefers-Color-Scheme 헤더로 첫 화면의 테마를 정한다.

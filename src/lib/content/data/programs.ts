@@ -1,4 +1,5 @@
-// 치료 프로그램 코드 데이터(코드 고정, PRD 7-1). 4종(PRD 7-5, 원문 순서). 01 은 대상이 명시되지 않았다. 부제는 원문에 없다.
+// 치료 프로그램 시드 원본(PRD 7-5, 원문 순서 4종). 2차에 Payload Global treatment-programs 로 옮겨 직원이 관리 화면에서 고친다
+// (scripts/seed-content.ts). 공개 화면은 이 파일을 읽지 않는다. 01 은 대상이 명시되지 않았다. 부제는 원문에 없다.
 export const programs = [
   {
     number: "01",

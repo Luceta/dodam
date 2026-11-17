@@ -1,6 +1,6 @@
 import { Lock } from "lucide-react";
 import Link from "next/link";
-import { useId } from "react";
+import { Fragment, useId, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/site/empty-state";
 import { ListCell, ListRow, ListTable } from "@/components/site/list-table";
@@ -41,7 +41,9 @@ function NoticeBadge({ className }: { className?: string }) {
 
 // 접수 게시판(PRD 11-1): 고정 공지(구분 "초진접수") → 글 목록 → 페이지 번호 + 글쓰기.
 // PC 는 표(상태·제목·작성자·작성일), 모바일은 카드 두 줄(제목 / 상태·작성자·작성일).
-// 마감 중에도 목록과 기존 글은 그대로 보이고 열 수 있다. 공지·글은 펼치지 않고 각 화면으로 간다.
+// 마감 중에도 목록과 기존 글은 그대로 보이고 열 수 있다. 공지는 공지 화면으로 가고,
+// 비밀글은 페이지를 옮기지 않고 비밀번호 팝업을 연다(onOpenItem, fresh-intake-board.tsx. 사용자 결정 2026-11-14).
+// 공개글은 팝업 없이 그 줄 바로 아래로 내용이 펼쳐지고 다시 누르면 접힌다(expandedId·renderExpanded, 사용자 결정 2026-11-16).
 // 0건 안내 문구는 확인 필요 30번 반영 문구다. 쪽 이동·0건 판단은 Task 014.
 function IntakeBoard({
   isOpen,
@@ -51,6 +53,9 @@ function IntakeBoard({
   items,
   currentPage,
   totalPages,
+  onOpenItem,
+  expandedId,
+  renderExpanded,
 }: {
   isOpen: boolean;
   // 고정 공지 작성자 칸(기관명). 부르는 쪽이 병원 기본정보에서 넘긴다
@@ -60,6 +65,12 @@ function IntakeBoard({
   items: readonly PublicIntakeListItem[];
   currentPage: number;
   totalPages: number;
+  /** 글 제목을 눌렀을 때. 없으면(검토 화면) 누르는 동작이 없다 */
+  onOpenItem?: (item: PublicIntakeListItem, trigger: HTMLElement) => void;
+  /** 지금 펼친 공개글 */
+  expandedId?: string | null;
+  /** 펼친 공개글 아래에 그릴 내용. id 는 제목 버튼의 aria-controls 와 같다 */
+  renderExpanded?: (item: PublicIntakeListItem, id: string) => ReactNode;
 }) {
   // 한 화면에 여러 상태를 그리는 검토 페이지에서도 id 가 겹치지 않게 한다
   const titleId = useId();
@@ -107,43 +118,67 @@ function IntakeBoard({
                 </ListCell>
               </ListRow>
             ))}
-            {items.map((item) => (
-              <ListRow
-                key={item.publicId}
-                className="flex flex-wrap items-center gap-x-3 md:table-row"
-              >
-                <ListCell className="inline-block md:table-cell">
-                  <StatusIndicator tone={intakeStatusTone[item.status]}>
-                    {intakeStatusLabel[item.status]}
-                  </StatusIndicator>
-                </ListCell>
-                <ListCell className="order-first w-full md:order-none md:w-auto">
-                  <Link
-                    href={`/intake/${item.publicId}`}
-                    className="flex min-h-11 items-center gap-2 text-foreground transition-colors hover:text-main-hover focus-visible:ring-2 focus-visible:ring-ring active:text-main-hover"
-                  >
-                    {item.isSecret ? (
-                      <>
-                        <Lock
-                          aria-hidden
-                          className="size-4 shrink-0"
-                          strokeWidth={1.5}
-                        />
-                        <span className="sr-only">비밀글</span>
-                      </>
-                    ) : null}
-                    {/* 띄어쓰기 없는 긴 제목이 표·카드를 화면 밖으로 밀지 않게 폭 0 에서 시작해 남는 자리만 쓴다 */}
-                    <span className="w-0 grow truncate">{item.title}</span>
-                  </Link>
-                </ListCell>
-                <ListCell className="inline-block text-label text-muted-foreground md:table-cell md:text-body md:text-foreground">
-                  {item.maskedAuthor}
-                </ListCell>
-                <ListCell className="inline-block text-label text-muted-foreground md:table-cell md:text-body md:text-foreground">
-                  <DateText value={item.receivedAt} />
-                </ListCell>
-              </ListRow>
-            ))}
+            {items.map((item) => {
+              const expanded = !item.isSecret && expandedId === item.publicId;
+              const panelId = `${titleId}-${item.publicId}`;
+              return (
+                <Fragment key={item.publicId}>
+                  <ListRow className="flex flex-wrap items-center gap-x-3 md:table-row">
+                    <ListCell className="inline-block md:table-cell">
+                      <StatusIndicator tone={intakeStatusTone[item.status]}>
+                        {intakeStatusLabel[item.status]}
+                      </StatusIndicator>
+                    </ListCell>
+                    <ListCell className="order-first w-full md:order-none md:w-auto">
+                      {/* 글마다의 주소는 없다. 비밀글은 누르면 비밀번호 팝업이 뜨고(사용자 결정 2026-11-14),
+                      공개글은 그 줄 아래로 펼쳐진다(사용자 결정 2026-11-16) */}
+                      <button
+                        type="button"
+                        aria-haspopup={item.isSecret ? "dialog" : undefined}
+                        aria-expanded={item.isSecret ? undefined : expanded}
+                        aria-controls={expanded ? panelId : undefined}
+                        data-public-id={item.publicId}
+                        onClick={
+                          onOpenItem
+                            ? (event) => onOpenItem(item, event.currentTarget)
+                            : undefined
+                        }
+                        className="flex min-h-11 w-full cursor-pointer scroll-mt-24 items-center gap-2 text-left text-foreground transition-colors hover:text-main-hover focus-visible:ring-2 focus-visible:ring-ring active:text-main-hover"
+                      >
+                        {item.isSecret ? (
+                          <>
+                            <Lock
+                              aria-hidden
+                              className="size-4 shrink-0"
+                              strokeWidth={1.5}
+                            />
+                            <span className="sr-only">비밀글</span>
+                          </>
+                        ) : null}
+                        {/* 띄어쓰기 없는 긴 제목이 표·카드를 화면 밖으로 밀지 않게 폭 0 에서 시작해 남는 자리만 쓴다 */}
+                        <span className="w-0 grow truncate">{item.title}</span>
+                      </button>
+                    </ListCell>
+                    <ListCell className="inline-block text-label text-muted-foreground md:table-cell md:text-body md:text-foreground">
+                      {item.maskedAuthor}
+                    </ListCell>
+                    <ListCell className="inline-block text-label text-muted-foreground md:table-cell md:text-body md:text-foreground">
+                      <DateText value={item.receivedAt} />
+                    </ListCell>
+                  </ListRow>
+                  {expanded && renderExpanded ? (
+                    <tr className="block md:table-row">
+                      <td
+                        colSpan={4}
+                        className="block px-1 md:table-cell md:px-3"
+                      >
+                        {renderExpanded(item, panelId)}
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              );
+            })}
           </ListTable>
         </div>
       ) : null}

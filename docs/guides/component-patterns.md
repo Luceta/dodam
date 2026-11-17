@@ -1,6 +1,9 @@
 # 컴포넌트 패턴 가이드
 
-이 문서는 **Next.js 16.4.2 + React 19** 환경에서 이 프로젝트의 컴포넌트를 작성하는 패턴을 정리한다.
+이 문서는 **Next.js 16.4.6 + React 19** 환경에서 이 프로젝트의 컴포넌트를 작성하는 패턴을 정리한다.
+
+- **기준 버전**: Next.js 16.4.6(2026-11-17 기준 npm `latest`, 2026-11-09 배포)의 공식 문서(`next` 패키지의 `dist/docs/`, nextjs.org/docs와 같은 내용). 저장소에 설치된 16.4.2에도 이 문서가 쓰는 API(`io()`, `use(browser())`, Proxy 등)는 모두 있다.
+- **16.4.2 → 16.4.6 공식 문서에서 바뀐 점**: 3.4절(`io()` 권장), 3.5절(Proxy와 캐시 지시어, 호스팅 캐시), 2.1절(URL은 이벤트 핸들러에서 `window.location`), 6.2절(E2E 선택자), 9장(Cache Components의 404 상태 코드, `not-found.js`)에 반영했다.
 
 - **프레임워크 규칙의 근거**: [`nextjs-16.4.2.md`](./nextjs-16.4.2.md). 각 절에 해당 절 번호를 `(규칙 N.N)`으로 적었다.
 - **프로젝트 규칙의 근거**: 색·글자·간격·버튼 규칙은 `docs/design-system/README.md`, 수정 금지 경로는 `.claude/hooks/pre-edit-guard.sh`를 따른다.
@@ -68,6 +71,9 @@ export { SectionTitle }
 - `useEffect`, `useLayoutEffect`
 - 브라우저 API(`window`, `localStorage`)
 - 클라이언트 훅(`usePathname`, `useSearchParams`, `useLinkStatus`)
+
+- 현재 주소가 **이벤트 핸들러 안에서만** 필요하면 `usePathname`·`useSearchParams`를 쓰지 말고 핸들러 안에서 `window.location`을 읽는다. 두 훅은 프리렌더링에 영향을 준다(`linking-and-navigating.md`, 16.4.6).
+- 첫 브라우저 렌더가 서버 HTML과 달라야 하는 클라이언트 컴포넌트만 `use(browser())`(React 19.3)를 쓴다. 브라우저 API에 기대는 서드파티는 `next/dynamic`의 `ssr: false`로 불러온다(`single-page-applications.md`).
 
 ### 2.2 경계는 작게 (규칙 4.2)
 
@@ -146,7 +152,7 @@ export { MainNav }
 ### 2.6 서버 전용 코드 보호 (규칙 4.5)
 
 - 서버 전용 모듈(DB 조회, 비밀값 사용)에는 `import "server-only"`를 넣는다. 클라이언트에서 import하면 빌드 에러가 난다.
-- 클라이언트 컴포넌트에 `DATABASE_URL`·`PAYLOAD_SECRET`·`BLOB_READ_WRITE_TOKEN`을 쓰지 않는다(훅이 차단).
+- 클라이언트 컴포넌트에 `DATABASE_URL`·`PAYLOAD_SECRET`·사진 저장소 열쇠(`S3_ACCESS_KEY_ID`·`S3_SECRET_ACCESS_KEY`)를 쓰지 않는다(훅이 차단).
 
 ### 2.7 서드파티 컴포넌트 (규칙 4.4)
 
@@ -202,18 +208,22 @@ export default Page
 
 ### 3.4 현재 시각이 필요한 컴포넌트 (규칙 5.4)
 
-공지 게시일·팝업 노출 기간처럼 **접속 시점** 기준 계산은 `new Date()` 전에 `connection()` 또는 `io()`를 호출하고 `<Suspense>`로 감싼다. 이 프로젝트에서 어느 쪽을 쓸지는 **아직 정하지 않았다.** 그 전까지 아래는 문서상 패턴 예시다.
+공지 게시일·팝업 노출 기간처럼 **접속 시점** 기준 계산은 `new Date()` 전에 `await io()`를 호출하고 `<Suspense>`로 감싼다. 공식 문서는 Cache Components에서 `io()`를 권한다(`io.md`, `connection.md`).
 
 ```tsx
-import { connection } from "next/server"
+import { io } from "next/cache"
 
 async function ClinicStatusBadge() {
-  // 빌드 때가 아니라 요청이 들어온 뒤 계산하게 한다
-  await connection()
+  // 정적 셸에 넣지 않고 요청 때 계산하게 한다
+  await io()
   const status = getClinicStatus(new Date(), await getHospitalInfo())
   return <StatusLabel status={status} />
 }
 ```
+
+- `io()`는 `"use cache"` 범위 안에서는 바로 끝나므로, 캐시하는 코드와 캐시하지 않는 코드 양쪽에서 쓸 수 있다. `connection()`은 캐시 범위 안에서 부르면 오류가 난다.
+- 캐시 범위 밖에서는 둘이 같다. 뒤의 코드는 빌드 때나 프리페치 때의 프리렌더에서 빠진다.
+- `connection()`(`next/server`)은 **실제 사용자 요청이 올 때까지** 렌더링을 기다려야 할 때만 쓴다. 이때도 `<Suspense>`(또는 `loading.js`) 안에 둔다.
 
 - **`export const dynamic = "force-dynamic"`은 쓸 수 없다.** Cache Components에서 제거된 설정이다(규칙 5.2).
 - 상태 계산 자체는 순수 함수(`getClinicStatus(now, info)`)로 두고 컴포넌트는 결과만 그린다.
@@ -237,6 +247,9 @@ export async function getHospitalInfo() {
 - 캐시 함수 **안에서** `cookies()`·`headers()`·`searchParams`를 읽지 않는다. 바깥에서 읽어 **값을 인자로** 넘긴다.
 - 인자·반환값은 직렬화 가능해야 한다.
 - 캐시 함수 안에서 `new Date()`로 현재 상태를 계산하면 **모두에게 같은 값이 재사용된다.** 현재 시각 계산은 캐시 바깥(3.4절)에서 한다.
+- 파일 맨 위에 `"use cache"`를 둔 파일은 **export한 함수만** 클라이언트 컴포넌트가 import할 수 있다. 상수·객체 export는 빠져서 import하면 빌드가 실패한다. 공유 값은 지시어 없는 파일로 옮긴다. 캐시 함수는 클라이언트에서 직접 부르기보다 서버에서 불러 결과를 props로 넘긴다(`use-cache.md`, 16.4.6).
+- Proxy(`proxy.ts`)는 지시어를 처리하지 않는다. Proxy에서 import한 캐시 함수는 보통 함수로 돌고, 그 안의 `cacheLife`·`cacheTag`는 오류를 낸다. `"use server"`도 Proxy에서는 효과가 없다(`use-cache.md`·`use-server.md`, 16.4.6).
+- 호스팅에 따라 요청 때 계산한 `"use cache"` 결과를 저장하지 않는 곳이 있다. 프리렌더 때 계산한 값은 다시 쓰인다. 배포 플랫폼의 런타임 캐시 동작을 확인하고, 부족하면 `"use cache: remote"`를 검토한다(`use-cache.md`, 16.4.6).
 
 ### 3.6 데이터 공급 계층
 
@@ -307,7 +320,9 @@ export default Page
 - 직접 POST로도 호출될 수 있으므로 **함수마다 인증·권한을 확인한다.**
 - 예상 가능한 실패(검증 오류)는 throw하지 말고 **반환값**으로 돌려주고, `useActionState`로 표시한다.
 - `redirect()` 뒤 코드는 실행되지 않는다. 재검증은 그 전에 한다.
-- 재검증: `revalidateTag(tag, "max")`(두 번째 인자 필수), 즉시 반영이 필요하면 `updateTag(tag)`.
+- 재검증: `revalidateTag(tag, "max")`가 권장값이다(오래된 내용을 보이며 뒤에서 새로 받는다). 두 번째 인자를 빼는 형태는 deprecated다.
+  - Server Action에서 바꾼 내용을 바로 보여야 하면 `updateTag(tag)`를 쓴다.
+  - `updateTag`를 쓸 수 없는 곳(Route Handler 등)에서 바로 지워야 하면 `revalidateTag(tag, { expire: 0 })`를 쓴다. 다음 요청은 새로 받을 때까지 기다린다(`revalidateTag.md`).
 
 ```tsx
 "use client"
@@ -372,7 +387,7 @@ export { MobileMenu }
 - **Effect는 숨길 때 정리되고 다시 보일 때 재실행된다.** 첫 마운트만 구분하려면 ref를 쓴다.
 - **캐러셀 자동 넘김 타이머**는 Effect 정리 함수에서 반드시 해제한다. 숨겨진 동안 멈춘다.
 - `<video>`, `<audio>`는 `display: none`이어도 재생이 멈추지 않는다. `useLayoutEffect` 정리에서 `pause()`한다.
-- **E2E 테스트**: 숨겨진 화면도 DOM에 남아 있다. Playwright는 `getByRole`처럼 보이는 요소만 찾는 선택자를 쓴다.
+- **E2E 테스트**: 숨겨진 화면도 DOM에 남아 있다. Playwright의 `getByRole`은 숨겨진 요소를 기본으로 빼지만, `getByLabel`·`getByPlaceholder`·`.locator()`는 숨겨진 요소도 찾는다. 이런 선택자는 `.filter({ visible: true })`로 보이는 것만 고른다. 보이는 요소와 숨겨진 요소가 함께 맞으면 Playwright는 strict mode 위반으로 실패한다(16.4.6).
 
 출처: `node_modules/next/dist/docs/01-app/02-guides/preserving-ui-state.md`
 
@@ -405,7 +420,7 @@ const MapView = dynamic(() => import("./map-view"), { ssr: false })
 ### 7.3 이미지·폰트 (규칙 12)
 
 - 사진은 `next/image`를 쓴다. 정적 import하면 `width`/`height`가 자동으로 정해진다.
-- 원격 이미지(Vercel Blob 등)는 `width`, `height`를 직접 넣고 `images.remotePatterns`에 등록한다.
+- 원격 이미지(Supabase Storage 등)는 `width`, `height`를 직접 넣고 `images.remotePatterns`에 등록한다.
 - 모든 이미지에 `alt`를 둔다(`Media.alt` 필수).
 - 폰트는 루트 레이아웃의 `next/font` 설정을 쓴다. 컴포넌트에서 새로 불러오지 않는다.
 
@@ -513,6 +528,8 @@ import { StatusIndicator } from "@/components/site/status-indicator"
 - 에러 경계는 **이벤트 핸들러·비동기 코드의 에러를 잡지 않는다.** 직접 잡아 상태로 표시한다.
 - 컴포넌트 단위 에러 경계가 필요하면 `catchError`(`next/error`)를 쓴다.
 - `not-found.tsx`는 props를 받지 않는다. 기본은 서버 컴포넌트다.
+- `not-found.js`는 404일 때만이 아니라 그 세그먼트 아래 **모든 경로와 함께** 보내지고, import한 클라이언트 컴포넌트도 그 페이지들에서 불러온다. 루트 `not-found.js`는 앱의 모든 페이지에 붙으므로 서버 컴포넌트와 `<Link>`로 만들고 상호작용 UI는 넣지 않는다(`not-found.md`, 16.4.6).
+- **상태 코드**: `notFound()`는 응답이 시작되기 전(프리렌더 포함)에 돌아야 404를 돌려준다. Cache Components에서는 정적 셸을 먼저 보내며 응답이 200으로 시작한다. 셸이 비어 있거나 `instant = false`여도 같다. 그래서 페이지 안의 요청 시점 검사에서 부른 `notFound()`는 not-found 화면과 `noindex`만 붙이고 상태는 200이다. 요청 시점에 진짜 404가 필요하면 Proxy에서 판단한다(`streaming.md`·`loading.md`·`not-found.md`, 16.4.6).
 - 루트 레이아웃이 `(frontend)`, `(payload)` 두 개다. 404에 공통 머리말·꼬리말을 붙이는 방식은 아직 정하지 않았다(`global-not-found.js`는 레이아웃을 거치지 않으므로 CSS·폰트를 직접 import해야 한다).
 
 ---
@@ -541,7 +558,9 @@ import { StatusIndicator } from "@/components/site/status-indicator"
 | ❌ 하지 말 것 | ✅ 대신 | 근거 |
 | --- | --- | --- |
 | `params.id`처럼 동기로 읽기 | `const { id } = await props.params` | 규칙 1.2 |
-| `export const dynamic = "force-dynamic"` | `<Suspense>` + `connection()`/`io()` | 규칙 5.2 |
+| `export const dynamic = "force-dynamic"` | `<Suspense>` + `io()`(실제 요청까지 기다려야 하면 `connection()`) | 규칙 5.2, 3.4절 |
+| 이벤트 핸들러에서만 쓰는 주소를 `usePathname`·`useSearchParams`로 읽기 | 핸들러 안에서 `window.location` | 2.1절 |
+| Proxy에서 캐시 함수·`cacheTag` 호출 | Proxy 밖에서 캐시하거나 보통 함수로 | 3.5절 |
 | `<Suspense>` 밖에서 비캐시 데이터 `await` | 데이터 컴포넌트를 `<Suspense>`로 감싸기 | 규칙 5.3 |
 | `"use cache"` 함수 안에서 `cookies()`·`new Date()` | 바깥에서 읽어 인자로 전달, 시각 계산은 캐시 밖 | 규칙 5.5 |
 | `useEffect`로 데이터 가져오기 | 서버 조회 후 props 또는 Promise + `use()` | 규칙 6 |

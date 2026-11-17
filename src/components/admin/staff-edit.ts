@@ -1,0 +1,452 @@
+import type { StaticImage, WeeklyScheduleStatus } from "@/lib/content/types"
+
+import {
+  clinicRooms,
+  counselorCareerGroups,
+  NEW_DOCTOR_TITLE,
+  workdayLabels,
+  type AdminCounselingDay,
+  type AdminCounselor,
+  type AdminDoctor,
+  type AdminScheduleDay,
+  type CounselorCareerCategory,
+  type Workday,
+} from "./content-types"
+
+// 의료진·상담진 화면(content-doctors.tsx, content-counselors.tsx)의 편집 순수 함수(Task 024-3).
+// 화면 상태를 바꾸지 않고 새 배열을 돌려준다. 바뀌지 않은 사람·구분은 같은 객체를 그대로 둔다.
+// 이름 고치기·사람 추가·삭제(× 아이콘)도 여기서 한다(사용자 결정 2026-11-14: 퇴사·교체 대비).
+// 새로 추가한 사람은 저장 전까지 음수 임시 id 를 쓰고, 저장이 끝나면 서버가 돌려준 id 로 바꾼다(applyCreatedIds).
+
+// ---------------------------------------------------------------------------
+// 사람(의료진·상담진 공통): 이름·사진·추가·삭제
+// ---------------------------------------------------------------------------
+
+type Person = { id: number; name: string }
+type WithPhoto = { id: number; photoMediaId: number | null; photo: StaticImage }
+
+/** 아직 저장하지 않은(화면에서 추가한) 사람인지 */
+export function isNewPerson(person: { id: number }): boolean {
+  return person.id < 0
+}
+
+/** 의료진 줄 제목. 예: "임미정 원장". 이름을 아직 안 적은 새 원장은 "새 원장" */
+export function doctorHeading({ name, title }: AdminDoctor): string {
+  return name.trim() ? `${name.trim()} ${title}` : `새 ${title}`
+}
+
+/** 상담진 줄 제목. 예: "장수진 선생님". 이름을 아직 안 적은 새 상담진은 "새 상담진" */
+export function counselorHeading({ name }: { name: string }): string {
+  return name.trim() ? `${name.trim()} 선생님` : "새 상담진"
+}
+
+/** 새로 올린 사진으로 바꾼다(옛 사진 media 문서는 지우지 않는다) */
+export function replacePhoto<T extends WithPhoto>(
+  people: readonly T[],
+  id: number,
+  media: { id: number; image: StaticImage },
+): T[] {
+  return people.map((person) =>
+    person.id === id
+      ? { ...person, photoMediaId: media.id, photo: media.image }
+      : person,
+  )
+}
+
+/**
+ * 새 사진의 설명 글(alt). 화면에서 묻지 않는다(사용자 결정 2026-11-14: 화면 낭독기용 칸은 직원이 헷갈려 두지 않는다).
+ * 지금 사진들과 같은 꼴인 "이름 직함 사진"(예: "임미정 원장 사진")을 지금 이름으로 만든다.
+ * 이름을 고친 뒤 올린 사진도 새 이름으로 읽힌다. 이름이 비어 있으면 "직함 사진"
+ */
+export function staffPhotoAlt(name: string, title: string): string {
+  return [name.trim(), title.trim(), "사진"].filter(Boolean).join(" ")
+}
+
+/** 이름(직함 빼고)을 고친다 */
+export function renamePerson<T extends Person>(
+  people: readonly T[],
+  id: number,
+  name: string,
+): T[] {
+  return people.map((person) =>
+    person.id === id ? { ...person, name } : person,
+  )
+}
+
+/** × 로 사람을 목록에서 뺀다. "저장"을 눌러야 DB 에서 지워진다 */
+export function removePerson<T extends { id: number }>(
+  people: readonly T[],
+  id: number,
+): T[] {
+  return people.filter((person) => person.id !== id)
+}
+
+/**
+ * 사람을 뺀 뒤 포커스를 둘 곳. × 버튼이 사라져 포커스가 흩어지지 않게 한다(내부시설 focusAfterRemove 와 같은 규칙).
+ * 다음 사람의 × → 앞 사람의 × → "+ 추가" 버튼
+ */
+export function focusAfterPersonRemove(
+  people: readonly { id: number }[],
+  id: number,
+): { kind: "person"; id: number } | { kind: "add" } {
+  const index = people.findIndex((person) => person.id === id)
+  const next = people[index + 1] ?? people[index - 1]
+  return next && next.id !== id
+    ? { kind: "person", id: next.id }
+    : { kind: "add" }
+}
+
+/** 저장이 끝난 뒤 새 사람의 임시 id 를 서버가 만든 id 로 바꾼다. createdIds 는 새 사람이 목록에 있는 순서와 같다 */
+export function applyCreatedIds<T extends { id: number }>(
+  people: readonly T[],
+  createdIds: readonly number[],
+): T[] {
+  let next = 0
+  return people.map((person) =>
+    isNewPerson(person) && next < createdIds.length
+      ? { ...person, id: createdIds[next++] }
+      : person,
+  )
+}
+
+const emptyPhoto: StaticImage = { src: "", alt: "" }
+
+// ---------------------------------------------------------------------------
+// 의료진: 진료 요일
+// ---------------------------------------------------------------------------
+
+const scheduleCycle: readonly WeeklyScheduleStatus[] = [
+  "open",
+  "morningOnly",
+  "closed",
+]
+
+/** 요일 버튼을 누를 때마다 진료 → 오전만 → 휴진 → 진료 */
+export function nextScheduleStatus(
+  status: WeeklyScheduleStatus,
+): WeeklyScheduleStatus {
+  const index = scheduleCycle.indexOf(status)
+  return scheduleCycle[(index + 1) % scheduleCycle.length]
+}
+
+export function cycleDoctorDay(
+  doctors: readonly AdminDoctor[],
+  id: number,
+  day: Workday,
+): AdminDoctor[] {
+  return doctors.map((doctor) =>
+    doctor.id === id
+      ? {
+          ...doctor,
+          days: doctor.days.map((entry): AdminScheduleDay =>
+            entry.day === day
+              ? { ...entry, status: nextScheduleStatus(entry.status) }
+              : entry,
+          ),
+        }
+      : doctor,
+  )
+}
+
+/** 원장이 없는 진료실(1·2·3 중). 새 원장은 이 중 하나를 고른다 */
+export function vacantRooms(doctors: readonly AdminDoctor[]): number[] {
+  const taken = new Set(doctors.map(({ roomNumber }) => roomNumber))
+  return clinicRooms.filter((room) => !taken.has(room))
+}
+
+/**
+ * "+ 원장 추가"로 만드는 빈 원장. 진료실은 비어 있는 첫 진료실을 미리 고르고(하나뿐이면 고를 일이 없다),
+ * 진료 요일은 모두 "진료"로 둔다(요일 버튼은 진료 → 오전만 → 휴진 순서라 진료 요일이 많으면 누를 일이 적다)
+ */
+export function newDoctor(id: number, roomNumber: number | null): AdminDoctor {
+  return {
+    id,
+    name: "",
+    title: NEW_DOCTOR_TITLE,
+    roomNumber,
+    summary: "",
+    photoMediaId: null,
+    photo: emptyPhoto,
+    days: workdayLabels.map(({ day, label }) => ({
+      day,
+      label,
+      status: "open",
+    })),
+  }
+}
+
+/** 새 원장의 진료실·한 줄 약력을 고친다(기존 원장은 이 칸이 화면에 없다) */
+export function setDoctorFields(
+  doctors: readonly AdminDoctor[],
+  id: number,
+  fields: Partial<Pick<AdminDoctor, "roomNumber" | "summary">>,
+): AdminDoctor[] {
+  return doctors.map((doctor) =>
+    doctor.id === id ? { ...doctor, ...fields } : doctor,
+  )
+}
+
+export type DoctorSaveRow = {
+  /** 기존 원장이면 문서 id. 새 원장이면 없다 */
+  id?: number
+  name: string
+  /** 새 원장만 보낸다 */
+  roomNumber?: number
+  /** 새 원장만 보낸다 */
+  summary?: string
+  photoMediaId: number
+  weeklySchedule: { day: Workday; status: WeeklyScheduleStatus }[]
+}
+
+/**
+ * 저장할 값(saveDoctors 입력). 목록에 없는 기존 원장은 서버가 지운다.
+ * 사진이 없으면(사진 문서가 지워졌거나 새 원장이 아직 고르지 않은 경우) 0 을 보내
+ * 서버 검증이 "N번째 원장: 사진을 골라 주세요."로 거부하게 한다(content-input.ts parseDoctors)
+ */
+export function toDoctorSaveInput(
+  doctors: readonly AdminDoctor[],
+): DoctorSaveRow[] {
+  return doctors.map((doctor) => {
+    const common = {
+      name: doctor.name,
+      photoMediaId: doctor.photoMediaId ?? 0,
+      weeklySchedule: doctor.days.map(({ day, status }) => ({ day, status })),
+    }
+    return isNewPerson(doctor)
+      ? {
+          ...common,
+          roomNumber: doctor.roomNumber ?? 0,
+          summary: doctor.summary,
+        }
+      : { id: doctor.id, ...common }
+  })
+}
+
+// ---------------------------------------------------------------------------
+// 상담진: 상담 요일·약력 줄
+// ---------------------------------------------------------------------------
+
+/** 화면에서 고치는 약력 줄. key 는 화면 안에서만 쓰는 임시 키다(같은 글자의 줄이 두 개여도 따로 고쳐지게) */
+export type EditableCareerLine = { key: string; content: string }
+
+export type EditableCareerGroup = {
+  category: CounselorCareerCategory
+  label: string
+  lines: readonly EditableCareerLine[]
+}
+
+export type EditableCounselor = Omit<
+  AdminCounselor,
+  "careerGroups" | "isCareerOpen"
+> & {
+  careerGroups: readonly EditableCareerGroup[]
+  isCareerOpen: boolean
+}
+
+/**
+ * 서버가 넘긴 상담진 목록 → 화면 상태. 약력 줄마다 임시 키를 붙인다(상담진 id-구분-처음 자리).
+ * "+ 줄 추가"로 만드는 줄은 화면이 "new-" 로 시작하는 다른 키를 붙인다
+ */
+export function toEditableCounselors(
+  counselors: readonly AdminCounselor[],
+): EditableCounselor[] {
+  return counselors.map((counselor) => ({
+    ...counselor,
+    careerGroups: counselor.careerGroups.map((group) => ({
+      ...group,
+      lines: group.lines.map((content, index) => ({
+        key: `${counselor.id}-${group.category}-${index}`,
+        content,
+      })),
+    })),
+  }))
+}
+
+/** "+ 상담진 추가"로 만드는 빈 상담진. 상담 요일은 모두 꺼 두고, 약력은 펼쳐서 바로 적게 한다 */
+export function newCounselor(id: number): EditableCounselor {
+  return {
+    id,
+    name: "",
+    title: "",
+    photoMediaId: null,
+    photo: emptyPhoto,
+    days: workdayLabels.map(({ day, label }) => ({ day, label, isOn: false })),
+    careerGroups: counselorCareerGroups.map(({ category, label }) => ({
+      category,
+      label,
+      lines: [],
+    })),
+    isCareerOpen: true,
+  }
+}
+
+/** 새 상담진의 직함을 고친다(기존 상담진은 이 칸이 화면에 없다) */
+export function setCounselorTitle(
+  counselors: readonly EditableCounselor[],
+  id: number,
+  title: string,
+): EditableCounselor[] {
+  return updateCounselor(counselors, id, (counselor) => ({
+    ...counselor,
+    title,
+  }))
+}
+
+function updateCounselor(
+  counselors: readonly EditableCounselor[],
+  id: number,
+  change: (counselor: EditableCounselor) => EditableCounselor,
+): EditableCounselor[] {
+  return counselors.map((counselor) =>
+    counselor.id === id ? change(counselor) : counselor,
+  )
+}
+
+export function toggleCounselingDay(
+  counselors: readonly EditableCounselor[],
+  id: number,
+  day: Workday,
+): EditableCounselor[] {
+  return updateCounselor(counselors, id, (counselor) => ({
+    ...counselor,
+    days: counselor.days.map((entry): AdminCounselingDay =>
+      entry.day === day ? { ...entry, isOn: !entry.isOn } : entry,
+    ),
+  }))
+}
+
+export function toggleCareerOpen(
+  counselors: readonly EditableCounselor[],
+  id: number,
+): EditableCounselor[] {
+  return updateCounselor(counselors, id, (counselor) => ({
+    ...counselor,
+    isCareerOpen: !counselor.isCareerOpen,
+  }))
+}
+
+function updateGroup(
+  counselors: readonly EditableCounselor[],
+  id: number,
+  category: CounselorCareerCategory,
+  change: (lines: readonly EditableCareerLine[]) => EditableCareerLine[],
+): EditableCounselor[] {
+  return updateCounselor(counselors, id, (counselor) => ({
+    ...counselor,
+    careerGroups: counselor.careerGroups.map((group) =>
+      group.category === category
+        ? { ...group, lines: change(group.lines) }
+        : group,
+    ),
+  }))
+}
+
+export function setCareerLine(
+  counselors: readonly EditableCounselor[],
+  id: number,
+  category: CounselorCareerCategory,
+  key: string,
+  content: string,
+): EditableCounselor[] {
+  return updateGroup(counselors, id, category, (lines) =>
+    lines.map((line) => (line.key === key ? { ...line, content } : line)),
+  )
+}
+
+/** "+ 줄 추가": 구분 끝에 빈 줄을 붙인다(비워 두고 저장하면 서버가 뺀다) */
+export function appendCareerLine(
+  counselors: readonly EditableCounselor[],
+  id: number,
+  category: CounselorCareerCategory,
+  key: string,
+): EditableCounselor[] {
+  return updateGroup(counselors, id, category, (lines) => [
+    ...lines,
+    { key, content: "" },
+  ])
+}
+
+export function removeCareerLine(
+  counselors: readonly EditableCounselor[],
+  id: number,
+  category: CounselorCareerCategory,
+  key: string,
+): EditableCounselor[] {
+  return updateGroup(counselors, id, category, (lines) =>
+    lines.filter((line) => line.key !== key),
+  )
+}
+
+/**
+ * 줄을 뺀 뒤 포커스를 둘 곳. 삭제 버튼이 사라져 포커스가 흩어지지 않게 한다(내부시설 focusAfterRemove 와 같은 규칙).
+ * 같은 구분의 다음 줄 삭제 버튼 → 앞 줄 삭제 버튼 → 그 구분의 "+ 줄 추가"
+ */
+export function focusAfterCareerRemove(
+  counselors: readonly EditableCounselor[],
+  id: number,
+  category: CounselorCareerCategory,
+  key: string,
+): { kind: "line"; key: string } | { kind: "add" } | null {
+  const lines = counselors
+    .find((counselor) => counselor.id === id)
+    ?.careerGroups.find((group) => group.category === category)?.lines
+  const index = lines?.findIndex((line) => line.key === key) ?? -1
+  if (!lines || index === -1) return null
+  const next = lines[index + 1] ?? lines[index - 1]
+  return next ? { kind: "line", key: next.key } : { kind: "add" }
+}
+
+/** 저장이 끝난 뒤 화면에서도 빈 줄을 뺀다(서버가 빼고 저장하므로 새로 고친 화면과 같게) */
+export function dropBlankCareerLines(
+  counselors: readonly EditableCounselor[],
+): EditableCounselor[] {
+  return counselors.map((counselor) =>
+    counselor.careerGroups.some((group) =>
+      group.lines.some((line) => !line.content.trim()),
+    )
+      ? {
+          ...counselor,
+          careerGroups: counselor.careerGroups.map((group) => ({
+            ...group,
+            lines: group.lines.filter((line) => line.content.trim()),
+          })),
+        }
+      : counselor,
+  )
+}
+
+export type CounselorSaveRow = {
+  /** 기존 상담진이면 문서 id. 새 상담진이면 없다 */
+  id?: number
+  name: string
+  /** 새 상담진만 보낸다 */
+  title?: string
+  photoMediaId: number
+  counselingDays: Workday[]
+  careers: { category: CounselorCareerCategory; content: string }[]
+}
+
+/**
+ * 저장할 값(saveCounselors 입력). 상담 요일은 켠 요일만, 약력은 구분 순서(자격 → 경력)대로 펼친다.
+ * 목록에 없는 기존 상담진은 서버가 지운다.
+ * 빈 줄·앞뒤 공백은 서버가 정리한다(content-input.ts parseCounselors). 사진이 없으면 0(toDoctorSaveInput 과 같다)
+ */
+export function toCounselorSaveInput(
+  counselors: readonly EditableCounselor[],
+): CounselorSaveRow[] {
+  return counselors.map((counselor) => {
+    const common = {
+      name: counselor.name,
+      photoMediaId: counselor.photoMediaId ?? 0,
+      counselingDays: counselor.days
+        .filter(({ isOn }) => isOn)
+        .map(({ day }) => day),
+      careers: counselor.careerGroups.flatMap(({ category, lines }) =>
+        lines.map(({ content }) => ({ category, content })),
+      ),
+    }
+    return isNewPerson(counselor)
+      ? { ...common, title: counselor.title }
+      : { id: counselor.id, ...common }
+  })
+}

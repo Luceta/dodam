@@ -6,7 +6,7 @@ import { getClinicInfo, getCounselors } from "@/lib/content/queries";
 import { counselorDescription, pageMetadata } from "@/lib/metadata";
 import { CounselorScreen } from "../_components/counselor-screen";
 
-// /counselors/[id]: 상담진 한 명. id 는 상담진 id(4~6, src/lib/content/data/staff-members.ts)다.
+// /counselors/[id]: 상담진 한 명. id 는 상담진의 DB id 다(코드에 숫자를 두지 않는다).
 // Cache Components 에서는 빈 배열이 빌드 오류이고 dynamicParams 를 쓸 수 없다.
 // 목록에 있는 id 는 빌드 때 프리렌더되고, 없는 id 는 notFound() 로 404 다.
 export async function generateStaticParams() {

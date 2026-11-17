@@ -24,12 +24,19 @@ Task 002-1 산출물. PRD 4장(메뉴 구조)·11장(1차 화면별 상세)을 �
 | 12 | `/faq` | 자주 묻는 질문 | 11-1 자주 묻는 질문 | F017 | 메뉴 밖(홈 카드에서만) | 승인 |
 | 13 | `/intake` | 초진 접수 목록 | 11-1 초진 접수 | F013 | 머리말 주 버튼, 모바일 하단 바 | 승인 |
 | 14 | `/intake/new` | 초진 접수 글쓰기(새 글) | 11-1 초진 접수 글쓰기 | F013 | 메뉴 밖(목록의 글쓰기) | 승인 |
-| 15 | `/intake/[id]` | 초진 접수 글 보기 (`[id]` = `publicId`) | 11-1 초진 접수 글 보기 | F013 | 메뉴 밖(목록의 글 선택) | 승인 |
-| 15-1 | `/intake/[id]/edit` | 초진 접수 글쓰기 — 수정 모드 (`[id]` = `publicId`) | 11-1 초진 접수 글쓰기(수정 모드) | F013 | 메뉴 밖(글 보기의 수정하기) | 사용자 결정(2026-11-03) |
+| 15 | ~~`/intake/[id]`~~ | 없앴다(사용자 결정 2026-11-14). 글 비밀번호 확인·내 글 수정은 `/intake` 안에서 한다(아래). 형식이 맞는 예전 주소는 Proxy가 `/intake`로 보낸다 | 11-1 초진 접수 글 보기 · 글쓰기(수정 모드) | F013 | — | 폐지 |
+| 15-1 | ~~`/intake/[id]/edit`~~ | 없앴다(사용자 결정 2026-11-14). Proxy가 `/intake`로 보낸다 | — | F013 | — | 폐지 |
 | 16 | 위에 없는 모든 주소 | 404 | 11-1 404 | F015 | 없음 | 승인 |
 
 - 11행 `/notices/[id]`의 `id`가 무엇인지(순번·slug·DB id)는 PRD에 없다 → **미정**. Task 004에서 정한다.
-- 초진 접수 글 수정 화면(PRD "수정 모드")의 주소는 PRD에 없어 **`/intake/[id]/edit`로 정했다**(사용자 결정 2026-11-03, 15-1행). 경로는 Task 008-2에서 `/intake/[id]`와 같은 Suspense + params 구조로 만들었고, `publicId` 검증·`notFound()`·`generateStaticParams`와 글 비밀번호(또는 토큰) 확인 뒤에만 열리게 하는 것은 Task 012·014다.
+- 초진 접수 글 보기(`/intake/[id]`)·수정 화면(`/intake/[id]/edit`, 사용자 결정 2026-11-03)은 2026-11-14에 없앴다. 글마다의 주소가 없다.
+- **글 비밀번호 팝업 → 목록 자리 수정 화면**(사용자 결정 2026-11-14: 글은 캐시 없이 열 때마다 비밀번호, 게시판 목록만 예외).
+  - `/intake` 목록에서 글(내 글·남의 글 구분 없음)을 누르면 페이지를 옮기지 않고 목록 위에 비밀번호 팝업이 뜬다(`site/dialog`, 배경 어둡게 하지 않음). 팝업에는 제목·처리 상태, 비밀글이 아니면 기타 특이사항, 글 비밀번호 칸·확인·닫기가 있다.
+  - 비밀번호가 맞으면 팝업이 닫히고 목록 자리에 "내 글 수정" 화면이 펼쳐진다(제목·처리 상태·병원 답변 + 수정 폼). '내 글 보기' 단계는 없다. 저장·취소하면 목록으로 돌아온다(저장했으면 목록 내용을 새로 받고 "고친 내용을 저장했습니다"를 알린다).
+  - 본문과 수정 저장 권한값(그 글 하나, `VIEW_TOKEN_MINUTES` 30분, HMAC)은 비밀번호 확인 Server Action 결과에만 담는다. 쿠키·주소·브라우저 저장소에 두지 않고 화면 상태로만 들고 있다가 저장할 때 폼 값으로 보낸다. 서버가 다시 확인한다. 권한값이 끝나면 목록으로 돌아가 다시 비밀번호를 받는다.
+  - 새로 고침·뒤로/앞으로 가기·다른 탭은 목록이다. 화면을 떠나면(Activity 숨김·bfcache) 팝업·수정 화면 상태를 버린다.
+  - 잠긴 동안(비밀번호 5번 실패 등)은 팝업의 비밀번호 칸·확인 버튼을 막고 남은 분을 보인다. 서버는 그동안의 시도를 계속 막는다.
+  - 예전 주소 `/intake/{publicId}`(`?view=…`, `/edit` 포함)는 Proxy가 `/intake`로 보낸다(GET·HEAD). 형식이 틀린 `publicId`는 그대로 첫 요청부터 404다.
 - 마감 안내창은 화면이 아니라 목록 위 모달이므로 경로가 없다(PRD 11-1 초진 접수).
 
 ## 2. 어드민 화면 (1차)
@@ -49,9 +56,10 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 | 경로 | 위치 | 비고 |
 | --- | --- | --- |
 | `/` | `src/app/(frontend)/page.tsx` | Next.js 시작 템플릿. Task 002-2에서 빈 홈 골격으로 교체 |
+| `/intake/preview/{publicId}` | `src/app/(frontend)/intake/preview/[publicId]/route.ts` | 공개글을 목록에서 펼칠 때 읽는 GET Route Handler(2026-11-16). 제목·상태·희망 의사·기타 특이 사항·병원 답변만 JSON 으로 돌려주고 이름·생년월일·전화번호는 없다. 비밀글·없는 글·형식이 틀린 id 는 404, `Cache-Control: no-store`. 읽기만 하므로 Server Action 대신 GET 이다(액션은 하나씩 순서대로 보내 비밀번호 확인과 줄을 선다). Proxy 의 `/intake/:id` 와 겹치지 않는다 |
 | `/dev/screen-states` | `src/app/(frontend)/dev/screen-states/page.tsx` | Task 005 상태 검토 페이지(목록·상세·작성·마감 안내·빈 상태·오류 상태, 가짜 데이터). **개발 서버에서만 열린다.** production 빌드에서는 `notFound()`로 404이고 메타데이터도 비운다(`pnpm start`에서 404, 본문·제목 미노출 확인). 1차 어드민 화면은 넣지 않는다(screen-flow 7-2 B안) |
 | `/dev/side-bar-compare` | `src/app/(frontend)/dev/side-bar-compare/page.tsx` | 오른쪽 고정 바 모양 비교(짧은 라벨 한 줄 선택안, 이전 안, 아이콘만, 참고 사이트 단색). **개발 서버에서만 열린다.** production 빌드에서는 `notFound()`로 404이고 메타데이터도 비운다. 배포 전 처리 항목이 늘지 않는다. |
-| `/dev/intake-access-check` | `src/app/(frontend)/dev/intake-access-check/route.ts` | 글 비밀번호 확인·시도 제한·열람 토큰을 로컬 DB로 점검하는 Route Handler(Task 012-3). 부를 때마다 `[테스트]` 가짜 글 1건을 만든다(지우지 않음). **개발 서버에서만 열린다.** production 빌드에서는 404 |
+| `/dev/intake-access-check` | `src/app/(frontend)/dev/intake-access-check/route.ts` | 글 비밀번호 확인·시도 제한을 로컬 DB로 점검하는 Route Handler(Task 012-3). 열람 토큰 쿠키 단계는 쿠키를 없애며 지웠다(2026-11-14). 부를 때마다 `[테스트]` 가짜 글 1건을 만든다(지우지 않음). **개발 서버에서만 열린다.** production 빌드에서는 404 |
 | `/dev/staff-check` | `src/app/(frontend)/dev/staff-check/route.ts` | 로컬 DB에 가짜 직원 테스트 계정 2개(활성·비활성)를 만드는 Route Handler(Task 015). 같은 이메일이면 건너뛴다. **개발 서버에서만 열린다.** production 빌드에서는 404 |
 | `/admin/*` | `src/app/(payload)/admin/[[...segments]]` | Payload 관리자 |
 | `/admin` (첫 화면) | `payload.config.ts` `admin.components.views.dashboard` → `src/components/admin/views/intake-list-view.tsx` | 1차 어드민 초진접수 조회(마스킹 목록 + 접수 마감 스위치, `?page=`). 활성 직원만(Task 016) |
@@ -61,7 +69,7 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 
 ## 4. 경로 점검
 
-- **중복 없음**: 위 17개 공개 경로(15-1 포함)는 서로 다르다. `/intake/new`(정적)와 `/intake/[id]`(동적)는 Next가 정적 세그먼트를 먼저 매칭하므로 충돌하지 않는다. 대신 `publicId`가 `new`가 되지 않아야 한다(Task 004에서 `publicId` 형식으로 보장).
+- **중복 없음**: 위 공개 경로는 서로 다르다(15 `/intake/[id]`·15-1 `/intake/[id]/edit`는 2026-11-14에 없앴다). Proxy는 `/intake/new`를 그대로 두고, 22자 `publicId` 형식의 `/intake/{id}`만 `/intake`로 보낸다. `publicId`는 `new`가 될 수 없다(Task 004에서 `publicId` 형식으로 보장).
 - **예약 경로**: `/admin`, `/api`는 `(payload)`가 쓰므로 공개 화면에서 쓰지 않는다. 이전의 `(frontend)` catch-all은 삭제했고 미일치 주소는 `global-not-found`가 처리한다(9장).
 - **`/doctors` 목록**: PRD는 "별도 목록 페이지 없음"이고 머리말 "의료진"은 1진료실 첫 화면으로 간다. 사용자가 REST 관례에 따라 `/doctors`는 전체 목록이 맞다고 지시해 목록 페이지를 만들었다. 머리말 메뉴 링크는 PRD대로 `/doctors/1`이다. PRD 문구와 달라진 점이므로 PRD 갱신은 사용자 결정에 맡긴다.
 - **의료진 탭의 상담진**: 탭 "상담진"은 `/counselors`로 간다(PRD 11-1). 즉 의료진 상세 탭 4개 중 3개만 `/doctors/[id]`이다.
@@ -138,7 +146,7 @@ PRD 11-2. 관리자 주소는 **확인 필요 3번**이라 미정이다. Payload
 **확인 필요 32번의 답 (Task 017, 2026-11-13 운영 빌드)**
 
 - 없는 주소는 HTTP 404다: 미일치 주소, `/doctors/9`·`/counselors/9`, `/notices/99`·게시 전 공지, 형식이 틀린 `/intake/bad`.
-- 예외는 형식이 맞는 없는 초진 접수 글 주소(`/intake/{22자}`와 그 `/edit`)로, 200 + 404 화면 + `noindex`다. 글이 있는지는 화면을 그리는 중에 알게 된다.
+- 예외는 형식이 맞는 없는 초진 접수 글 주소(`/intake/{22자}`와 그 `/edit`)로, 200 + 404 화면 + `noindex`다. 글이 있는지는 화면을 그리는 중에 알게 된다. (2026-11-14부터 형식이 맞는 `/intake/{22자}`·그 `/edit`는 Proxy가 `/intake`로 보낸다.)
 - 측정 표는 [`screen-flow.md`](./screen-flow.md) 16-2다.
 
 **404 화면 개선 (Task 006, 사용자 승인 2026-10-29)**

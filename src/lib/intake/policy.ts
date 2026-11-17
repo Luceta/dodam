@@ -16,7 +16,10 @@ export const POST_MAX_FAILURES = 20
 /** 글 단위 잠금 시간(분) */
 export const POST_LOCK_MINUTES = 60
 
-/** 비밀번호 확인 뒤 그 글 하나에 유효한 열람 토큰의 수명(분) */
+/**
+ * 비밀번호 확인 뒤 그 글 하나에 유효한 수정 저장 권한값의 수명(분). 이름은 쿠키 열람 토큰을 쓰던 때 그대로다.
+ * 지금은 쿠키를 쓰지 않고 비밀번호 확인 응답에만 담는다(access.ts issueEditGrant). 글 보기는 들어올 때마다 비밀번호를 받는다
+ */
 export const VIEW_TOKEN_MINUTES = 30
 
 /** 같은 접속 IP 의 새 글 제출 한도(확인 필요 18번 잠정): 10분에 3건, 하루에 10건 */
@@ -32,5 +35,5 @@ export const SUBMIT_LIMITS = [
  */
 export const COUNTER_RETENTION_MINUTES = 25 * 60
 
-/** 수정 저장을 열람 토큰으로 허용한다(저장 때 비밀번호를 다시 받지 않는다) */
+/** 수정 저장을 비밀번호 확인 때 받은 권한값으로 허용한다(저장 때 비밀번호를 다시 받지 않는다) */
 export const SAVE_WITH_VIEW_TOKEN = true

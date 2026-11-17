@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 // 의료진 전체 목록. REST 관례대로 /doctors 는 목록, /doctors/[id](직원 id)는 한 명이다.
-// 머리말 "의료진" 메뉴는 PRD 11-1 대로 1진료실 원장 상세(/doctors/1, 1 은 직원 id)로 연결한다.
+// 머리말 "의료진" 메뉴는 PRD 11-1 대로 1진료실 원장 상세(/doctors/{그 원장의 직원 id}, nav-items.ts)로 연결한다.
 // 목록은 PRD 에 화면 정의가 없어 원장님 카드 3장만 둔다. 선택된 탭이 없어 current 는 비운다.
 export default async function Page() {
   const doctorMembers = await getDoctors();

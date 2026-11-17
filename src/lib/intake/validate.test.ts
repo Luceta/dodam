@@ -2,8 +2,9 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  draftFromForm,
   isValidPhone,
-  normalizeResidentIdFront7,
+  normalizeBirthDate,
   validateIntakeForm,
 } from "./validate"
 
@@ -19,7 +20,7 @@ const valid = {
   title: "초진 신청합니다",
   password: "1234",
   name: "홍길동",
-  residentIdFront7: "9001011",
+  residentIdFront7: "900101",
   phone: "010-0000-0000",
   preferredDoctor: "2",
   memo: "종합심리검사 희망",
@@ -28,11 +29,16 @@ const valid = {
 }
 
 describe("형식 함수", () => {
-  it("주민등록번호 앞 7자리는 YYMMDD-N 으로 맞춘다", () => {
-    expect(normalizeResidentIdFront7("900101-1")).toBe("900101-1")
-    expect(normalizeResidentIdFront7("9001011")).toBe("900101-1")
-    expect(normalizeResidentIdFront7("900101-9")).toBeUndefined()
-    expect(normalizeResidentIdFront7("90010")).toBeUndefined()
+  it("생년월일은 YYMMDD 6자리이고, 성별 숫자까지 적으면 앞 6자리만 남긴다", () => {
+    expect(normalizeBirthDate("900101")).toBe("900101")
+    expect(normalizeBirthDate(" 900101 ")).toBe("900101")
+    expect(normalizeBirthDate("900101-1")).toBe("900101")
+    expect(normalizeBirthDate("9001011")).toBe("900101")
+    expect(normalizeBirthDate("000229")).toBe("000229")
+    expect(normalizeBirthDate("900101-9")).toBeUndefined()
+    expect(normalizeBirthDate("90010")).toBeUndefined()
+    expect(normalizeBirthDate("901301")).toBeUndefined()
+    expect(normalizeBirthDate("900431")).toBeUndefined()
   })
   it("전화번호는 0으로 시작하는 9~11자리", () => {
     expect(isValidPhone("010-0000-0000")).toBe(true)
@@ -53,7 +59,7 @@ describe("validateIntakeForm", () => {
     const result = validateIntakeForm(form(valid), opts)
     expect(result.ok).toBe(true)
     if (result.ok) {
-      expect(result.input.residentIdFront7).toBe("900101-1")
+      expect(result.input.residentIdFront7).toBe("900101")
       expect(result.input.preferredDoctor).toBe(2)
     }
   })
@@ -123,5 +129,29 @@ describe("validateIntakeForm", () => {
       { ...opts, mode: "edit" },
     )
     expect(result.ok).toBe(true)
+  })
+})
+
+describe("draftFromForm", () => {
+  it("폼에 적힌 그대로의 값을 돌려준다(저장 실패 때 폼을 다시 채운다)", () => {
+    const form = new FormData()
+    form.set("title", " 고친 제목 ")
+    form.set("name", "홍길동")
+    form.set("residentIdFront7", "900101-1")
+    form.set("phone", "010-1234-5678")
+    form.set("memo", "메모")
+    form.set("preferredDoctor", "2")
+    form.set("isSecret", "on")
+    expect(draftFromForm(form)).toEqual({
+      title: "고친 제목",
+      name: "홍길동",
+      residentIdFront7: "900101-1",
+      phone: "010-1234-5678",
+      memo: "메모",
+      preferredDoctor: "2",
+      isSecret: true,
+    })
+    form.delete("isSecret")
+    expect(draftFromForm(form).isSecret).toBe(false)
   })
 })

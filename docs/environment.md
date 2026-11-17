@@ -14,6 +14,8 @@
 | `INTAKE_IP_HASH_KEY` | 접속 IP HMAC 키 | `getIntakeKeys()` 호출 시 | 이름 확정 전 |
 | `NAVER_MAP_KEY` | 오시는 길 네이버 지도(JavaScript API v3, 좌표는 clinic-info 데이터의 mapPosition) Client ID(`ncpKeyId`). 서버 컴포넌트가 읽어 넘기므로 `NEXT_PUBLIC_` 접두사 없음, Vercel 에는 Config 로 등록(사용자 결정 2026-11-07). 지도 스크립트 주소에 실려 브라우저에 보이는 공개 값이며 네이버 클라우드 플랫폼 Maps Application 에서 Dynamic Map 사용 설정과 Web 서비스 URL 에 사이트 도메인 등록 필요 | 빌드 시 값이 들어감. 비면 지도 자리 표시 면 | 선택 |
 
+| `S3_ENDPOINT`·`S3_REGION`·`S3_BUCKET`·`S3_ACCESS_KEY_ID`·`S3_SECRET_ACCESS_KEY`·`MEDIA_PUBLIC_URL` | 사진(media) 저장소 Supabase Storage bucket(S3 호환, `@payloadcms/storage-s3`, 사용자 결정 2026-11-17, 그 전에는 Vercel Blob). endpoint 는 `https://<ref>.storage.supabase.co/storage/v1/s3`, region 은 Supabase 프로젝트 지역, access key 는 Supabase 대시보드 Storage 설정의 S3 Connection 에서 만든다(모든 bucket 을 읽고 쓰며 RLS 를 거치지 않으므로 서버 전용). `MEDIA_PUBLIC_URL` 은 공개 bucket 주소 앞부분 `https://<ref>.supabase.co/storage/v1/object/public/<bucket>`. 브라우저는 서버가 내준 10분짜리 업로드 허가 주소로 bucket 에 바로 올린다 | `src/payload.config.ts` 로드 시(`getMediaStorage()`, 규칙은 `src/lib/media-storage.ts`). 여섯 값이 모두 비면 플러그인이 꺼지고 로컬 디스크 `media/`(git 제외)에 저장. 일부만 있으면 빠진 이름을 담아 멈춘다. `MEDIA_PUBLIC_URL` 은 `next.config.ts` 의 사진 주소 허용 목록에도 쓰여 빌드 때 값이 들어간다 | 선택(운영·미리보기 배포에는 여섯 값 모두 필요) |
+
 - 비밀키 4종은 접수 기능(Task 012·014)에서 처음 쓰이므로 지금은 `payload.config.ts`가 검사하지 않는다.
 - 키의 길이·형식 규칙, 보관 위치, 교체 절차는 정해지지 않았다(확인 필요 10번).
 
@@ -36,6 +38,7 @@
 
 - **(해결 2026-11-06) Payload CLI `TypeError: Illegal constructor`(`undici`).** 원인은 `package.json`에 `"type": "module"`이 없던 것이다. Payload CLI 는 `tsx`의 `tsImport`로 설정을 불러오는데, 패키지가 CommonJS 로 취급되면 `undici`가 두 번 불려 `CacheStorage`의 생성 확인 심볼이 어긋났다. Payload 공식 템플릿처럼 `"type": "module"`을 두자 `pnpm payload migrate:status`·`migrate:create`가 돈다. 같은 이유로 `pnpm payload run`(직원 계정 스크립트)도 다시 확인할 대상이다.
   - **원장이 없는 기존 DB 복구**: 계정은 있는데 원장이 하나도 없으면 `/admin/staff`를 쓸 사람이 없다(첫 가입 계정만 자동으로 원장이 된다). `STAFF_EMAIL=… STAFF_NAME=… STAFF_ROLE=director STAFF_PASSWORD=… pnpm payload run scripts/create-staff-user.ts`로 원장 계정을 하나 만든다. 기존 계정을 자동으로 원장으로 올리지는 않는다.
+  - `pnpm payload run`은 코드 데이터 시드(`pnpm seed:content`, 2026-11-14 로컬)에서 동작을 확인했다. 운영 적용 절차와 필요한 변수는 `docs/data-model.md` "2차 이전 시드"에 있다.
   - CLI 가 설정을 불러오면 `src/payload-types.ts`를 자동으로 만든다. 아직 생성 타입을 쓰지 않고, 이 파일이 있으면 `src/lib/intake/requests.ts` 타입 검사가 3건 깨져서 `payload.config.ts`의 `typescript.autoGenerate`를 `false`로 두었다. 생성 타입 도입은 별도 작업이다.
   - 첫 마이그레이션은 `src/migrations/20261106_095433_initial.ts`(테이블 14개 + 모든 테이블 RLS 켬)다. RLS 는 Supabase 공개 API(anon·authenticated)로 테이블을 읽지 못하게 막는 용도이고, 앱은 테이블 소유자 역할로 접속해 영향이 없다. 운영 DB(Supabase `dodam`, 서울)에는 같은 SQL 을 적용하고 `payload_migrations`에 기록했다. 로컬 DB 는 개발 모드 push 로 만든 상태라 `migrate`를 돌리지 않는다.
 - 개발 모드 `/admin`에서 Next 오류 배지가 뜬다(`Next.js encountered runtime data in generateMetadata()`). Payload 관리자의 `generateMetadata`가 요청 시점 값을 읽는 것을 Cache Components의 instant 검증(경고 수준, 개발 모드 전용)이 잡는 것이다. production 빌드와 서버에는 나오지 않는다. `(payload)`는 Payload가 관리해 페이지에 `instant = false`를 둘 수 없어서, `next.config.ts`의 `experimental.instantInsights.validationLevel`을 `'manual-warning'`으로 두었다. 이 설정은 `instant`를 명시한 세그먼트만 개발 모드에서 검증한다. 공개 화면도 명시하지 않으면 개발 모드의 instant 검증을 받지 않으므로, 필요한 화면에는 `export const instant = true`를 둔다.

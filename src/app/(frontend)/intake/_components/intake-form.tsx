@@ -1,17 +1,12 @@
 import { useId } from "react";
 
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/site/accordion";
 import { Button } from "@/components/site/button";
 import { SiteCard } from "@/components/site/card";
 import { Checkbox } from "@/components/site/checkbox";
 import { FieldError, FormField } from "@/components/site/form-field";
 import { Input, Textarea } from "@/components/site/input";
 import { LinkButton } from "@/components/site/link-button";
+import { ButtonSpinner } from "@/components/site/loading-spinner";
 import type { IntakeCopy, StaffMember } from "@/lib/content/types";
 import type { AuthorIntakeView } from "@/lib/intake/types";
 import { PASSWORD_MIN_LENGTH } from "@/lib/intake/policy";
@@ -55,6 +50,7 @@ function IntakeForm({
   values,
   errors = {},
   cancelHref = "/intake",
+  onCancel,
   action,
   pending = false,
   submissionKey,
@@ -63,15 +59,14 @@ function IntakeForm({
   publicId,
 }: {
   mode: IntakeFormMode;
-  copy: Pick<
-    IntakeCopy,
-    "nextOpenAt" | "closedNotice" | "formNotice" | "consentText"
-  >;
+  copy: Pick<IntakeCopy, "nextOpenAt" | "closedNotice" | "formNotice">;
   doctors: readonly StaffMember[];
   /** 수정 모드에 채울 기존 내용 */
   values?: AuthorIntakeView;
   errors?: IntakeFormErrors;
   cancelHref?: string;
+  /** 있으면 취소가 주소 이동 대신 이 함수를 부른다(같은 화면에서 수정할 때) */
+  onCancel?: () => void;
   /** Server Action(useActionState 의 action) */
   action?: (form: FormData) => void;
   pending?: boolean;
@@ -94,11 +89,20 @@ function IntakeForm({
         <h2 className="font-heading text-heading text-foreground">
           초진접수가 마감되었습니다
         </h2>
-        <p className="mt-3 text-body text-foreground">
-          다음 초진 접수는 <b>{formatKstDateTime(copy.nextOpenAt)}</b>
-          부터입니다.
-        </p>
-        <p className="mt-2 text-label text-muted-foreground">
+        {/* 다음 접수 일시가 없거나 지났으면 그 줄을 숨긴다(next-open.ts) */}
+        {copy.nextOpenAt ? (
+          <p className="mt-3 text-body text-foreground">
+            다음 초진 접수는 <b>{formatKstDateTime(copy.nextOpenAt)}</b>
+            부터입니다.
+          </p>
+        ) : null}
+        <p
+          className={
+            copy.nextOpenAt
+              ? "mt-2 text-label text-muted-foreground"
+              : "mt-3 text-body text-foreground"
+          }
+        >
           {copy.closedNotice}
         </p>
         <div className="mt-6">
@@ -128,6 +132,10 @@ function IntakeForm({
   const initial = (
     field: Exclude<keyof IntakeDraft & keyof AuthorIntakeView, "isSecret">,
   ) => draft?.[field] ?? (values?.[field] as string | undefined);
+  // 예전에 주민등록번호 앞 7자리로 받은 글은 고칠 때 앞 6자리(생년월일)만 채운다
+  const birthInitial =
+    draft?.residentIdFront7 ??
+    values?.residentIdFront7?.replace(/\D/g, "").slice(0, 6);
   // 규칙 문구는 잠정(확인 필요 12번, 사용자 요청으로 작성 2026-11-06). 검증은 길이만 본다(validate.ts)
   const passwordHint = `내 글을 다시 보거나 고칠 때 씁니다. 회원가입은 없습니다. ${PASSWORD_MIN_LENGTH}자 이상이면 숫자·글자·기호 모두 쓸 수 있습니다.`;
 
@@ -153,16 +161,21 @@ function IntakeForm({
         {submissionKey ? (
           <>
             <input type="hidden" name="submissionKey" value={submissionKey} />
-            {/* 남용 방지 함정 칸(new/actions.ts): 사람에게는 보이지 않고 읽히지도, 포커스되지도 않는다.
-                자동 제출 프로그램이 채우면 저장하지 않는다 */}
-            <div aria-hidden="true" className="sr-only">
+            {/* 남용 방지 함정 칸(new/actions.ts HONEYPOT_FIELD): 사람에게는 보이지 않고 읽히지도, 포커스되지도 않는다.
+                자동 제출 프로그램이 채우면 저장하지 않는다. 브라우저 자동 완성·비밀번호 관리자가 채우면 실제 글이 조용히 버려지므로
+                (사용자 지적 2026-11-14) 뜻 없는 이름을 쓰고, 그리지 않으며(hidden), 자동 완성 도구가 건너뛰는 표시를 붙인다 */}
+            <div hidden aria-hidden="true">
               <label>
-                website
+                이 칸은 비워 두세요
                 <input
                   type="text"
-                  name="website"
+                  name="intake_hp"
                   tabIndex={-1}
                   autoComplete="off"
+                  data-1p-ignore
+                  data-lpignore="true"
+                  data-bwignore
+                  data-form-type="other"
                   defaultValue=""
                 />
               </label>
@@ -222,7 +235,7 @@ function IntakeForm({
         )}
 
         {/* 모바일 한 열, 데스크톱 세 열(와이어프레임). name·tel 은 입력 목적 자동완성(WCAG 1.3.5),
-            주민등록번호 앞 7자리는 표준 자동완성 값이 없고 민감 정보라 끈다 */}
+            생년월일(주민등록번호 앞 6자리, 사용자 결정 2026-11-16)은 자동완성을 끈다. 저장 칸 이름은 예전 그대로 residentIdFront7 이다 */}
         <div className="grid gap-6 md:grid-cols-3">
           <FormField id={id("name")} label="이름" required error={errors.name}>
             <Input
@@ -238,7 +251,7 @@ function IntakeForm({
           </FormField>
           <FormField
             id={id("residentIdFront7")}
-            label="주민등록번호 앞 7자리"
+            label="생년월일(주민등록번호 앞 6자리)"
             required
             error={errors.residentIdFront7}
           >
@@ -247,8 +260,9 @@ function IntakeForm({
               name="residentIdFront7"
               required
               autoComplete="off"
-              defaultValue={initial("residentIdFront7")}
-              placeholder="예: 900101-1"
+              inputMode="numeric"
+              defaultValue={birthInitial}
+              placeholder="예: 900101"
               aria-invalid={errors.residentIdFront7 ? true : undefined}
               aria-describedby={describedBy(
                 id("residentIdFront7"),
@@ -324,8 +338,6 @@ function IntakeForm({
           />
         </FormField>
 
-        {/* 동의 전문은 접힘/펼침으로 보인다. 읽을 글을 폼 흐름 안에서 펼치는 것이라 모달(안내창)이 아니라
-            site/accordion 을 쓴다. 안내창은 알림(마감 안내·진료 일정 팝업) 용도다(screen-flow 8장) */}
         <div className="flex flex-col gap-1">
           <label className="flex min-h-11 items-center gap-3 text-body text-foreground">
             <Checkbox
@@ -341,31 +353,37 @@ function IntakeForm({
               *
             </span>
           </label>
-          <Accordion>
-            <AccordionItem value="consent" className="border-b-0">
-              {/* 동의 전문 펼치기는 구역 제목이 아니라 제목 요소(h3) 대신 div 로 둔다 */}
-              <AccordionTrigger
-                headerRender={<div />}
-                className="w-fit justify-start py-2 text-label font-medium md:text-label"
-              >
-                전문 보기
-              </AccordionTrigger>
-              <AccordionContent className="pl-1 text-label">
-                {copy.consentText}
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
           {errors.consent ? (
             <FieldError id={id("consent-error")}>{errors.consent}</FieldError>
           ) : null}
         </div>
 
         <div className="flex flex-wrap justify-end gap-2">
-          <LinkButton href={cancelHref} variant="outline">
-            취소
-          </LinkButton>
-          <Button type={action ? "submit" : "button"} disabled={pending}>
-            {isEdit ? "저장" : "신청 글 올리기"}
+          {/* 수정 모드는 같은 화면의 글 보기로 돌아간다(onCancel). 새 글은 목록 주소로 간다 */}
+          {onCancel ? (
+            <Button type="button" variant="outline" onClick={onCancel}>
+              취소
+            </Button>
+          ) : (
+            <LinkButton href={cancelHref} variant="outline">
+              취소
+            </LinkButton>
+          )}
+          {/* 올리는 동안 버튼에 로딩 표시와 "올리는 중…"을 바로 보인다(개발 서버 첫 제출처럼 몇 초 걸릴 수 있다).
+              반응이 없으면 실패한 줄 알고 화면을 떠나 요청이 끊길 수 있다(사용자 지적 2026-11-14) */}
+          <Button
+            type={action ? "submit" : "button"}
+            disabled={pending}
+            aria-busy={pending || undefined}
+          >
+            {pending ? <ButtonSpinner /> : null}
+            {pending
+              ? isEdit
+                ? "저장하는 중…"
+                : "올리는 중…"
+              : isEdit
+                ? "저장"
+                : "신청 글 올리기"}
           </Button>
         </div>
       </form>

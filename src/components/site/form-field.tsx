@@ -43,11 +43,13 @@ function FormField({
   )
 }
 
+// 오류 문구는 낱말(어절) 단위로 줄을 바꾼다(break-keep: "막힙니\n다."처럼 음절 중간에서 끊기지 않게).
+// 띄어쓰기 없이 긴 값(주소 등)은 칸을 넘지 않도록 그때만 아무 데서나 끊는다(wrap-anywhere)
 function FieldError({ id, children }: { id?: string; children: ReactNode }) {
   return (
     <p
       id={id}
-      className="flex items-start gap-2 text-label text-brand-accent-text"
+      className="flex items-start gap-2 text-label break-keep wrap-anywhere text-brand-accent-text"
     >
       <CircleAlert
         aria-hidden

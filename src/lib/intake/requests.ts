@@ -1,14 +1,18 @@
 import "server-only"
 
-import { sql, type PostgresAdapter } from "@payloadcms/db-postgres"
+import { sql } from "@payloadcms/db-postgres"
 
+import { transactionDb, withTransaction } from "../db-transaction"
 import { getIntakePayload } from "./access"
+import { deleteIntakeRequests } from "./admin"
 import {
   createPublicId,
   decryptField,
   encryptField,
+  hashBirthDate,
   hashPassword,
   hashPhone,
+  hashPhoneLast4,
 } from "./protect"
 import type {
   AuthorIntakeLockedView,
@@ -71,6 +75,8 @@ export async function createIntakeRequest(
         residentIdFront7: encryptField(input.residentIdFront7),
         phone: encryptField(input.phone),
         phoneHash,
+        phoneLast4Hash: hashPhoneLast4(input.phone),
+        birthDateHash: hashBirthDate(input.residentIdFront7),
         preferredDoctor: input.preferredDoctor ?? null,
         memo: input.memo ? encryptField(input.memo) : null,
         consentAgreed: true,
@@ -149,7 +155,8 @@ async function findDoc(publicId: string) {
 
 /**
  * 1단계(비밀번호 확인 전): 제목·상태. 글이 없으면 undefined.
- * 비밀글이 아니면 기타 특이사항도 누구나 본다. 이름·주민번호·전화번호는 비밀글 여부와 관계없이 넣지 않는다.
+ * 비밀글이 아니면 희망 의사·기타 특이사항·병원 답변도 누구나 본다(공개글 목록 펼침).
+ * 이름·생년월일·전화번호는 비밀글 여부와 관계없이 넣지 않는다.
  */
 export async function getLockedView(
   publicId: PublicId,
@@ -157,19 +164,35 @@ export async function getLockedView(
   const { doc } = await findDoc(publicId)
   if (!doc) return undefined
   const isSecret = doc.isSecret !== false
-  return {
+  const base = {
     publicId,
     title: String(doc.title),
     status: doc.status === "answered" ? "answered" : "waiting",
     isSecret,
-    memo:
-      !isSecret && doc.memo
-        ? decryptField(String(doc.memo) as EncryptedText)
+  } as const
+  if (isSecret) return base
+  // 공개글은 목록에서 펼쳐 누구나 본다(사용자 결정 2026-11-16): 희망 의사·기타 특이사항·병원 답변.
+  // 이름·생년월일·전화번호는 공개글이어도 담지 않는다
+  return {
+    ...base,
+    memo: doc.memo
+      ? decryptField(String(doc.memo) as EncryptedText)
+      : undefined,
+    preferredDoctor:
+      typeof doc.preferredDoctor === "number" ? doc.preferredDoctor : undefined,
+    reply:
+      doc.replyBody && doc.repliedAt
+        ? {
+            body: decryptField(String(doc.replyBody) as EncryptedText),
+            repliedAt: isoDateTime(
+              new Date(String(doc.repliedAt)).toISOString(),
+            ),
+          }
         : undefined,
   }
 }
 
-/** 2단계(열람 토큰 확인 뒤): 복호화한 본인 글. 화면 표시용으로만 쓴다 */
+/** 2단계(비밀번호 확인 뒤): 복호화한 본인 글. 비밀번호 확인·수정 저장 Server Action 결과에만 담는다 */
 export async function getAuthorView(
   publicId: PublicId,
 ): Promise<AuthorIntakeView | undefined> {
@@ -199,6 +222,16 @@ function toAuthorView(
       : undefined,
     editCount: Number(doc.editCount ?? 0),
     isSecret: doc.isSecret !== false,
+    // 병원 답변은 비밀글 여부와 상관없이 비밀번호를 확인한 작성자에게만 보인다(개인정보가 들어갈 수 있다)
+    reply:
+      doc.replyBody && doc.repliedAt
+        ? {
+            body: decrypt(doc.replyBody) ?? "",
+            repliedAt: isoDateTime(
+              new Date(String(doc.repliedAt)).toISOString(),
+            ),
+          }
+        : undefined,
   }
 }
 
@@ -206,7 +239,7 @@ export type UpdateResult = "saved" | "missing" | "conflict"
 
 /**
  * 작성자 수정(PRD 13-2). 마감 여부와 관계없다. 수정 전 내용은 합쳐 암호화해 수정 이력에 남긴다.
- * 전화번호가 바뀌면 phoneHash 와 중복 의심을 다시 계산한다(다른 글 기준).
+ * 전화번호가 바뀌면 phoneHash 와 중복 의심을 다시 계산한다(다른 글 기준). 뒷자리·생년월일 찾기 해시도 다시 만든다.
  *
  * 동시 수정: 폼을 열 때의 editCount(expectedEditCount)와 지금 값이 같을 때만 저장한다.
  * 한 트랜잭션 안에서 먼저 "edit_count = 기대값" 조건의 UPDATE 로 행을 선점하고(그동안 다른 저장은 기다린다),
@@ -219,21 +252,14 @@ export async function updateIntakeRequest(
   expectedEditCount: number,
 ): Promise<UpdateResult> {
   const payload = await getIntakePayload()
-  const transactionID = await payload.db.beginTransaction()
-  if (transactionID === null) throw new Error("트랜잭션을 시작하지 못했습니다.")
-  const req = { transactionID }
-  try {
-    const adapter = payload.db as unknown as PostgresAdapter
-    const tx = adapter.sessions[await transactionID]?.db ?? adapter.drizzle
-    const claimed = await tx.execute(sql`
+  // 선점에 실패하면 { ok: false } 로 되돌리고(아무것도 바꾸지 않음), 트랜잭션 밖에서 글이 있는지 본다
+  const result = await withTransaction(payload, async (req) => {
+    const db = await transactionDb(payload, req)
+    const claimed = await db.execute(sql`
       UPDATE intake_requests SET edit_count = edit_count + 1
       WHERE public_id = ${publicId} AND edit_count = ${expectedEditCount}
       RETURNING id`)
-    if (claimed.rows.length === 0) {
-      await payload.db.rollbackTransaction(transactionID)
-      const { doc } = await findDoc(publicId)
-      return doc ? "conflict" : "missing"
-    }
+    if (claimed.rows.length === 0) return { ok: false as const }
 
     const { docs } = await payload.find({
       collection: "intake-requests",
@@ -294,16 +320,29 @@ export async function updateIntakeRequest(
         residentIdFront7: encryptField(input.residentIdFront7),
         phone: encryptField(input.phone),
         phoneHash,
+        phoneLast4Hash: hashPhoneLast4(input.phone),
+        birthDateHash: hashBirthDate(input.residentIdFront7),
         isDuplicateSuspect: samePhone.totalDocs > 0,
         preferredDoctor: input.preferredDoctor ?? null,
         memo: input.memo ? encryptField(input.memo) : null,
         editedAt: now.toISOString(),
       },
     })
-    await payload.db.commitTransaction(transactionID)
-    return "saved"
-  } catch (error) {
-    await payload.db.rollbackTransaction(transactionID)
-    throw error
-  }
+    return { ok: true as const }
+  })
+  if (result.ok) return "saved"
+  const { doc } = await findDoc(publicId)
+  return doc ? "conflict" : "missing"
+}
+
+/**
+ * 작성자 본인 삭제(사용자 요청 2026-11-16: Creatorlink 처럼 작성자도 자기 글을 지운다). 부르는 쪽이 수정 저장 권한값
+ * (비밀번호 확인 뒤 30분, access.ts isValidEditGrant)을 먼저 확인한다. 마감 여부와 관계없다.
+ * 관리자 삭제와 같이 수정 이력·비밀번호 시도 기록도 함께 지우고 감사 로그에 "작성자 삭제"를 남긴다. 글이 없으면 false
+ */
+export async function deleteOwnIntakeRequest(
+  publicId: PublicId,
+): Promise<boolean> {
+  const payload = await getIntakePayload()
+  return (await deleteIntakeRequests(payload, [publicId], "author")) > 0
 }

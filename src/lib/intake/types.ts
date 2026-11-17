@@ -46,8 +46,12 @@ export type IntakeRequestStored = {
   name: EncryptedText
   residentIdFront7: EncryptedText
   phone: EncryptedText
-  /** 정규화한 전화번호의 HMAC(암호화 키와 다른 키). 중복 확인용 */
+  /** 정규화한 전화번호의 HMAC(암호화 키와 다른 키). 중복 확인·관리자 전체 번호 찾기용 */
   phoneHash: string
+  /** 전화번호 뒷자리 4자리의 HMAC. 관리자 뒷자리 찾기용(새 글·수정 때 채운다) */
+  phoneLast4Hash?: string
+  /** 주민등록번호 앞 6자리(생년월일)의 HMAC. 관리자 생년월일 찾기용 */
+  birthDateHash?: string
   /** 희망하는 의사의 진료실 번호. 없으면 "상관없음" */
   preferredDoctor?: number
   memo?: EncryptedText
@@ -61,6 +65,21 @@ export type IntakeRequestStored = {
   submissionKey: string
   editedAt?: IsoDateTime
   editCount: number
+  /**
+   * 병원 답변(사용자 결정 2026-11-14: 현재 홈페이지처럼 직원이 글에 답하면 답변완료). 글 하나에 하나, 고치고 지울 수 있다.
+   * 환자 이름·예약 일시 같은 개인정보가 들어갈 수 있어 이름·전화번호처럼 암호화한다
+   */
+  replyBody?: EncryptedText
+  repliedAt?: IsoDateTime
+  /** 답변한 직원 계정. 계정을 지우면 비고(ON DELETE SET NULL) 이름은 repliedByName 에 남는다 */
+  repliedBy?: number
+  repliedByName?: string
+}
+
+/** 화면에 보이는 병원 답변. 작성자는 비밀번호 확인 뒤(2단계)에만, 직원은 상세 화면에서 본다 */
+export type IntakeReply = {
+  body: string
+  repliedAt: IsoDateTime
 }
 
 /** intake-request-revisions (수정 이력) — F013. 삭제하지 않는다 */
@@ -107,8 +126,10 @@ export type AuditLogStored = {
   /** 볼 때의 계정 이름·이메일(계정을 지워도 남는다) */
   actorName?: string
   actorEmail?: string
-  /** 글의 intake-requests.id */
-  request: number
+  /** 글의 intake-requests.id. 글을 지웠거나 전체 삭제 기록이면 비어 있다 */
+  request: number | null
+  /** 글 삭제·전체 삭제에서 지운 글 수 */
+  itemCount?: number
 }
 
 // ---------------------------------------------------------------------------
@@ -135,8 +156,12 @@ export type AuthorIntakeLockedView = {
   title: string
   status: IntakeStatus
   isSecret: boolean
-  /** 비밀글이 아닐 때만: 누구나 보는 기타 특이사항. 이름·주민번호·전화번호는 여기 없다 */
+  /** 비밀글이 아닐 때만: 누구나 보는 기타 특이사항. 이름·생년월일·전화번호는 여기 없다 */
   memo?: string
+  /** 비밀글이 아닐 때만: 희망 의사 진료실 번호(없으면 상관없음). 공개글은 목록에서 펼쳐 보인다(사용자 결정 2026-11-16) */
+  preferredDoctor?: number
+  /** 비밀글이 아닐 때만: 병원 답변. 공개글은 답변도 누구에게나 보인다(사용자 결정 2026-11-16) */
+  reply?: IntakeReply
 }
 
 /** 글 보기 2단계(비밀번호 확인 후). 작성자 본인 글의 복호화한 내용. 캐시 금지 */
@@ -154,6 +179,8 @@ export type AuthorIntakeView = {
   /** 수정 횟수. 수정 폼이 열 때의 값을 돌려보내 동시 수정 충돌을 알아낸다 */
   editCount: number
   isSecret: boolean
+  /** 병원 답변. 없으면 답변대기 */
+  reply?: IntakeReply
 }
 
 /** 1차 어드민 목록의 한 줄. 이름·전화번호는 마스킹 값(규칙은 확인 필요 10번) */
@@ -166,14 +193,19 @@ export type AdminIntakeListItem = {
   /** 예: "010-****-1234" */
   maskedPhone: string
   preferredDoctor?: number
-  isDuplicateSuspect: boolean
+  /** 같은 전화번호 글 수(이 글 포함). 2 이상이면 중복이다. 볼 때마다 다시 센다 */
+  samePhoneCount: number
   isEditedByAuthor: boolean
+  /** 답변대기·답변완료 */
+  status: IntakeStatus
 }
 
 /** 1차 어드민 상세의 기본 화면(마스킹 상태). 원문은 AdminIntakeRawContent 로 따로 받는다 */
 export type AdminIntakeDetail = {
   publicId: PublicId
   title: string
+  /** 비밀글이면 작성자만, 아니면(공개글) 누구나 본문과 병원 답변을 본다(사용자 결정 2026-11-16) */
+  isSecret: boolean
   maskedName: string
   maskedResidentIdFront7: string
   maskedPhone: string
@@ -186,6 +218,25 @@ export type AdminIntakeDetail = {
   consentVersion: number
   isEditedByAuthor: boolean
   editedAt?: IsoDateTime
+  /** 같은 전화번호 글 수(이 글 포함). 2 이상이면 중복이다 */
+  samePhoneCount: number
+  status: IntakeStatus
+  /** 병원 답변과 답변한 사람(처리자)·답변 일시(처리 일시). 직원이 쓴 글이라 원문 보기 없이 보인다 */
+  reply?: IntakeReply & { repliedByName: string }
+}
+
+/**
+ * 작성자 수정 이력 한 건: 그 수정 전의 내용(PRD 17-2 초진접수 상세 2차, F030).
+ * "수정 이력 보기"를 눌렀을 때만 서버가 복호화해 담고, 먼저 감사 로그에 남긴다(원문 보기와 같다)
+ */
+export type AdminIntakeRevision = {
+  editedAt: IsoDateTime
+  title: string
+  name: string
+  residentIdFront7: string
+  phone: string
+  preferredDoctor?: number
+  memo?: string
 }
 
 /**

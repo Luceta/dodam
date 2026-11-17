@@ -95,4 +95,9 @@ describe("intakeLine", () => {
       "지금은 접수 마감 · 다음 초진 접수 · 11월 10일 (화) 오전 11:00부터",
     )
   })
+
+  it("다음 접수 일시가 없거나 지났으면(null) 마감만 알린다", () => {
+    expect(intakeLine(false, null)).toBe("지금은 접수 마감")
+    expect(intakeLine(true, null)).toBeUndefined()
+  })
 })
