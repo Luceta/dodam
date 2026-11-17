@@ -1,4 +1,5 @@
 import type { StaticImage } from "@/lib/content/types"
+import { safeMediaFilename } from "@/lib/media-filename"
 
 // 사진(media) 올리기(Task 024-2). 내부시설 "사진 추가"가 쓰고, 의료진·상담진 "사진 바꾸기"(Task 024-3)가 다시 쓴다.
 // 화면에서는 use-media-upload.ts 의 useMediaUpload() 로 부른다. 이 파일은 React·Payload UI 를 불러오지 않아 단위 테스트로 확인한다.
@@ -126,14 +127,19 @@ export async function uploadMedia({
   const altProblem = checkMediaAlt(alt)
   if (altProblem) return { ok: false, message: altProblem, field: "alt" }
 
+  // 저장 이름을 영문·숫자로 바꿔 보낸다. Supabase Storage 는 한글 이름을 받지 않고, 브라우저가 bucket 으로
+  // 바로 올릴 때는 서버 훅(Media.ts)이 끼어들 틈이 없다(src/lib/media-filename.ts)
+  const upload = new File([file], safeMediaFilename(file.name), {
+    type: file.type,
+  })
   const form = new FormData()
   form.append("_payload", JSON.stringify({ alt: alt.trim() }))
   try {
     if (clientUploadHandler) {
       // 서버가 정리한 파일 이름(허가 주소를 만들 때 바뀔 수 있다)을 그대로 Payload 에 알린다
-      let filename = file.name
+      let filename = upload.name
       const clientUploadContext = await clientUploadHandler({
-        file,
+        file: upload,
         updateFilename: (value) => {
           filename = value
         },
@@ -149,7 +155,7 @@ export async function uploadMedia({
         }),
       )
     } else {
-      form.append("file", file)
+      form.append("file", upload)
     }
   } catch {
     // 핸들러는 상태 코드 없이 던진다(권한·형식 거부 모두 같은 오류). 형식은 위에서 이미 걸렀다
