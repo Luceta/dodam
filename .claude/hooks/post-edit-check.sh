@@ -8,8 +8,8 @@ problems=()
 if [[ "$f" =~ \.(ts|tsx)$ && "$f" == */src/* ]]; then
   # 1) 브라우저로 내려가는 코드에 서버 비밀값
   if grep -q '"use client"\|'"'use client'" "$f" \
-    && grep -nE 'DATABASE_URL|PAYLOAD_SECRET|BLOB_READ_WRITE_TOKEN|postgres(ql)?://' "$f" >/dev/null; then
-    problems+=("클라이언트 컴포넌트에 서버 비밀값(DATABASE_URL·PAYLOAD_SECRET·BLOB_READ_WRITE_TOKEN·DB 주소)이 있습니다. 서버 컴포넌트나 서버 액션으로 옮기세요.")
+    && grep -nE 'DATABASE_URL|PAYLOAD_SECRET|S3_ACCESS_KEY_ID|S3_SECRET_ACCESS_KEY|postgres(ql)?://' "$f" >/dev/null; then
+    problems+=("클라이언트 컴포넌트에 서버 비밀값(DATABASE_URL·PAYLOAD_SECRET·사진 저장소 열쇠 S3_ACCESS_KEY_ID·S3_SECRET_ACCESS_KEY·DB 주소)이 있습니다. 서버 컴포넌트나 서버 액션으로 옮기세요.")
   fi
 
   # 2) 디자인 시스템 밖의 색

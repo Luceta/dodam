@@ -14,7 +14,7 @@
 | `INTAKE_IP_HASH_KEY` | 접속 IP HMAC 키 | `getIntakeKeys()` 호출 시 | 이름 확정 전 |
 | `NAVER_MAP_KEY` | 오시는 길 네이버 지도(JavaScript API v3, 좌표는 clinic-info 데이터의 mapPosition) Client ID(`ncpKeyId`). 서버 컴포넌트가 읽어 넘기므로 `NEXT_PUBLIC_` 접두사 없음, Vercel 에는 Config 로 등록(사용자 결정 2026-11-07). 지도 스크립트 주소에 실려 브라우저에 보이는 공개 값이며 네이버 클라우드 플랫폼 Maps Application 에서 Dynamic Map 사용 설정과 Web 서비스 URL 에 사이트 도메인 등록 필요 | 빌드 시 값이 들어감. 비면 지도 자리 표시 면 | 선택 |
 
-| `BLOB_READ_WRITE_TOKEN` | 사진(media) 저장소 Vercel Blob 읽기·쓰기 토큰(Task 023-2). Vercel 프로젝트에 Blob 스토어를 연결하면 Vercel 이 넣는다. 형식 `vercel_blob_rw_<스토어 id>_<무작위>`. 서버 전용(브라우저 직접 업로드는 서버가 짧은 업로드 허가만 내준다) | `src/payload.config.ts` 로드 시(`getBlobToken()`). 비면 플러그인이 꺼지고 로컬 디스크 `media/`(git 제외)에 저장. 형식이 틀리면 설정 로드가 `Invalid token format` 오류로 멈춘다 | 선택(운영·미리보기 배포에는 필요) |
+| `S3_ENDPOINT`·`S3_REGION`·`S3_BUCKET`·`S3_ACCESS_KEY_ID`·`S3_SECRET_ACCESS_KEY`·`MEDIA_PUBLIC_URL` | 사진(media) 저장소 Supabase Storage bucket(S3 호환, `@payloadcms/storage-s3`, 사용자 결정 2026-11-17, 그 전에는 Vercel Blob). endpoint 는 `https://<ref>.storage.supabase.co/storage/v1/s3`, region 은 Supabase 프로젝트 지역, access key 는 Supabase 대시보드 Storage 설정의 S3 Connection 에서 만든다(모든 bucket 을 읽고 쓰며 RLS 를 거치지 않으므로 서버 전용). `MEDIA_PUBLIC_URL` 은 공개 bucket 주소 앞부분 `https://<ref>.supabase.co/storage/v1/object/public/<bucket>`. 브라우저는 서버가 내준 10분짜리 업로드 허가 주소로 bucket 에 바로 올린다 | `src/payload.config.ts` 로드 시(`getMediaStorage()`, 규칙은 `src/lib/media-storage.ts`). 여섯 값이 모두 비면 플러그인이 꺼지고 로컬 디스크 `media/`(git 제외)에 저장. 일부만 있으면 빠진 이름을 담아 멈춘다. `MEDIA_PUBLIC_URL` 은 `next.config.ts` 의 사진 주소 허용 목록에도 쓰여 빌드 때 값이 들어간다 | 선택(운영·미리보기 배포에는 여섯 값 모두 필요) |
 
 - 비밀키 4종은 접수 기능(Task 012·014)에서 처음 쓰이므로 지금은 `payload.config.ts`가 검사하지 않는다.
 - 키의 길이·형식 규칙, 보관 위치, 교체 절차는 정해지지 않았다(확인 필요 10번).

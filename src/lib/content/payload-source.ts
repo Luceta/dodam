@@ -2,7 +2,7 @@
 // 캐시·현재 시각과 상관없는 순수 조회·변환만 둔다. 그래서 payload run 스크립트(대조 검사)에서도 같은 함수를 부를 수 있다.
 // - 공개 화면은 서버 코드가 Local API 로 읽는다(overrideAccess 기본 true). REST 읽기 권한(직원만)과 상관없다.
 // - 사진(media)은 depth 1 로 채워 읽고 toStaticImage 로 { src, alt } 로 바꾼다. src 는 media.url 그대로다
-//   (로컬 디스크면 /api/media/file/<이름>, Vercel Blob 이면 https 주소, payload.config.ts).
+//   (로컬 디스크면 /api/media/file/<이름>, Supabase Storage bucket 이면 공개 https 주소, payload.config.ts).
 // - 다른 문서를 가리키는 값(번역자, 팝업 연결 공지)은 1차처럼 id 만 남긴다. 상대 문서 내용을 캐시에 넣지 않으므로
 //   상대를 고쳐도 이쪽 캐시를 만료할 필요가 없다(revalidate.ts 의 대응표).
 // - Payload 는 빈 선택 칸을 null 로 준다. 1차 타입은 빈 칸이 없는(undefined) 꼴이라 여기서 맞춘다.

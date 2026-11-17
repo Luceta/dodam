@@ -1,6 +1,6 @@
 // 1차 코드 데이터 시드(Task 023-3). src/lib/content/data/* 와 public/images 사진을 2차 Payload 컬렉션·Global 로 옮긴다.
 // 실행: pnpm seed:content (= pnpm payload run scripts/seed-content.ts). 접속 DB 는 .env 의 DATABASE_URL,
-// 사진 저장소는 BLOB_READ_WRITE_TOKEN 이 있으면 Vercel Blob, 없으면 로컬 디스크 media/ 다(payload.config.ts).
+// 사진 저장소는 S3_* 설정이 있으면 Supabase Storage bucket, 없으면 로컬 디스크 media/ 다(payload.config.ts).
 // - 다시 돌려도 중복이 생기지 않는다. id 는 DB 가 새로 매기므로(사용자 확정 2026-11-14) 자연 키로 찾는다(NATURAL_KEYS).
 // - 이미 있는 문서·한 번이라도 저장된 Global 은 건너뛴다. 직원이 관리 화면에서 고친 값을 시드가 되돌리지 않게 하려는 것이다.
 // - 문서 사이 참조(번역서 → 번역자, 팝업 → 공지)는 코드 데이터의 옛 id → 새 DB id 표로 잇는다.
@@ -239,7 +239,7 @@ async function main() {
   const dbHost = new URL(process.env.DATABASE_URL ?? "postgres://-").hostname;
   console.log(`DB 호스트: ${dbHost}`);
   console.log(
-    `사진 저장소: ${process.env.BLOB_READ_WRITE_TOKEN?.trim() ? "Vercel Blob" : "로컬 디스크 media/"}`,
+    `사진 저장소: ${process.env.S3_BUCKET?.trim() ? `Supabase Storage bucket ${process.env.S3_BUCKET.trim()}` : "로컬 디스크 media/"}`,
   );
   // 개발 모드로 시작하면 Payload 가 DB 스키마를 코드에 맞추는 push 를 돈다(@payloadcms/db-postgres connect).
   // 로컬이 아닌 DB(운영)에 그렇게 붙으면 마이그레이션 기록과 어긋나므로 production 모드로만 실행하게 막는다
