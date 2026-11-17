@@ -31,7 +31,11 @@ import { programs } from "../src/lib/content/data/programs";
 import { staffMembers } from "../src/lib/content/data/staff-members";
 import type { StaticImage, Weekday } from "../src/lib/content/types";
 
-const context = { skipRevalidate: true };
+// Local API 호출마다 새 객체를 넘긴다. 같은 객체를 다시 쓰면 저장소 플러그인(plugin-cloud-storage afterChange)이
+// 업로드 뒤 붙였다 떼는 skipCloudStorage 가 이 객체에 남는다(안쪽 update 가 req.context 를 새 객체로 바꿔
+// 엉뚱한 쪽에서 지운다, payload createLocalReq getRequestContext). 그러면 두 번째 사진부터 bucket 에 올라가지 않는다
+// (2026-11-17 Netlify 첫 시드: 사진 29장 중 1장만 올라감)
+const seedContext = () => ({ skipRevalidate: true });
 const PUBLIC_DIR = path.resolve(process.cwd(), "public");
 
 /** 컬렉션별 "같은 문서"를 알아보는 자연 키(보고·로그용 설명) */
@@ -67,7 +71,7 @@ async function findOrCreate(
     limit: 2,
     depth: 0,
     pagination: false,
-    context,
+    context: seedContext(),
   });
   if (found.docs.length > 1) {
     // 같은 키가 둘 이상이면 어느 쪽을 이을지 정할 수 없다. 조용히 고르지 않고 멈춘다
@@ -128,7 +132,7 @@ async function seedMedia(
         collection: "media",
         data: { alt: image.alt },
         file: { data, mimetype, name: filename, size: data.length },
-        context,
+        context: seedContext(),
       });
       if (doc.filename !== filename) {
         // 저장소에 같은 이름의 파일이 이미 있어 이름이 바뀌었다. 다음 실행에서 중복이 생기므로 알린다
@@ -226,12 +230,20 @@ async function seedGlobal(
     "clinic-hours" | "clinic-info" | "facility-gallery" | "treatment-programs",
   build: () => Promise<Record<string, unknown>>,
 ) {
-  const current = await payload.findGlobal({ slug, depth: 0, context });
+  const current = await payload.findGlobal({
+    slug,
+    depth: 0,
+    context: seedContext(),
+  });
   if (current.updatedAt) {
     count(slug, "skipped");
     return;
   }
-  await payload.updateGlobal({ slug, data: await build(), context });
+  await payload.updateGlobal({
+    slug,
+    data: await build(),
+    context: seedContext(),
+  });
   count(slug, "created");
 }
 
@@ -292,7 +304,7 @@ async function main() {
             order: member.order,
             isVisible: member.isVisible,
           },
-          context,
+          context: seedContext(),
         }),
     );
     staffIds.set(member.id, newId);
@@ -323,7 +335,7 @@ async function main() {
             purchaseUrl: book.purchaseUrl,
             order: book.order,
           },
-          context,
+          context: seedContext(),
         }),
     );
   }
@@ -351,7 +363,7 @@ async function main() {
             status: notice.status,
             publishedAt: notice.publishedAt,
           },
-          context,
+          context: seedContext(),
         }),
     );
     noticeIds.set(notice.id, newId);
@@ -371,7 +383,7 @@ async function main() {
             order: banner.order,
             isVisible: banner.isVisible,
           },
-          context,
+          context: seedContext(),
         }),
     );
   }
@@ -406,7 +418,7 @@ async function main() {
             allowHideForever: popup.allowHideForever,
             contentVersion: popup.contentVersion,
           },
-          context,
+          context: seedContext(),
         });
       },
     );
@@ -425,7 +437,7 @@ async function main() {
             answer: faq.answer,
             order: faq.order,
           },
-          context,
+          context: seedContext(),
         }),
     );
   }
