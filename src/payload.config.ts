@@ -126,6 +126,10 @@ export default buildConfig({
   db: postgresAdapter({
     pool: {
       connectionString: databaseUrl,
+      // 서버리스(Netlify·Vercel 함수)는 인스턴스마다 pool 을 따로 만든다. node-postgres 기본값(최대 10개)이면
+      // 인스턴스 둘이 Supabase 세션 방식 한도(pool_size 15)를 다 써 EMAXCONNSESSION 으로 모든 화면이 실패했다
+      // (2026-11-17 Netlify). Supabase 는 서버리스에 transaction 방식(6543)과 인스턴스당 1~5개를 권한다(docs/environment.md)
+      max: 3,
     },
   }),
   sharp,

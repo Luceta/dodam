@@ -7,7 +7,7 @@
 | 이름 | 용도 | 검사 시점 | 상태 |
 | --- | --- | --- | --- |
 | `PAYLOAD_SECRET` | Payload 서명 비밀키 | `src/payload.config.ts` 로드 시 | 확정 |
-| `DATABASE_URL` | PostgreSQL 연결 문자열 | `src/payload.config.ts` 로드 시 | 확정 |
+| `DATABASE_URL` | PostgreSQL 연결 문자열. 배포(Netlify·Vercel 함수)에서는 Supabase **Transaction pooler**(포트 `6543`) 주소를 쓴다. Session pooler(`5432`)는 연결이 함수 인스턴스마다 붙잡혀 한도 15개(pool_size)를 넘기면 `EMAXCONNSESSION` 으로 모든 DB 화면이 실패한다. 앱 쪽 연결 수는 `payload.config.ts` 의 `pool.max`(3) | `src/payload.config.ts` 로드 시 | 확정 |
 | `INTAKE_ENCRYPTION_KEY` | 접수 필드 AES-256-GCM 암호화 키 | `getIntakeKeys()` 호출 시 | 이름 확정 전 |
 | `INTAKE_PHONE_HASH_KEY` | `phoneHash` HMAC 키(암호화 키와 다른 값) | `getIntakeKeys()` 호출 시 | 이름 확정 전 |
 | `INTAKE_VIEW_TOKEN_KEY` | 내 글 보기 토큰 서명 키 | `getIntakeKeys()` 호출 시 | 이름 확정 전 |
