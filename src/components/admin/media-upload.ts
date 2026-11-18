@@ -107,16 +107,21 @@ async function readJson(response: Response): Promise<unknown> {
 /**
  * 사진 한 장을 media 문서로 올린다. 형식·설명 글은 보내기 전에 한 번 더 본다(서버도 다시 본다).
  * clientUploadHandler 가 있으면(저장소 설정 환경) 파일은 bucket 으로 바로 가고, /api/media 에는 업로드 정보만 간다.
+ * folder 를 주면 bucket 의 그 폴더에 둔다(src/lib/media-folder.ts). 바로 올릴 때는 핸들러의 docPrefix 로,
+ * 서버로 보낼 때는 문서의 prefix 로 넘긴다(payload uploads/sanitizeUploadData getUploadDestination)
  */
 export async function uploadMedia({
   file,
   alt,
+  folder,
   apiUrl = "/api",
   clientUploadHandler,
   fetchImpl = fetch,
 }: {
   file: File
   alt: string
+  /** bucket 안 폴더. 예: "facilities/clinic-room" */
+  folder?: string
   /** Payload REST 주소(serverURL + routes.api). 기본 /api */
   apiUrl?: string
   clientUploadHandler?: ClientUploadHandler | null
@@ -133,12 +138,18 @@ export async function uploadMedia({
     type: file.type,
   })
   const form = new FormData()
-  form.append("_payload", JSON.stringify({ alt: alt.trim() }))
+  form.append(
+    "_payload",
+    JSON.stringify(
+      folder ? { alt: alt.trim(), prefix: folder } : { alt: alt.trim() },
+    ),
+  )
   try {
     if (clientUploadHandler) {
       // 서버가 정리한 파일 이름(허가 주소를 만들 때 바뀔 수 있다)을 그대로 Payload 에 알린다
       let filename = upload.name
       const clientUploadContext = await clientUploadHandler({
+        docPrefix: folder,
         file: upload,
         updateFilename: (value) => {
           filename = value

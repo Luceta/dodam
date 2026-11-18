@@ -12,8 +12,10 @@ import { useMediaUpload } from "./use-media-upload"
 // - 사진 설명 글(alt)은 묻지 않는다(staff-edit.ts photoAltFor). 오류는 버튼 아래에 문구로 알린다.
 // - 옛 사진 media 문서는 지우지 않는다(내부시설 ×와 같다. 다른 곳에서 쓸 수 있고 지우면 되돌릴 수 없다).
 
-/** 사람별 사진 올리기 상태. 한 번에 한 장만 올린다(올리는 동안 화면의 다른 버튼도 비활성) */
+/** 사람별 사진 올리기 상태. 한 번에 한 장만 올린다(올리는 동안 화면의 다른 버튼도 비활성).
+ * folder 는 bucket 안 폴더(media-folder.ts. 의료진 doctors, 상담진 counselors, 치료 프로그램 programs) */
 function usePhotoChange(
+  folder: string,
   onUploaded: (personId: number, media: UploadedMedia) => void,
 ) {
   const upload = useMediaUpload()
@@ -36,7 +38,7 @@ function usePhotoChange(
     if (problem) return false
     setUploadingId(personId)
     startUpload(async () => {
-      const result = await upload(file, alt)
+      const result = await upload(file, alt, folder)
       setUploadingId(null)
       if (!result.ok) {
         setError(personId, result.message)
