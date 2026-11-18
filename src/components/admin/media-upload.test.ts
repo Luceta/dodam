@@ -80,6 +80,33 @@ describe("uploadMedia", () => {
     })
   })
 
+  it("한글 파일 이름은 두 경로 모두 영문·숫자 이름으로 보낸다(Supabase Storage 는 한글 키를 거절)", async () => {
+    const korean = () =>
+      new File([new Uint8Array([1, 2, 3])], "원장님 사진.jpg", {
+        type: "image/jpeg",
+      })
+    const safe = /^[A-Za-z0-9._-]+\.jpg$/
+
+    const local = vi.fn().mockResolvedValue(created())
+    await uploadMedia({ file: korean(), alt: "원장님", fetchImpl: local })
+    expect((sentForm(local).get("file") as File).name).toMatch(safe)
+
+    const bucket = vi.fn().mockResolvedValue(created())
+    const handler = vi.fn<(args: { file: File }) => Promise<unknown>>(
+      async () => ({ prefix: "" }),
+    )
+    await uploadMedia({
+      file: korean(),
+      alt: "원장님",
+      fetchImpl: bucket,
+      clientUploadHandler: handler,
+    })
+    expect(handler.mock.calls[0][0].file.name).toMatch(safe)
+    expect(JSON.parse(String(sentForm(bucket).get("file"))).filename).toMatch(
+      safe,
+    )
+  })
+
   it("형식·설명 글이 틀리면 보내지 않는다", async () => {
     const fetchImpl = vi.fn()
     const gif = new File([new Uint8Array([1])], "a.gif", { type: "image/gif" })
