@@ -30,6 +30,11 @@ import { popups } from "../src/lib/content/data/popups";
 import { programs } from "../src/lib/content/data/programs";
 import { staffMembers } from "../src/lib/content/data/staff-members";
 import type { StaticImage, Weekday } from "../src/lib/content/types";
+import {
+  facilityFolder,
+  mediaFolders,
+  staffFolder,
+} from "../src/lib/media-folder";
 
 // Local API 호출마다 새 객체를 넘긴다. 같은 객체를 다시 쓰면 저장소 플러그인(plugin-cloud-storage afterChange)이
 // 업로드 뒤 붙였다 떼는 skipCloudStorage 가 이 객체에 남는다(안쪽 update 가 req.context 를 새 객체로 바꿔
@@ -112,9 +117,11 @@ function mediaFilename(src: string): string {
   return safeMediaFilename(relative.replaceAll("/", "-"));
 }
 
+// folder: bucket 안 폴더(src/lib/media-folder.ts). 로컬 디스크에서는 prefix 칸에만 남는다
 async function seedMedia(
   payload: Payload,
   image: StaticImage,
+  folder: string,
 ): Promise<number | string> {
   const filename = mediaFilename(image.src);
   return findOrCreate(
@@ -130,7 +137,7 @@ async function seedMedia(
       const data = await readFile(path.join(PUBLIC_DIR, image.src));
       const doc = await payload.create({
         collection: "media",
-        data: { alt: image.alt },
+        data: { alt: image.alt, prefix: folder },
         file: { data, mimetype, name: filename, size: data.length },
         context: seedContext(),
       });
@@ -287,7 +294,11 @@ async function main() {
             name: member.name,
             title: member.title,
             roomNumber: member.roomNumber,
-            photo: await seedMedia(payload, member.photo),
+            photo: await seedMedia(
+              payload,
+              member.photo,
+              staffFolder(member.kind),
+            ),
             summary: member.summary,
             careers: member.careers.map(({ category, content }) => ({
               category,
@@ -328,7 +339,7 @@ async function main() {
           data: {
             title: book.title,
             cover: book.cover
-              ? await seedMedia(payload, book.cover)
+              ? await seedMedia(payload, book.cover, mediaFolders.books)
               : undefined,
             translators: book.translators.map(staffId),
             status: book.status,
@@ -378,7 +389,7 @@ async function main() {
         payload.create({
           collection: "banners",
           data: {
-            image: await seedMedia(payload, banner.image),
+            image: await seedMedia(payload, banner.image, mediaFolders.banners),
             locationLabel: banner.locationLabel,
             order: banner.order,
             isVisible: banner.isVisible,
@@ -460,7 +471,7 @@ async function main() {
     // 목록 순서가 표시 순서라 순서대로 올린다
     for (const item of facilityGallery.items) {
       items.push({
-        photo: await seedMedia(payload, item.photo),
+        photo: await seedMedia(payload, item.photo, facilityFolder(item.zone)),
         caption: item.caption,
         zone: item.zone,
       });
@@ -473,7 +484,7 @@ async function main() {
     const items = [];
     for (const program of programs) {
       items.push({
-        photo: await seedMedia(payload, program.image),
+        photo: await seedMedia(payload, program.image, mediaFolders.programs),
         name: program.name,
         description: program.description,
         target: program.target,

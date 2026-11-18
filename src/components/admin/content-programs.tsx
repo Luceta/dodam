@@ -7,6 +7,7 @@ import { SiteCard } from "@/components/site/card"
 import { FormField } from "@/components/site/form-field"
 import { Input, Textarea } from "@/components/site/input"
 import { Photo } from "@/components/site/photo"
+import { mediaFolders } from "@/lib/media-folder"
 
 import { saveTreatmentPrograms } from "./content-actions"
 import {
@@ -52,7 +53,7 @@ function AdminContentPrograms({
   const [programs, setPrograms] = useState(initialPrograms)
   const [problem, setProblem] = useState<Problem | null>(null)
   const { saving, state: saveState, run: runSave, reset } = useContentSave()
-  const photos = usePhotoChange((index, media) => {
+  const photos = usePhotoChange(mediaFolders.programs, (index, media) => {
     setPrograms((current) => replaceProgramPhoto(current, index, media))
     if (problem?.index === index && problem.field === "photo") setProblem(null)
     reset()

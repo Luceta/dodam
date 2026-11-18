@@ -107,6 +107,41 @@ describe("uploadMedia", () => {
     )
   })
 
+  it("폴더를 주면 bucket 바로 올리기는 docPrefix 로, 서버로 보내기는 문서 prefix 로 넘긴다", async () => {
+    const local = vi.fn().mockResolvedValue(created())
+    await uploadMedia({
+      file: jpg(),
+      alt: "진료실",
+      folder: "facilities/clinic-room",
+      fetchImpl: local,
+    })
+    expect(JSON.parse(String(sentForm(local).get("_payload")))).toEqual({
+      alt: "진료실",
+      prefix: "facilities/clinic-room",
+    })
+
+    const bucket = vi.fn().mockResolvedValue(created())
+    const handler = vi.fn<
+      (args: { docPrefix?: string; file: File }) => Promise<unknown>
+    >(async () => ({ prefix: "facilities/clinic-room" }))
+    await uploadMedia({
+      file: jpg(),
+      alt: "진료실",
+      folder: "facilities/clinic-room",
+      fetchImpl: bucket,
+      clientUploadHandler: handler,
+    })
+    expect(handler.mock.calls[0][0].docPrefix).toBe("facilities/clinic-room")
+  })
+
+  it("폴더가 없으면 prefix 를 보내지 않는다(예전과 같다)", async () => {
+    const local = vi.fn().mockResolvedValue(created())
+    await uploadMedia({ file: jpg(), alt: "a", fetchImpl: local })
+    expect(JSON.parse(String(sentForm(local).get("_payload")))).toEqual({
+      alt: "a",
+    })
+  })
+
   it("형식·설명 글이 틀리면 보내지 않는다", async () => {
     const fetchImpl = vi.fn()
     const gif = new File([new Uint8Array([1])], "a.gif", { type: "image/gif" })

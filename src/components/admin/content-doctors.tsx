@@ -7,6 +7,7 @@ import { SiteCard } from "@/components/site/card"
 import { FormField } from "@/components/site/form-field"
 import { Input } from "@/components/site/input"
 import type { WeeklyScheduleStatus } from "@/lib/content/types"
+import { mediaFolders } from "@/lib/media-folder"
 import { cn } from "@/lib/utils"
 
 import { saveDoctors } from "./content-actions"
@@ -70,7 +71,7 @@ function AdminContentDoctors({
   // × 로 뺀 기존 원장 id. 저장할 때 서버에 보내 이것만 지운다(다른 관리자가 그 사이 추가한 원장은 지우지 않는다)
   const deletedIds = useRef(new Set<number>())
   const { saving, state: saveState, run: runSave, reset } = useContentSave()
-  const photos = usePhotoChange((id, media) => {
+  const photos = usePhotoChange(mediaFolders.doctors, (id, media) => {
     setDoctors((current) => replacePhoto(current, id, media))
     reset()
   })

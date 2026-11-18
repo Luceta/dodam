@@ -7,6 +7,7 @@ import { Button } from "@/components/site/button"
 import { SiteCard } from "@/components/site/card"
 import { FormField } from "@/components/site/form-field"
 import { Input } from "@/components/site/input"
+import { mediaFolders } from "@/lib/media-folder"
 import { cn } from "@/lib/utils"
 
 import { saveCounselors } from "./content-actions"
@@ -71,7 +72,7 @@ function AdminContentCounselors({
   // "+ 줄 추가"로 만든 줄의 임시 키 번호
   const nextNewLine = useRef(0)
   const { saving, state: saveState, run: runSave, reset } = useContentSave()
-  const photos = usePhotoChange((id, media) => {
+  const photos = usePhotoChange(mediaFolders.counselors, (id, media) => {
     setCounselors((current) => replacePhoto(current, id, media))
     reset()
   })
