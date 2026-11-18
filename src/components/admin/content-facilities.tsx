@@ -16,6 +16,7 @@ import { Input } from "@/components/site/input"
 import { LoadingSpinner } from "@/components/site/loading-spinner"
 import { Photo } from "@/components/site/photo"
 import type { FacilityZone } from "@/lib/content/types"
+import { facilityFolder } from "@/lib/media-folder"
 
 import { AdminPopup } from "./admin-popup"
 import { saveFacilityGallery } from "./content-actions"
@@ -138,7 +139,8 @@ function AdminContentFacilities({
     const caption = input.caption.trim()
     startUpload(async () => {
       // 사진 설명 글(alt)은 캡션과 같은 값으로 올린다(사용자 결정 2026-11-14). 설명 글 오류는 캡션 칸에 보여 준다
-      const result = await upload(file, caption)
+      // bucket 에서는 구역 폴더(예: facilities/clinic-room)에 둔다(media-folder.ts)
+      const result = await upload(file, caption, facilityFolder(zone))
       if (!result.ok) {
         const field: FacilityPhotoField | undefined =
           result.field === "alt" ? "caption" : result.field
