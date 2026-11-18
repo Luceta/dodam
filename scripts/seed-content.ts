@@ -10,6 +10,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import config from "@payload-config";
+import { safeMediaFilename } from "../src/lib/media-filename";
 import {
   getPayload,
   type CollectionSlug,
@@ -102,7 +103,9 @@ const MIME_TYPES: Record<string, string> = {
  */
 function mediaFilename(src: string): string {
   const relative = src.replace(/^\/images\//, "");
-  return relative.replaceAll("/", "-").replace(/\s+/g, "-");
+  // 저장 이름 규칙(src/lib/media-filename.ts)을 Media 훅과 같이 쓴다. 한글 이름(doctors-임미정.jpg)은 Supabase Storage 가
+  // 받지 않아 영문·숫자로 바뀐다. 아래 doc.filename 비교가 맞도록 훅이 만들 이름과 같은 이름으로 찾는다
+  return safeMediaFilename(relative.replaceAll("/", "-"));
 }
 
 async function seedMedia(

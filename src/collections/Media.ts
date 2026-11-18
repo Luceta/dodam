@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
+import { safeMediaFilename } from '../lib/media-filename'
 import { preventDeleteWhenInUse, revalidateMediaReferrers } from './media-usage'
 import { directorOrManagerOnly } from './staff-access'
 
@@ -19,6 +20,15 @@ export const Media: CollectionConfig = {
     delete: directorOrManagerOnly,
   },
   hooks: {
+    // 저장 이름을 영문·숫자로 바꾼다(Supabase Storage 는 한글 키를 받지 않는다, src/lib/media-filename.ts).
+    // 서버로 파일이 오는 올리기(시드·로컬 디스크)에 적용된다. 브라우저가 bucket 으로 바로 올리는 경우는
+    // media-upload.ts 가 미리 같은 규칙으로 바꿔 보내므로 여기서는 이름이 그대로다(두 번 거쳐도 같다)
+    beforeOperation: [
+      ({ operation, req }) => {
+        if ((operation === 'create' || operation === 'update') && req.file)
+          req.file.name = safeMediaFilename(req.file.name)
+      },
+    ],
     // 의료진 사진·홈 사진·내부시설 사진 등에서 쓰는 중이면 지우지 못하게 막고 쓰는 곳을 알려 준다
     beforeDelete: [preventDeleteWhenInUse],
     // 파일을 바꾸거나 설명 글을 고치면 그 사진을 쓰는 화면의 캐시 태그를 만료한다(Task 023-4)
