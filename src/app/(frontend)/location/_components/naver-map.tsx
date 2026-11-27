@@ -4,8 +4,8 @@ import Script from "next/script";
 import { useRef, useState } from "react";
 
 import { PhotoPlaceholder } from "@/components/site/photo-placeholder";
+import { useReadyGate } from "@/components/site/ready-gate";
 import { cn } from "@/lib/utils";
-import { useMapReady } from "./map-ready-gate";
 import { naverMapsScriptUrl } from "./naver-map-urls";
 
 // 네이버 지도 JavaScript API v3 (오시는 길 지도, PRD 11-1, 사용자 결정 2026-11-05).
@@ -53,8 +53,8 @@ function NaverMap({
 }) {
   const mapRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
-  // 본문 전체를 지도와 함께 보이게 하는 게이트(map-ready-gate.tsx)에 준비됨을 알린다
-  const notifyReady = useMapReady();
+  // 본문 전체를 지도와 함께 보이게 하는 게이트(ready-gate.tsx)에 준비됨을 알린다
+  const notifyReady = useReadyGate();
 
   function fail() {
     setState("failed");

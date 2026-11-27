@@ -55,6 +55,7 @@ export async function DoctorDetail({ doctor }: { doctor: StaffMember }) {
           image={doctor.photo}
           position="top"
           sizes="288px"
+          priority
           className="aspect-[4/5] w-full max-w-72"
         />
         <div className="flex flex-col items-start gap-4">

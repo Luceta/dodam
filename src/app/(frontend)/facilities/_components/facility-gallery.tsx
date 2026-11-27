@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import Image from "next/image";
 
 import {
   Dialog,
@@ -12,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { PhotoImage } from "@/components/site/photo-image";
 import type { FacilityGalleryItem, FacilityZone } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 
@@ -137,11 +137,12 @@ function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
               />
             }
           >
-            <Image
+            {/* 첫 화면의 큰 사진: 글과 동시에 받고 본문 게이트(page.tsx)에 알린다 */}
+            <PhotoImage
               src={photo.photo.src}
               alt={photo.photo.alt}
-              fill
               sizes="(min-width: 1400px) 1200px, (min-width: 768px) 90vw, 100vw"
+              priority
               // 직원이 올리는 사진은 비율이 제각각이라 자르지 않고 칸 안에 줄여 넣는다. 남는 자리는 칸 바탕(bg-muted)
               className="object-contain"
             />
@@ -167,10 +168,9 @@ function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
               <X aria-hidden className="size-6" />
             </DialogClose>
             <div className="relative h-[78dvh] w-[92vw]">
-              <Image
+              <PhotoImage
                 src={photo.photo.src}
                 alt={photo.photo.alt}
-                fill
                 sizes="100vw"
                 className="object-contain"
               />
@@ -234,10 +234,9 @@ function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
                       : "border-border hover:border-main-hover",
                   )}
                 >
-                  <Image
+                  <PhotoImage
                     src={item.photo.src}
                     alt={item.photo.alt}
-                    fill
                     sizes="120px"
                     // 큰 사진과 같이 자르지 않는다
                     className="object-contain"

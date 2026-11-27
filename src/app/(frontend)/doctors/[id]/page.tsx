@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { notFoundMetadata } from "@/components/site/not-found-content";
+import { PhotoGate } from "@/components/site/ready-gate";
 import { StaffTabs } from "@/components/site/staff-tabs";
 import { getDoctors } from "@/lib/content/queries";
 import { pageMetadata } from "@/lib/metadata";
@@ -45,16 +46,23 @@ export default async function Page({ params }: PageProps<"/doctors/[id]">) {
       id="main"
       className="mx-auto w-full max-w-5xl flex-1 px-4 side-bar-gutter py-6 md:px-6 md:py-10"
     >
-      <Breadcrumb
-        items={[
-          { label: "의료진", href: "/doctors" },
-          { label: `${doctor.name} 원장` },
-        ]}
-      />
-      <div className="mt-4">
-        <StaffTabs current={id} />
-      </div>
-      <DoctorDetail doctor={doctor} />
+      {/* 원장 사진과 본문을 한 번에 보여 준다 */}
+      <PhotoGate
+        key={doctor.id}
+        wait={doctor.photo.src ? 1 : 0}
+        label={`${doctor.name} 원장`}
+      >
+        <Breadcrumb
+          items={[
+            { label: "의료진", href: "/doctors" },
+            { label: `${doctor.name} 원장` },
+          ]}
+        />
+        <div className="mt-4">
+          <StaffTabs current={id} />
+        </div>
+        <DoctorDetail doctor={doctor} />
+      </PhotoGate>
     </main>
   );
 }
