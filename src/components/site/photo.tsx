@@ -1,5 +1,6 @@
 import { PhotoImage } from "@/components/site/photo-image"
 import { PhotoPlaceholder } from "@/components/site/photo-placeholder"
+import { PHOTO_SIZES } from "@/lib/content/photo-sizes"
 import type { StaticImage } from "@/lib/content/types"
 import { cn } from "@/lib/utils"
 
@@ -12,7 +13,7 @@ import { cn } from "@/lib/utils"
 function Photo({
   image,
   className,
-  sizes = "(min-width: 1024px) 480px, 100vw",
+  sizes = PHOTO_SIZES.standard,
   priority,
   position = "center",
   fit = "cover",

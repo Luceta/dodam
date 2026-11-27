@@ -12,23 +12,14 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { PhotoImage } from "@/components/site/photo-image";
+import { visibleFacilityZones } from "@/lib/content/facility-zones";
+import { PHOTO_SIZES } from "@/lib/content/photo-sizes";
 import type { FacilityGalleryItem, FacilityZone } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 
-// 구역 탭 이름과 순서. 구역 설명은 확인 필요 35번이다
-const facilityZones: readonly { zone: FacilityZone; label: string }[] = [
-  { zone: "reception", label: "접수·대기실" },
-  { zone: "clinicRoom", label: "진료실" },
-  { zone: "testingRoom", label: "검사실" },
-  { zone: "therapyRoom", label: "치료실" },
-  { zone: "counselingRoom", label: "상담실" },
-];
-
 // 사진은 서버 페이지가 getFacilityGallery 로 읽어 넘긴다. 사진이 0장인 구역은 탭째 숨긴다(PRD F010)
 function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
-  const visibleZones = facilityZones.filter(({ zone }) =>
-    items.some((item) => item.zone === zone),
-  );
+  const visibleZones = visibleFacilityZones(items);
   const [selectedZone, setSelectedZone] = useState<FacilityZone>(
     visibleZones[0].zone,
   );
@@ -137,11 +128,11 @@ function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
               />
             }
           >
-            {/* 첫 화면의 큰 사진: 글과 동시에 받고 본문 게이트(page.tsx)에 알린다 */}
+            {/* 첫 화면의 큰 사진: 글과 동시에 받는다 */}
             <PhotoImage
               src={photo.photo.src}
               alt={photo.photo.alt}
-              sizes="(min-width: 1400px) 1200px, (min-width: 768px) 90vw, 100vw"
+              sizes={PHOTO_SIZES.facilityMain}
               priority
               // 직원이 올리는 사진은 비율이 제각각이라 자르지 않고 칸 안에 줄여 넣는다. 남는 자리는 칸 바탕(bg-muted)
               className="object-contain"

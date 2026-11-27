@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { Photo } from "@/components/site/photo";
 import { ProgramName } from "@/components/site/program-name";
-import { PhotoGate } from "@/components/site/ready-gate";
 import { getTreatmentPrograms } from "@/lib/content/queries";
 import { pageMetadata } from "@/lib/metadata";
 import { cn } from "@/lib/utils";
@@ -29,58 +28,56 @@ export default async function Page() {
       id="main"
       className="mx-auto w-full max-w-5xl flex-1 px-4 side-bar-gutter py-6 md:px-6 md:py-10"
     >
-      {/* 첫 프로그램 사진과 본문을 한 번에 보여 준다 */}
-      <PhotoGate wait={programs[0]?.image.src ? 1 : 0} label="치료 프로그램">
-        <Breadcrumb items={[{ label: "치료 프로그램" }]} />
-        <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">
-          치료 프로그램
-        </h1>
+      <Breadcrumb items={[{ label: "치료 프로그램" }]} />
+      <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">
+        치료 프로그램
+      </h1>
 
-        <ol className="mt-10 flex flex-col gap-12">
-          {programs.map((program, index) => (
-            <li
-              key={program.number}
-              className={cn(
-                "grid items-center gap-6 lg:grid-cols-2 lg:gap-12",
-                index % 2 === 1 && "lg:[&>*:first-child]:order-last",
-              )}
-            >
-              <Photo
-                image={program.image}
-                className="aspect-[4/3] w-full"
-                priority={index === 0}
-              />
-              <div className="flex flex-col gap-3">
-                <p className="font-heading text-display-2 font-bold text-brand-accent-text">
-                  {program.number}
-                </p>
-                <h2 className="font-heading text-heading font-bold text-foreground">
-                  <ProgramName name={program.name} />
-                </h2>
-                {/* 관리 화면에서 넣은 줄바꿈을 그대로 보인다 */}
-                <p className="text-body whitespace-pre-line text-foreground">
-                  {program.description}
-                </p>
-                {program.target ? (
-                  <p className="text-body text-foreground">
-                    <span className="font-medium">이런 분께 </span>
-                    {program.target}
-                  </p>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ol>
-
-        <div className="mt-14 flex flex-col items-start gap-3">
-          <Link
-            href="/facilities"
-            className="inline-flex min-h-11 items-center text-body text-foreground underline underline-offset-4"
+      <ol className="mt-10 flex flex-col gap-12">
+        {programs.map((program, index) => (
+          <li
+            key={program.number}
+            className={cn(
+              "grid items-center gap-6 lg:grid-cols-2 lg:gap-12",
+              index % 2 === 1 && "lg:[&>*:first-child]:order-last",
+            )}
           >
-            검사·치료 장비가 있는 공간은 내부시설에서 보기
-          </Link>
-        </div>
-      </PhotoGate>
+            {/* 첫 프로그램 사진은 첫 화면이라 먼저 받는다 */}
+            <Photo
+              image={program.image}
+              className="aspect-[4/3] w-full"
+              priority={index === 0}
+            />
+            <div className="flex flex-col gap-3">
+              <p className="font-heading text-display-2 font-bold text-brand-accent-text">
+                {program.number}
+              </p>
+              <h2 className="font-heading text-heading font-bold text-foreground">
+                <ProgramName name={program.name} />
+              </h2>
+              {/* 관리 화면에서 넣은 줄바꿈을 그대로 보인다 */}
+              <p className="text-body whitespace-pre-line text-foreground">
+                {program.description}
+              </p>
+              {program.target ? (
+                <p className="text-body text-foreground">
+                  <span className="font-medium">이런 분께 </span>
+                  {program.target}
+                </p>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      <div className="mt-14 flex flex-col items-start gap-3">
+        <Link
+          href="/facilities"
+          className="inline-flex min-h-11 items-center text-body text-foreground underline underline-offset-4"
+        >
+          검사·치료 장비가 있는 공간은 내부시설에서 보기
+        </Link>
+      </div>
     </main>
   );
 }
