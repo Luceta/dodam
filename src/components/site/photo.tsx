@@ -1,5 +1,4 @@
-import Image from "next/image"
-
+import { PhotoImage } from "@/components/site/photo-image"
 import { PhotoPlaceholder } from "@/components/site/photo-placeholder"
 import type { StaticImage } from "@/lib/content/types"
 import { cn } from "@/lib/utils"
@@ -9,6 +8,7 @@ import { cn } from "@/lib/utils"
 // 기본은 칸을 채우고 넘치는 부분을 자른다(cover). fit="contain" 이면 사진 전체를 칸 안에 줄여 넣고
 // 남는 자리는 칸 바탕(bg-muted)으로 둔다(직원이 올리는 내부시설 사진처럼 비율이 제각각일 때).
 // 사람 사진은 얼굴이 위쪽에 있어 position="top" 으로 위를 기준으로 자른다.
+// priority 는 첫 화면에 보이는 사진에만 준다. 받는 순서와 나타나는 방식은 photo-image.tsx 가 맡는다.
 function Photo({
   image,
   className,
@@ -35,15 +35,11 @@ function Photo({
         className,
       )}
     >
-      <Image
+      <PhotoImage
         src={image.src}
         alt={image.alt}
-        fill
         sizes={sizes}
-        // 첫 화면의 큰 사진: 미리 받고 우선순위를 높인다(Next 16 에서 priority 는 preload 로 바뀌었다, next 문서 image.md)
-        preload={priority}
-        fetchPriority={priority ? "high" : undefined}
-        loading={priority ? "eager" : undefined}
+        priority={priority}
         className={cn(
           fit === "contain" ? "object-contain" : "object-cover",
           position === "top" && "object-top",
