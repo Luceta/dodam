@@ -44,8 +44,8 @@
 }
 
 :root {
-  --font-sans: "Noto Sans KR", "Dodam Sans Fallback", system-ui, sans-serif;
-  /* Gowun Batang Core: 제목에 쓰는 글자만 잘라 선언 파일에 직접 넣은 글꼴(scripts/build-heading-font.py). 없는 글자는 뒤의 조각 글꼴이 맡는다 */
+  /* "… Core": 화면에 쓰는 글자만 잘라 선언 파일에 직접 넣은 글꼴(scripts/build-core-fonts.py). 없는 글자는 뒤의 조각 글꼴이 맡는다 */
+  --font-sans: "Noto Sans KR Core", "Noto Sans KR", "Dodam Sans Fallback", system-ui, sans-serif;
   --font-heading: "Gowun Batang Core", "Gowun Batang", "Dodam Serif Fallback", serif;
   --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }

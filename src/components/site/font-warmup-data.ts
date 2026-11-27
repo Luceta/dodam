@@ -11,5 +11,6 @@ export const fontWarmupSets: readonly { font: string; text: string }[] = [
     font: '400 16px "Noto Sans KR"',
     text: "-가간감같겨궁꼭뇌듈뛰뜯뜰렵뽑숍씁",
   },
-  // 제목 글꼴(Gowun Batang)은 여기서 받지 않는다. 제목에 쓰는 글자는 선언 파일에 직접 넣었다(font-loader.tsx)
+  // 제목 글꼴(Gowun Batang)은 여기서 받지 않는다. 제목에 쓰는 글자는 선언 파일에 직접 넣었다(font-loader.tsx).
+  // 본문도 화면에 쓰는 글자는 직접 넣었고, 여기서는 직원이 새로 쓰는 글의 글자를 위해 조각을 받아 둔다
 ]
