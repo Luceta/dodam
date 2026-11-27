@@ -1,6 +1,7 @@
 import { AnchorButton } from "@/components/site/link-button";
 import { PhotoPlaceholder } from "@/components/site/photo-placeholder";
 import { Photo } from "@/components/site/photo";
+import { PHOTO_SIZES } from "@/lib/content/photo-sizes";
 import {
   scheduleWeekdays,
   WeeklyScheduleCell,
@@ -54,7 +55,7 @@ export async function DoctorDetail({ doctor }: { doctor: StaffMember }) {
         <Photo
           image={doctor.photo}
           position="top"
-          sizes="288px"
+          sizes={PHOTO_SIZES.doctorDetail}
           priority
           className="aspect-[4/5] w-full max-w-72"
         />

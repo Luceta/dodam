@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { AnchorButton } from "@/components/site/link-button";
 import { Photo } from "@/components/site/photo";
+import { PHOTO_SIZES } from "@/lib/content/photo-sizes";
 import type { StaffMember } from "@/lib/content/types";
 import { getClinicInfo, getCounselors } from "@/lib/content/queries";
 import {
@@ -160,7 +161,7 @@ export async function CounselorProfile({ member }: { member: StaffMember }) {
       <Photo
         image={member.photo}
         position="top"
-        sizes="(min-width: 1024px) 360px, (min-width: 768px) 288px, 100vw"
+        sizes={PHOTO_SIZES.counselorProfile}
         priority
         className="h-80 w-full md:h-96 lg:h-110"
       />

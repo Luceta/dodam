@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
 import { Breadcrumb } from "@/components/site/breadcrumb";
-import { PhotoGate } from "@/components/site/ready-gate";
 import { getFacilityGallery } from "@/lib/content/queries";
 import { pageMetadata } from "@/lib/metadata";
 import { FacilityGallery } from "./_components/facility-gallery";
@@ -23,19 +22,16 @@ export default async function Page() {
       id="main"
       className="mx-auto w-full max-w-5xl flex-1 px-4 side-bar-gutter py-6 md:px-6 md:py-10"
     >
-      {/* 큰 사진과 본문을 한 번에 보여 준다 */}
-      <PhotoGate wait={items.length > 0 ? 1 : 0} label="내부시설">
-        <Breadcrumb items={[{ label: "내부시설" }]} />
-        <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">
-          내부시설
-        </h1>
-        <p className="mt-2 text-body text-muted-foreground">
-          처음 오시는 분도 병원 내부 공간을 미리 둘러보실 수 있습니다.
-        </p>
+      <Breadcrumb items={[{ label: "내부시설" }]} />
+      <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">
+        내부시설
+      </h1>
+      <p className="mt-2 text-body text-muted-foreground">
+        처음 오시는 분도 병원 내부 공간을 미리 둘러보실 수 있습니다.
+      </p>
 
-        {/* 사진이 한 장도 없으면 갤러리 영역을 그리지 않는다(PRD F010) */}
-        {items.length > 0 ? <FacilityGallery items={items} /> : null}
-      </PhotoGate>
+      {/* 사진이 한 장도 없으면 갤러리 영역을 그리지 않는다(PRD F010) */}
+      {items.length > 0 ? <FacilityGallery items={items} /> : null}
     </main>
   );
 }
