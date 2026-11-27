@@ -7,7 +7,6 @@ import { getContactLinks } from "@/components/site/contact-links";
 import { Breadcrumb } from "@/components/site/breadcrumb";
 import { AnchorButton } from "@/components/site/link-button";
 import { PhotoPlaceholder } from "@/components/site/photo-placeholder";
-import { ReadyGate } from "@/components/site/ready-gate";
 import { ScheduleSection } from "@/components/site/schedule-section";
 import {
   scheduleWeekdays,
@@ -21,6 +20,7 @@ import {
 } from "@/lib/content/queries";
 import { pageMetadata } from "@/lib/metadata";
 import { CopyAddressButton } from "./_components/copy-address-button";
+import { MapReadyGate } from "./_components/map-ready-gate";
 import { NaverMap } from "./_components/naver-map";
 import { naverMapsScriptUrl } from "./_components/naver-map-urls";
 
@@ -54,9 +54,6 @@ function SectionTitle({ id, children }: { id: string; children: string }) {
 // 지도 표시 방식은 확인 필요 35번, 주소 표기는 34번, 진료 요일 값은 24번이다.
 // 지도 앱 링크 버튼과 "Tel." 줄은 두지 않는다(사용자 결정 2026-11-05, 전화번호는 전화하기 버튼과 같은 정보).
 // 이번 달 진료 일정 한 줄의 "일정 보기"는 진료 일정 팝업을 연다(Task 013, 노출 중인 팝업이 있을 때만).
-/** 지도를 기다리는 최대 시간(ms). NaverMap 의 TILES_TIMEOUT_MS 와 같다 */
-const MAP_GATE_TIMEOUT_MS = 3000;
-
 export default async function Page() {
   const [clinicInfo, clinicHours, doctorMembers] = await Promise.all([
     getClinicInfo(),
@@ -80,12 +77,7 @@ export default async function Page() {
       className="mx-auto w-full max-w-5xl flex-1 px-4 side-bar-gutter py-6 md:px-6 md:py-10"
     >
       {/* 지도와 본문을 한 번에 보여 준다(지도 키가 없으면 기다리지 않는다) */}
-      <ReadyGate
-        wait={naverMapKeyId ? 1 : 0}
-        timeoutMs={MAP_GATE_TIMEOUT_MS}
-        label="오시는 길"
-        hideOnFirstLoad
-      >
+      <MapReadyGate wait={Boolean(naverMapKeyId)}>
         <Breadcrumb items={[{ label: "오시는 길" }]} />
         <h1 className="mt-4 font-heading text-display-2 font-bold text-foreground">
           오시는 길
@@ -229,7 +221,7 @@ export default async function Page() {
             </table>
           </div>
         </section>
-      </ReadyGate>
+      </MapReadyGate>
     </main>
   );
 }

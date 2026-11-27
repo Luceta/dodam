@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { DynamicMarker } from "@/components/site/dynamic-marker";
 import { FontLoader } from "@/components/site/font-loader";
+import { PhotoWarmup } from "@/components/site/photo-warmup";
 import { SiteShell } from "@/components/site/site-shell";
 import { searchVerification } from "@/lib/content/data/search-verification";
 import { getClinicHours, getClinicInfo } from "@/lib/content/queries";
@@ -64,6 +65,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col pb-14 xl:pb-0">
         <SiteShell>{children}</SiteShell>
+        {/* 메뉴 화면의 첫 사진을 한가할 때 미리 받아 둔다 */}
+        <PhotoWarmup />
         <DynamicMarker />
       </body>
     </html>
