@@ -4,7 +4,14 @@ import { Photo } from "@/components/site/photo";
 import type { StaffMember } from "@/lib/content/types";
 
 // 원장님 카드. 카드 전체가 상세 링크다(다른 원장님 카드, 의료진 목록).
-export function DoctorCard({ doctor }: { doctor: StaffMember }) {
+// priority: 첫 화면에 보이는 카드(의료진 목록). 사진을 글과 동시에 받고 본문 게이트에 알린다.
+export function DoctorCard({
+  doctor,
+  priority,
+}: {
+  doctor: StaffMember;
+  priority?: boolean;
+}) {
   return (
     <Link
       href={`/doctors/${doctor.id}`}
@@ -14,6 +21,7 @@ export function DoctorCard({ doctor }: { doctor: StaffMember }) {
         image={doctor.photo}
         position="top"
         sizes="(min-width: 768px) 320px, 100vw"
+        priority={priority}
         className="aspect-[4/3] w-full sm:aspect-[4/5]"
       />
       <p className="text-label text-brand-accent-text">

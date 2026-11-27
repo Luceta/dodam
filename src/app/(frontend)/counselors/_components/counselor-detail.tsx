@@ -161,6 +161,7 @@ export async function CounselorProfile({ member }: { member: StaffMember }) {
         image={member.photo}
         position="top"
         sizes="(min-width: 1024px) 360px, (min-width: 768px) 288px, 100vw"
+        priority
         className="h-80 w-full md:h-96 lg:h-110"
       />
       <div className="flex min-w-0 flex-col items-start gap-3">
