@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { withPayload } from "@payloadcms/next/withPayload";
 
+import { legacyRedirects } from "./src/lib/legacy-redirects";
 import { mediaRemotePattern } from "./src/lib/media-storage";
 
 // 사진 저장소의 공개 주소. 비어 있으면(로컬 디스크) 바깥 사진 주소를 하나도 허용하지 않는다.
@@ -36,6 +37,10 @@ const nextConfig: NextConfig = {
   partialPrefetching: false,
   // Payload 관리자는 서버에서 Sec-CH-Prefers-Color-Scheme 헤더로 첫 화면의 테마를 정한다.
   // 브라우저에 이 헤더를 요청해야 다크 기기에서 라이트로 그렸다가 바뀌는 깜빡임이 줄어든다(지원 브라우저 한정)
+  // 기존 홈페이지(Creatorlink)의 한글 주소를 새 주소로 영구 이동(src/lib/legacy-redirects.ts)
+  async redirects() {
+    return legacyRedirects();
+  },
   async headers() {
     const clientHints = [
       { key: "Accept-CH", value: "Sec-CH-Prefers-Color-Scheme" },
