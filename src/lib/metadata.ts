@@ -5,7 +5,12 @@
 import type { Metadata } from "next"
 
 import { hoursSummaryLine } from "@/lib/content/hours"
-import type { ClinicHours, ClinicInfo, StaffMember } from "@/lib/content/types"
+import type {
+  ClinicHours,
+  ClinicInfo,
+  HomeHero,
+  StaffMember,
+} from "@/lib/content/types"
 
 /** 문서 제목 끝에 붙는 사이트명. 404 제목(not-found-content.tsx)과 같은 이름이다 */
 export const SITE_NAME = "도담정신건강의학과"
@@ -83,11 +88,18 @@ export function excerpt(text: string, max = 120): string {
 }
 
 /**
- * 홈·사이트 기본 설명. 홈 첫 화면 제목(hero.tsx, PRD 11-1 홈 2번) + 주소·진료시간·대표전화(코드 데이터).
+ * 홈·사이트 기본 설명. 홈 첫 화면 제목(getHomeHero, PRD 11-1 홈 2번) + 주소·진료시간·대표전화.
+ * 제목은 관리자 홈 첫 화면에서 고치므로 줄을 한 문장으로 이어 따라간다(사용자 요청 2026-12-15).
  * 홈 첫 화면의 설명 한 줄은 병원 확인 전 문구(확인 필요 27번)라 넣지 않는다
  */
-export function clinicDescription(info: ClinicInfo, hours: ClinicHours) {
-  return `전문의 3인이 함께 진료합니다. ${info.address} · ${hoursSummaryLine(hours)} · 대표전화 ${info.phone}`
+export function clinicDescription(
+  info: ClinicInfo,
+  hours: ClinicHours,
+  hero: HomeHero,
+) {
+  const title = hero.titleLines.join(" ")
+  const sentence = /[.?!]$/.test(title) ? title : `${title}.`
+  return `${sentence} ${info.address} · ${hoursSummaryLine(hours)} · 대표전화 ${info.phone}`
 }
 
 /** 상담진 설명: 이름·직함 · 연구소명 · 상담 요일(staff-members.ts, 상담진 화면의 연구소 이름 줄과 같다) */
