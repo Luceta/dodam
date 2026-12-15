@@ -17,6 +17,7 @@ import {
   parseFacilityItems,
   parseFaqItems,
   parseHomeHero,
+  parseNewBooks,
   parseProgramItems,
   planBannerSave,
   planFaqSave,
@@ -672,5 +673,41 @@ describe("parseBookCovers", () => {
       ]).ok,
     ).toBe(false)
     expect(parseBookCovers("x").ok).toBe(false)
+  })
+})
+
+describe("parseNewBooks", () => {
+  it("원장 id·제목(공백 정리)·표지(없어도 됨)를 받는다", () => {
+    expect(
+      parseNewBooks([
+        { tempId: -1, doctorId: 3, title: " 새 책 ", coverMediaId: 20 },
+        { tempId: -2, doctorId: 3, title: "출간 예정 책", coverMediaId: null },
+      ]),
+    ).toEqual({
+      ok: true,
+      value: [
+        { tempId: -1, doctorId: 3, title: "새 책", coverMediaId: 20 },
+        { tempId: -2, doctorId: 3, title: "출간 예정 책" },
+      ],
+    })
+  })
+
+  it("제목이 비거나 원장·임시 id 를 읽지 못하면 거부한다", () => {
+    expect(
+      parseNewBooks([
+        { tempId: -1, doctorId: 3, title: " ", coverMediaId: null },
+      ]),
+    ).toEqual({ ok: false, message: "1번째 새 역서: 제목을 입력해 주세요." })
+    expect(
+      parseNewBooks([
+        { tempId: -1, doctorId: -5, title: "책", coverMediaId: null },
+      ]).ok,
+    ).toBe(false)
+    expect(
+      parseNewBooks([
+        { tempId: 4, doctorId: 3, title: "책", coverMediaId: null },
+      ]).ok,
+    ).toBe(false)
+    expect(parseNewBooks("x").ok).toBe(false)
   })
 })

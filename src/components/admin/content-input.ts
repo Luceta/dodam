@@ -546,6 +546,44 @@ export function parseBookCovers(input: unknown): Parsed<BookCoverInput[]> {
   return { ok: true, value: items }
 }
 
+export type NewBookInput = {
+  /** 화면의 임시 id(음수). 저장 뒤 만든 책 id 와 짝지어 돌려준다 */
+  tempId: number
+  /** 번역한 원장(staff-members) id */
+  doctorId: number
+  title: string
+  /** 표지. 출간 예정처럼 없을 수 있다 */
+  coverMediaId?: number
+}
+
+/** 의료진 화면 "+ 역서 추가"로 만든 책. 제목은 필수, 표지는 비워도 된다 */
+export function parseNewBooks(input: unknown): Parsed<NewBookInput[]> {
+  if (!Array.isArray(input)) return fail("새 역서를 읽지 못했습니다.")
+  const items: NewBookInput[] = []
+  for (const [index, raw] of input.entries()) {
+    const at = `${index + 1}번째 새 역서`
+    if (
+      !isRecord(raw) ||
+      typeof raw.tempId !== "number" ||
+      !Number.isInteger(raw.tempId) ||
+      raw.tempId >= 0 ||
+      !isDocId(raw.doctorId)
+    )
+      return fail(`${at}을 읽지 못했습니다.`)
+    const title = trimmed(raw.title)
+    if (!title) return fail(`${at}: 제목을 입력해 주세요.`)
+    if (raw.coverMediaId != null && !isDocId(raw.coverMediaId))
+      return fail(`${at}을 읽지 못했습니다.`)
+    items.push({
+      tempId: raw.tempId,
+      doctorId: raw.doctorId,
+      title,
+      ...(raw.coverMediaId != null ? { coverMediaId: raw.coverMediaId } : {}),
+    })
+  }
+  return { ok: true, value: items }
+}
+
 // ---------------------------------------------------------------------------
 // 자주 묻는 질문: 목록 통째로. 목록 순서가 표시 순서다
 // ---------------------------------------------------------------------------

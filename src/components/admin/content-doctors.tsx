@@ -11,7 +11,7 @@ import type { WeeklyScheduleStatus } from "@/lib/content/types"
 import { mediaFolders } from "@/lib/media-folder"
 import { cn } from "@/lib/utils"
 
-import { saveBookCovers, saveDoctors } from "./content-actions"
+import { saveBooks, saveDoctors } from "./content-actions"
 import {
   rawButtonDisabled,
   SaveFailure,
@@ -52,8 +52,10 @@ import {
 // 요일 버튼은 누를 때마다 진료 → 오전만 → 휴진으로 바뀐다(Task 024-3). 상태는 색과 함께 글자로도 적는다.
 // 이름 고치기, 오른쪽 위 × 로 지우기, "+ 원장 추가"를 둔다(사용자 결정 2026-11-14: 퇴사·교체 대비, 지우기는 완전 삭제).
 // 진료실은 1·2·3 고정이다. 기존 원장의 진료실은 바꾸지 않고, 새 원장은 비어 있는 진료실을 골라 진료실·한 줄 약력을 적는다.
-// 값은 화면 상태로 들고 있다가 위쪽 "저장"을 누르면 바꾼 표지(saveBookCovers) → 사람 목록(saveDoctors) 순서로 저장한다.
-// 표지를 먼저 저장해서, 표지 저장이 실패하면 사람 목록도 저장하지 않는다(새 원장이 두 번 만들어지지 않게).
+// 역서가 없는 저장된 원장 줄에는 "+ 역서 추가"가 있어 제목(필수)·표지(선택)를 넣어 그 원장의 새 역서를 만든다(사용자 요청 2026-12-15).
+// 값은 화면 상태로 들고 있다가 위쪽 "저장"을 누르면 역서(saveBooks: 바꾼 표지·새 역서) → 사람 목록(saveDoctors) 순서로 저장한다.
+// 역서를 먼저 저장해서, 역서 저장이 실패하면 사람 목록도 저장하지 않는다(새 원장이 두 번 만들어지지 않게).
+// 역서가 저장되면 바로 새 역서의 임시 id 를 만든 책 id 로 바꿔, 뒤의 사람 저장이 실패해도 다시 저장할 때 책이 두 번 만들어지지 않는다.
 const statusView: Record<
   WeeklyScheduleStatus,
   { label: string; className: string }
@@ -81,8 +83,14 @@ function AdminContentDoctors({
 }) {
   const [doctors, setDoctors] = useState(initialDoctors)
   const [books, setBooks] = useState(initialBooks)
-  // 표지를 바꿨지만 아직 저장하지 않은 책 id
+  // 표지를 바꿨지만 아직 저장하지 않은 기존 책 id
   const changedBooks = useRef(new Set<number>())
+  // "+ 역서 추가"로 만든 책의 임시 id(-1, -2, …). 저장하면 만든 책 id 로 바뀐다
+  const nextNewBookId = useRef(0)
+  const [bookProblem, setBookProblem] = useState<{
+    id: number
+    message: string
+  } | null>(null)
   // × 로 뺀 기존 원장 id. 저장할 때 서버에 보내 이것만 지운다(다른 관리자가 그 사이 추가한 원장은 지우지 않는다)
   const deletedIds = useRef(new Set<number>())
   const { saving, state: saveState, run: runSave, reset } = useContentSave()
@@ -91,7 +99,7 @@ function AdminContentDoctors({
     reset()
   })
   const covers = usePhotoChange(mediaFolders.books, (bookId, media) => {
-    changedBooks.current.add(bookId)
+    if (bookId > 0) changedBooks.current.add(bookId)
     setBooks((current) =>
       current.map((book) =>
         book.id === bookId
@@ -142,23 +150,86 @@ function AdminContentDoctors({
     )
   }
 
+  function addBook(doctorId: number) {
+    nextNewBookId.current -= 1
+    const id = nextNewBookId.current
+    setBooks((current) => [
+      ...current,
+      {
+        id,
+        title: "",
+        translatorIds: [doctorId],
+        coverMediaId: null,
+        cover: { src: "", alt: "" },
+      },
+    ])
+    reset()
+    focusLater(() => document.getElementById(bookTitleId(id))?.focus())
+  }
+
+  function editBookTitle(id: number, title: string) {
+    setBooks((current) =>
+      current.map((book) => (book.id === id ? { ...book, title } : book)),
+    )
+    if (bookProblem?.id === id) setBookProblem(null)
+    reset()
+  }
+
+  function removeNewBook(id: number) {
+    setBooks((current) => current.filter((book) => book.id !== id))
+    if (bookProblem?.id === id) setBookProblem(null)
+    reset()
+  }
+
   function save() {
+    // 지운 원장(×)의 새 역서는 보내지 않는다
+    const keptDoctorIds = new Set(doctors.map(({ id }) => id))
+    const newBooks = books.filter(
+      (book) => book.id < 0 && keptDoctorIds.has(book.translatorIds[0]),
+    )
+    const untitled = newBooks.find((book) => !book.title.trim())
+    if (untitled) {
+      setBookProblem({ id: untitled.id, message: "역서 제목을 입력해 주세요." })
+      reset()
+      focusLater(() =>
+        document.getElementById(bookTitleId(untitled.id))?.focus(),
+      )
+      return
+    }
+    setBookProblem(null)
     const input = toDoctorSaveInput(doctors)
     const deleted = [...deletedIds.current]
     const coverInput = books
-      .filter((book) => changedBooks.current.has(book.id))
+      .filter((book) => book.id > 0 && changedBooks.current.has(book.id))
       .map(({ id, coverMediaId }) => ({ id, coverMediaId }))
+    const createInput = newBooks.map((book) => ({
+      tempId: book.id,
+      doctorId: book.translatorIds[0],
+      title: book.title,
+      coverMediaId: book.coverMediaId,
+    }))
     runSave(
       async () => {
-        if (coverInput.length > 0) {
-          const covered = await saveBookCovers(coverInput)
-          if (!covered.ok) return covered
+        if (coverInput.length > 0 || createInput.length > 0) {
+          const saved = await saveBooks(coverInput, createInput)
+          if (!saved.ok) return saved
+          coverInput.forEach(({ id }) => changedBooks.current.delete(id))
+          const createdIds = new Map(
+            saved.created.map(({ tempId, id }) => [tempId, id]),
+          )
+          setBooks((current) =>
+            current.map((book) => {
+              const id = createdIds.get(book.id)
+              return id === undefined
+                ? book
+                : { ...book, id, title: book.title.trim() }
+            }),
+          )
         }
         return saveDoctors(input, deleted)
       },
       {
         onSuccess: ({ createdIds }) => {
-          coverInput.forEach(({ id }) => changedBooks.current.delete(id))
           deleted.forEach((id) => deletedIds.current.delete(id))
           setDoctors((current) => applyCreatedIds(current, createdIds))
         },
@@ -330,7 +401,12 @@ function AdminContentDoctors({
                   )}
                   doctors={doctors}
                   busy={busy}
+                  saving={saving}
                   covers={covers}
+                  problem={bookProblem}
+                  onAdd={() => addBook(doctor.id)}
+                  onTitle={editBookTitle}
+                  onRemoveNew={removeNewBook}
                 />
               </PersonRow>
             )
@@ -341,76 +417,140 @@ function AdminContentDoctors({
   )
 }
 
-// 원장 줄 안의 역서: 책마다 3:4 표지 + "표지 바꾸기". 역서가 없는 원장(새 원장 포함)은 그리지 않는다
+const bookTitleId = (id: number) => `book-new${-id}-title`
+
+// 원장 줄 안의 역서: 책마다 3:4 표지 + "표지 바꾸기". 역서가 하나도 없는 원장에게만 "+ 역서 추가"를 둔다.
+// 새로 추가한 책(음수 id)은 제목 칸과 "표지 고르기", 저장 전이면 빼기 버튼이 있다.
+// 아직 저장하지 않은 새 원장은 책을 연결할 id 가 없어 역서 칸을 그리지 않는다(저장한 뒤 추가한다)
 function DoctorBooks({
   doctor,
   books,
   doctors,
   busy,
+  saving,
   covers,
+  problem,
+  onAdd,
+  onTitle,
+  onRemoveNew,
 }: {
   doctor: AdminDoctor
   books: readonly AdminBook[]
   doctors: readonly AdminDoctor[]
   busy: boolean
+  saving: boolean
   covers: ReturnType<typeof usePhotoChange>
+  problem: { id: number; message: string } | null
+  onAdd: () => void
+  onTitle: (id: number, title: string) => void
+  onRemoveNew: (id: number) => void
 }) {
-  if (books.length === 0) return null
+  if (isNewPerson(doctor)) return null
   const labelId = `doctor-${doctor.id}-books`
   return (
     <div className="flex flex-col gap-2">
       <p id={labelId} className="text-label font-medium text-muted-foreground">
         역서
       </p>
-      <ul
-        aria-labelledby={labelId}
-        className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-4"
-      >
-        {books.map((book) => {
-          // 함께 번역한 다른 원장. 표지를 바꾸면 그 원장 줄에도 같이 바뀐다
-          const others = doctors
-            .filter(
-              (other) =>
-                other.id !== doctor.id && book.translatorIds.includes(other.id),
-            )
-            .map((other) => other.name)
-          return (
-            <li key={book.id} className="flex flex-col gap-2">
-              {book.cover.src ? (
-                <Photo
-                  image={book.cover}
-                  sizes="120px"
-                  className="aspect-3/4 w-full"
+      {books.length > 0 ? (
+        <ul
+          aria-labelledby={labelId}
+          className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-4"
+        >
+          {books.map((book) => {
+            const isNewBook = book.id < 0
+            // 함께 번역한 다른 원장. 표지를 바꾸면 그 원장 줄에도 같이 바뀐다
+            const others = doctors
+              .filter(
+                (other) =>
+                  other.id !== doctor.id &&
+                  book.translatorIds.includes(other.id),
+              )
+              .map((other) => other.name)
+            const name = book.title.trim() || "새 역서"
+            const error = problem?.id === book.id ? problem.message : undefined
+            return (
+              <li key={book.id} className="flex flex-col gap-2">
+                {book.cover.src ? (
+                  <Photo
+                    image={book.cover}
+                    sizes="120px"
+                    className="aspect-3/4 w-full"
+                  />
+                ) : (
+                  <div className="flex aspect-3/4 w-full items-center justify-center rounded-md border border-dashed border-border text-label text-muted-foreground">
+                    표지 없음
+                  </div>
+                )}
+                {isNewBook ? (
+                  <FormField
+                    id={bookTitleId(book.id)}
+                    label="제목"
+                    required
+                    error={error}
+                  >
+                    <Input
+                      id={bookTitleId(book.id)}
+                      value={book.title}
+                      readOnly={saving}
+                      autoComplete="off"
+                      aria-invalid={error ? true : undefined}
+                      onChange={(event) => onTitle(book.id, event.target.value)}
+                    />
+                  </FormField>
+                ) : (
+                  <p className="text-label break-keep text-foreground">
+                    {book.title}
+                  </p>
+                )}
+                {others.length > 0 ? (
+                  <p className="text-caption text-muted-foreground">
+                    {others.join("·")} 원장과 함께 번역(표지가 같이 바뀝니다)
+                  </p>
+                ) : null}
+                <PhotoChangeButton
+                  displayName={name}
+                  label={
+                    book.coverMediaId == null ? "표지 고르기" : "표지 바꾸기"
+                  }
+                  disabled={busy}
+                  uploading={covers.isUploading(book.id)}
+                  error={covers.errorOf(book.id)}
+                  onPick={(file) =>
+                    covers.change(book.id, file, `${name} 표지`)
+                  }
                 />
-              ) : (
-                <div className="flex aspect-3/4 w-full items-center justify-center rounded-md border border-dashed border-border text-label text-muted-foreground">
-                  표지 없음
-                </div>
-              )}
-              <p className="text-label break-keep text-foreground">
-                {book.title}
-              </p>
-              {others.length > 0 ? (
-                <p className="text-caption text-muted-foreground">
-                  {others.join("·")} 원장과 함께 번역(표지가 같이 바뀝니다)
-                </p>
-              ) : null}
-              <PhotoChangeButton
-                displayName={book.title}
-                label={
-                  book.coverMediaId == null ? "표지 고르기" : "표지 바꾸기"
-                }
-                disabled={busy}
-                uploading={covers.isUploading(book.id)}
-                error={covers.errorOf(book.id)}
-                onPick={(file) =>
-                  covers.change(book.id, file, `${book.title} 표지`)
-                }
-              />
-            </li>
-          )
-        })}
-      </ul>
+                {isNewBook ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="px-2"
+                    aria-label={`${name} 빼기`}
+                    disabled={busy}
+                    onClick={() => onRemoveNew(book.id)}
+                  >
+                    빼기
+                  </Button>
+                ) : null}
+              </li>
+            )
+          })}
+        </ul>
+      ) : null}
+      {/* 역서가 하나도 없는 원장에게만 둔다(사용자 결정 2026-12-15) */}
+      {books.length === 0 ? (
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            aria-label={`${doctorHeading(doctor)} 역서 추가`}
+            disabled={busy}
+            onClick={onAdd}
+          >
+            + 역서 추가
+          </Button>
+        </div>
+      ) : null}
     </div>
   )
 }

@@ -18,6 +18,7 @@ import {
   parseFaqItems,
   parseBannerItems,
   parseBookCovers,
+  parseNewBooks,
   parseHomeHero,
   parseProgramItems,
   planBannerSave,
@@ -624,7 +625,8 @@ export async function saveBanners(
 ): Promise<BannerSaveResult> {
   let auth: Auth | null = null
   try {
-    auth = await requireScreen("banners")
+    // 홈 사진 캐러셀은 홈 첫 화면 관리 화면 안에 있다(같은 역할)
+    auth = await requireScreen("home")
     if (!auth) return { ok: false, message: DENIED }
     const parsed = parseBannerItems(banners)
     if (!parsed.ok) return parsed
@@ -690,52 +692,111 @@ export async function saveBanners(
 }
 
 // ---------------------------------------------------------------------------
-// 역서 표지
+// 역서(표지 바꾸기·새 역서)
 // ---------------------------------------------------------------------------
 
+/** 역서 저장 결과. 성공하면 새 역서의 화면 임시 id 와 만든 책 id 를 짝지어 돌려준다 */
+export type BookSaveResult =
+  | { ok: true; created: { tempId: number; id: number }[] }
+  | { ok: false; message: string }
+
 /**
- * 의료진 화면의 역서 표지를 저장한다. 책을 더하거나 빼지 않고 표지(media)만 바꾼다.
- * 권한은 의료진 화면과 같다(books 수정 = 원장·관리자). 여러 권을 한 트랜잭션으로 고친다.
- * 옛 표지 media 문서는 지우지 않는다(다른 화면과 같다)
+ * 의료진 화면의 역서를 저장한다. 이미 있는 책은 표지(media)만 바꾸고, "+ 역서 추가"로 만든 책은 그 원장을
+ * 번역자로 해서 만든다(출간 상태 "출간", 순서는 맨 뒤). 권한은 의료진 화면과 같다(books 수정 = 원장·관리자).
+ * 한 트랜잭션으로 고치고, 옛 표지 media 문서는 지우지 않는다(다른 화면과 같다)
  */
-export async function saveBookCovers(
-  books: { id: number; coverMediaId: number | null }[],
-): Promise<ContentSaveResult> {
+export async function saveBooks(
+  covers: { id: number; coverMediaId: number | null }[],
+  creates: {
+    tempId: number
+    doctorId: number
+    title: string
+    coverMediaId: number | null
+  }[],
+): Promise<BookSaveResult> {
   let auth: Auth | null = null
   try {
     auth = await requireScreen("doctors")
     if (!auth) return { ok: false, message: DENIED }
-    const parsed = parseBookCovers(books)
-    if (!parsed.ok) return parsed
+    const parsedCovers = parseBookCovers(covers)
+    if (!parsedCovers.ok) return parsedCovers
+    const parsedCreates = parseNewBooks(creates)
+    if (!parsedCreates.ok) return parsedCreates
     const { payload, user } = auth
-    return await withTransaction<ContentSaveResult>(
+    return await withTransaction<BookSaveResult>(
       auth.payload,
       async (req) => {
-        if (
-          !(await allMediaExist(
-            payload,
-            parsed.value.map(({ coverMediaId }) => coverMediaId),
-            req,
-          ))
-        )
+        const mediaIds = [
+          ...parsedCovers.value.map(({ coverMediaId }) => coverMediaId),
+          ...parsedCreates.value.flatMap(({ coverMediaId }) =>
+            coverMediaId === undefined ? [] : [coverMediaId],
+          ),
+        ]
+        if (!(await allMediaExist(payload, mediaIds, req)))
           return { ok: false, message: MISSING_PHOTO }
-        for (const { id, coverMediaId } of parsed.value) {
+        const options = { depth: 0, overrideAccess: false, user, req } as const
+        for (const { id, coverMediaId } of parsedCovers.value) {
           await payload.update({
             collection: "books",
             id,
             data: { cover: coverMediaId },
-            depth: 0,
-            overrideAccess: false,
-            user,
-            req,
+            ...options,
           })
         }
-        return { ok: true }
+        if (parsedCreates.value.length === 0) return { ok: true, created: [] }
+        // 새 책의 번역자는 원장이어야 한다(그 사이 지워졌거나 상담진 id 면 거부)
+        const doctorIds = [
+          ...new Set(parsedCreates.value.map(({ doctorId }) => doctorId)),
+        ]
+        const { totalDocs } = await payload.count({
+          collection: "staff-members",
+          where: {
+            and: [{ id: { in: doctorIds } }, { kind: { equals: "doctor" } }],
+          },
+          req,
+        })
+        if (totalDocs !== doctorIds.length)
+          return {
+            ok: false,
+            message:
+              "역서를 추가할 원장을 찾을 수 없습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.",
+          }
+        const last = await payload.find({
+          collection: "books",
+          sort: "-order",
+          limit: 1,
+          depth: 0,
+          select: { order: true },
+          req,
+        })
+        let order = Number(last.docs[0]?.order ?? 0)
+        const created: { tempId: number; id: number }[] = []
+        for (const {
+          tempId,
+          doctorId,
+          title,
+          coverMediaId,
+        } of parsedCreates.value) {
+          order += 1
+          const doc = await payload.create({
+            collection: "books",
+            data: {
+              title,
+              cover: coverMediaId ?? null,
+              translators: [doctorId],
+              status: "published",
+              order,
+            },
+            ...options,
+          })
+          created.push({ tempId, id: Number(doc.id) })
+        }
+        return { ok: true, created }
       },
       { user: auth.user },
     )
   } catch (error) {
-    logActionError(auth?.payload, "역서 표지 저장", error)
+    logActionError(auth?.payload, "역서 저장", error)
     return { ok: false, message: FAILED }
   }
 }
