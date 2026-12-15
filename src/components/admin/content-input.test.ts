@@ -9,6 +9,7 @@ import {
   checkDoctorRooms,
   keptDoctorRooms,
   mergeCounselorCareers,
+  parseBannerItems,
   parseCounselors,
   parseDocIds,
   parseDoctors,
@@ -16,6 +17,7 @@ import {
   parseFaqItems,
   parseHomeHero,
   parseProgramItems,
+  planBannerSave,
   planFaqSave,
   planStaffSave,
 } from "./content-input"
@@ -567,5 +569,76 @@ describe("parseClinicHours", () => {
       ok: false,
       message: "목요일: 점심시간은 시작·종료를 모두 넣거나 모두 비워야 합니다.",
     })
+  })
+})
+
+describe("parseBannerItems·planBannerSave", () => {
+  const banner = (patch: Record<string, unknown> = {}) => ({
+    id: 1,
+    mediaId: 10,
+    locationLabel: "접수대",
+    isVisible: true,
+    ...patch,
+  })
+
+  it("설명 공백을 지우고, 새 사진은 id 없이 받는다", () => {
+    expect(
+      parseBannerItems([
+        banner({ locationLabel: " 접수대 " }),
+        banner({ id: null, mediaId: 11, isVisible: false }),
+      ]),
+    ).toEqual({
+      ok: true,
+      value: [
+        { id: 1, mediaId: 10, locationLabel: "접수대", isVisible: true },
+        { mediaId: 11, locationLabel: "접수대", isVisible: false },
+      ],
+    })
+  })
+
+  it("사진이 없거나 설명이 비거나 같은 사진 줄이 두 번이면 거부한다", () => {
+    expect(parseBannerItems([banner({ mediaId: null })])).toEqual({
+      ok: false,
+      message: "1번째 사진: 사진을 골라 주세요.",
+    })
+    expect(parseBannerItems([banner({ locationLabel: " " })])).toEqual({
+      ok: false,
+      message: "1번째 사진: 사진 설명을 입력해 주세요.",
+    })
+    expect(parseBannerItems([banner(), banner()]).ok).toBe(false)
+    expect(parseBannerItems([banner({ isVisible: "yes" })]).ok).toBe(false)
+  })
+
+  it("목록 순서로 order 를 매기고 만들기·고치기·지우기로 나눈다", () => {
+    const parsed = parseBannerItems([
+      banner({ id: 2 }),
+      banner({ id: null, mediaId: 12 }),
+    ])
+    if (!parsed.ok) throw new Error(parsed.message)
+    expect(planBannerSave([1, 2, 3], parsed.value, [1])).toEqual({
+      ok: true,
+      value: {
+        updates: [
+          {
+            id: 2,
+            image: 10,
+            locationLabel: "접수대",
+            isVisible: true,
+            order: 1,
+          },
+        ],
+        creates: [
+          { image: 12, locationLabel: "접수대", isVisible: true, order: 2 },
+        ],
+        // 화면에서 지운 1만 지운다. 다른 사람이 그 사이 추가했을 수 있는 3은 남긴다
+        deletes: [1],
+      },
+    })
+  })
+
+  it("이미 지워진 사진을 고치려 하면 거부한다", () => {
+    const parsed = parseBannerItems([banner({ id: 9 })])
+    if (!parsed.ok) throw new Error(parsed.message)
+    expect(planBannerSave([1], parsed.value, []).ok).toBe(false)
   })
 })

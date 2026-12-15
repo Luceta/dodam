@@ -16,8 +16,10 @@ import {
   parseDoctors,
   parseFacilityItems,
   parseFaqItems,
+  parseBannerItems,
   parseHomeHero,
   parseProgramItems,
+  planBannerSave,
   planFaqSave,
   parseDocIds,
   planStaffSave,
@@ -43,6 +45,14 @@ export type StaffSaveResult =
   { ok: true; createdIds: number[] } | { ok: false; message: string }
 
 /** 자주 묻는 질문 저장 결과. 성공하면 저장된 목록(표시 순서대로, 새 질문의 id 포함)을 돌려준다(Task 024-4) */
+/** 홈 사진 저장 결과. 성공하면 저장된 목록(캐러셀 순서대로, 새 사진의 id 포함)을 돌려준다 */
+export type BannerSaveResult =
+  | {
+      ok: true
+      banners: { id: number; mediaId: number | null }[]
+    }
+  | { ok: false; message: string }
+
 export type FaqSaveResult =
   | { ok: true; faqs: { id: number; question: string; answer: string }[] }
   | { ok: false; message: string }
@@ -70,6 +80,7 @@ const CONTENT_SAVE_LOCK = {
   doctors: 72_011_080,
   counselors: 72_011_081,
   faq: 72_011_082,
+  banners: 72_011_083,
 } as const
 
 /** 화면이 넘긴 media id 가 모두 있는지 */
@@ -588,6 +599,91 @@ export async function saveClinicHours(
     return { ok: true }
   } catch (error) {
     logActionError(auth?.payload, "진료시간 저장", error)
+    return { ok: false, message: FAILED }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 홈 사진
+// ---------------------------------------------------------------------------
+
+/**
+ * 홈 사진(캐러셀) 목록을 통째로 저장한다(사진·설명·노출, 목록 순서가 캐러셀 순서).
+ * 자주 묻는 질문과 같이 한 트랜잭션에서 지우기 → 고치기 → 만들기를 하고, 중간에 실패하면 모두 되돌린다.
+ * 옛 사진 media 문서는 지우지 않는다(다른 화면과 같다)
+ */
+export async function saveBanners(
+  banners: {
+    id?: number | null
+    mediaId: number | null
+    locationLabel: string
+    isVisible: boolean
+  }[],
+  deletedIds: number[],
+): Promise<BannerSaveResult> {
+  let auth: Auth | null = null
+  try {
+    auth = await requireScreen("banners")
+    if (!auth) return { ok: false, message: DENIED }
+    const parsed = parseBannerItems(banners)
+    if (!parsed.ok) return parsed
+    const { payload, user } = auth
+    return await withTransaction<BannerSaveResult>(
+      auth.payload,
+      async (req) => {
+        await lockInTransaction(payload, req, CONTENT_SAVE_LOCK.banners)
+        if (
+          !(await allMediaExist(
+            payload,
+            parsed.value.map(({ mediaId }) => mediaId),
+            req,
+          ))
+        )
+          return { ok: false, message: MISSING_PHOTO }
+        const { docs } = await payload.find({
+          collection: "banners",
+          depth: 0,
+          pagination: false,
+          select: { order: true },
+          req,
+        })
+        const plan = planBannerSave(
+          docs.map((doc) => Number(doc.id)),
+          parsed.value,
+          parseDocIds(deletedIds),
+        )
+        if (!plan.ok) return plan
+        const options = { depth: 0, overrideAccess: false, user, req } as const
+        for (const id of plan.value.deletes) {
+          await payload.delete({ collection: "banners", id, ...options })
+        }
+        for (const { id, ...data } of plan.value.updates) {
+          await payload.update({ collection: "banners", id, data, ...options })
+        }
+        for (const data of plan.value.creates) {
+          await payload.create({ collection: "banners", data, ...options })
+        }
+        // 같은 트랜잭션 안에서 다시 읽어 화면이 새 사진의 id 를 받게 한다
+        const saved = await payload.find({
+          collection: "banners",
+          sort: ["order", "id"],
+          depth: 0,
+          pagination: false,
+          select: { image: true },
+          req,
+        })
+        return {
+          ok: true,
+          banners: saved.docs.map((doc) => ({
+            id: Number(doc.id),
+            mediaId: typeof doc.image === "number" ? doc.image : null,
+          })),
+        }
+      },
+      { user: auth.user },
+    )
+  } catch (error) {
+    logActionError(auth?.payload, "홈 사진 저장", error)
     return { ok: false, message: FAILED }
   }
 }

@@ -8,6 +8,7 @@ import {
   toFaq,
   toHomeHero,
   toStaffMember,
+  toStaticImage,
   toTreatmentPrograms,
 } from "@/lib/content/payload-source"
 import type { StaffMember } from "@/lib/content/types"
@@ -16,6 +17,7 @@ import {
   counselorCareerGroups,
   facilityZoneLabels,
   workdayLabels,
+  type AdminBanner,
   type AdminCounselor,
   type AdminDoctor,
   type AdminFacilityZone,
@@ -237,4 +239,26 @@ export async function loadAdminClinicHours(
       lunchEnd: row?.lunchEnd ?? "",
     }
   })
+}
+
+/** 홈 사진 전부(숨긴 사진 포함), 캐러셀 순서대로(order → id) */
+export async function loadAdminBanners(
+  payload: Payload,
+  user: User,
+): Promise<AdminBanner[]> {
+  const { docs } = await payload.find({
+    collection: "banners",
+    sort: ["order", "id"],
+    depth: 1,
+    pagination: false,
+    overrideAccess: false,
+    user,
+  })
+  return (docs as unknown as Doc[]).map((doc) => ({
+    id: Number(doc.id),
+    mediaId: relationIdOrNull(doc.image),
+    photo: toStaticImage(doc.image, "banners"),
+    locationLabel: String(doc.locationLabel ?? ""),
+    isVisible: doc.isVisible === true,
+  }))
 }

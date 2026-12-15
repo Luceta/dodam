@@ -106,7 +106,11 @@ const rows: Row[] = [
   },
   {
     name: '팝업·홈 배너 수정',
-    check: all(canWriteCollection(Popups), canWriteCollection(Banners)),
+    check: all(
+      canWriteCollection(Popups),
+      canWriteCollection(Banners),
+      canUseScreens('banners'),
+    ),
     expected: directorOrManager,
   },
   {
@@ -196,6 +200,7 @@ describe('역할별 왼쪽 메뉴', () => {
     staffNavItems(users[who]).map((item) => item.label)
   const content = [
     '홈 첫 화면',
+    '홈 사진',
     '진료시간',
     '내부시설',
     '의료진',

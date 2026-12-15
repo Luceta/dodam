@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
 
+import { Banners } from "@/collections/Banners"
 import { Faqs } from "@/collections/Faqs"
 import { StaffMembers } from "@/collections/StaffMembers"
 import { ClinicHours } from "@/globals/ClinicHours"
@@ -48,6 +49,7 @@ describe("canUseContentScreen", () => {
 describe("컬렉션·Global 접근 규칙과 같다", () => {
   const writeAccess = {
     home: HomeHero.access?.update,
+    banners: Banners.access?.update,
     hours: ClinicHours.access?.update,
     facilities: FacilityGallery.access?.update,
     doctors: StaffMembers.access?.update,

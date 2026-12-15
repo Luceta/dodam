@@ -17,6 +17,8 @@ import type { StaffNavItem } from "./staff-nav"
 // 메뉴에서 숨겨도 각 화면이 역할을 다시 확인한다. 역할별 결과는 collections/role-matrix.test.ts 가 본다.
 const contentLinks: readonly (StaffNavItem & { screen: ContentScreen })[] = [
   { href: "/admin/home", label: "홈 첫 화면", screen: "home" },
+  // 홈 사진(캐러셀)도 와이어프레임 이후에 더했다(사용자 요청 2026-12-15). 홈 첫 화면 바로 다음에 둔다
+  { href: "/admin/banners", label: "홈 사진", screen: "banners" },
   // 진료시간도 와이어프레임 이후에 더했다(사용자 요청 2026-12-15). 홈 다음, 내부시설 앞에 둔다
   { href: "/admin/hours", label: "진료시간", screen: "hours" },
   { href: "/admin/facilities", label: "내부시설", screen: "facilities" },
