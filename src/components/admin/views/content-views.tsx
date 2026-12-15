@@ -2,7 +2,6 @@ import { redirect } from "next/navigation"
 import type { AdminViewServerProps } from "payload"
 
 import { AdminContentBanners } from "@/components/admin/content-banners"
-import { AdminContentBooks } from "@/components/admin/content-books"
 import { AdminContentCounselors } from "@/components/admin/content-counselors"
 import {
   loadAdminBanners,
@@ -93,13 +92,10 @@ export async function ContentDoctorsView(props: AdminViewServerProps) {
     loadAdminDoctors(payload, user),
     loadAdminBooks(payload, user),
   ])
-  // 역서 표지는 의료진 목록 아래에 따로 둔다(content-books.tsx, 저장도 따로)
+  // 역서 표지는 원장 줄마다 그 원장의 책으로 보여 준다(content-doctors.tsx)
   return (
     <StaffViewTemplate props={props}>
-      <div className="flex flex-col gap-10">
-        <AdminContentDoctors doctors={doctors} />
-        <AdminContentBooks books={books} />
-      </div>
+      <AdminContentDoctors doctors={doctors} books={books} />
     </StaffViewTemplate>
   )
 }

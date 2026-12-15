@@ -264,7 +264,7 @@ export async function loadAdminBanners(
   }))
 }
 
-/** 역서 전부, 공개 화면과 같은 순서(order → id). 번역자 이름을 함께 보여 준다 */
+/** 역서 전부, 공개 화면과 같은 순서(order → id). 의료진 화면이 원장 줄마다 그 원장의 책을 고른다 */
 export async function loadAdminBooks(
   payload: Payload,
   user: User,
@@ -280,14 +280,9 @@ export async function loadAdminBooks(
   return (docs as unknown as Doc[]).map((doc) => ({
     id: Number(doc.id),
     title: String(doc.title ?? ""),
-    translators: (Array.isArray(doc.translators) ? doc.translators : [])
-      .map((value) =>
-        value != null && typeof value === "object" && "name" in value
-          ? String((value as { name: unknown }).name)
-          : "",
-      )
-      .filter(Boolean)
-      .join("·"),
+    translatorIds: (Array.isArray(doc.translators) ? doc.translators : [])
+      .map(relationIdOrNull)
+      .filter((id): id is number => id != null),
     coverMediaId: relationIdOrNull(doc.cover),
     cover: toStaticImage(doc.cover, "books"),
   }))

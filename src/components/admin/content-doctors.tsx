@@ -6,11 +6,12 @@ import { Button } from "@/components/site/button"
 import { SiteCard } from "@/components/site/card"
 import { FormField } from "@/components/site/form-field"
 import { Input } from "@/components/site/input"
+import { Photo } from "@/components/site/photo"
 import type { WeeklyScheduleStatus } from "@/lib/content/types"
 import { mediaFolders } from "@/lib/media-folder"
 import { cn } from "@/lib/utils"
 
-import { saveDoctors } from "./content-actions"
+import { saveBookCovers, saveDoctors } from "./content-actions"
 import {
   rawButtonDisabled,
   SaveFailure,
@@ -19,7 +20,12 @@ import {
   usePendingFocus,
 } from "./content-save"
 import { ContentHeader, PersonRow } from "./content-shared"
-import { clinicRooms, type AdminDoctor, type Workday } from "./content-types"
+import {
+  clinicRooms,
+  type AdminBook,
+  type AdminDoctor,
+  type Workday,
+} from "./content-types"
 import { PersonRemoveButton } from "./person-remove"
 import { PhotoChangeButton, usePhotoChange } from "./photo-change"
 import {
@@ -39,11 +45,15 @@ import {
 } from "./staff-edit"
 
 // 2차 어드민 의료진 관리(PRD 17-1 의료진 관리, 어드민 와이어프레임 버전 8 #doctors).
-// 원장마다 사진 + "사진 바꾸기", 이름, 진료 요일 월~토 버튼. 역서·직함·한 줄 약력·순서는 편집 칸이 없다(와이어프레임에 없음).
+// 원장마다 사진 + "사진 바꾸기", 이름, 진료 요일 월~토 버튼, 그 원장의 역서 표지 + "표지 바꾸기".
+// 역서 제목·직함·한 줄 약력·순서는 편집 칸이 없다(와이어프레임에 없음).
+// 역서 표지(사용자 요청 2026-12-15: 의사별로 역서 사진 바꾸기)는 책 한 권에 하나라, 두 원장이 함께 번역한 책은
+// 한 줄에서 바꾸면 다른 원장 줄에도 같이 바뀐다(같은 책 id 를 함께 고친다).
 // 요일 버튼은 누를 때마다 진료 → 오전만 → 휴진으로 바뀐다(Task 024-3). 상태는 색과 함께 글자로도 적는다.
 // 이름 고치기, 오른쪽 위 × 로 지우기, "+ 원장 추가"를 둔다(사용자 결정 2026-11-14: 퇴사·교체 대비, 지우기는 완전 삭제).
 // 진료실은 1·2·3 고정이다. 기존 원장의 진료실은 바꾸지 않고, 새 원장은 비어 있는 진료실을 골라 진료실·한 줄 약력을 적는다.
-// 값은 화면 상태로 들고 있다가 위쪽 "저장"을 누르면 saveDoctors 로 한 번에 저장한다(서버가 넘긴 값이 처음 값).
+// 값은 화면 상태로 들고 있다가 위쪽 "저장"을 누르면 바꾼 표지(saveBookCovers) → 사람 목록(saveDoctors) 순서로 저장한다.
+// 표지를 먼저 저장해서, 표지 저장이 실패하면 사람 목록도 저장하지 않는다(새 원장이 두 번 만들어지지 않게).
 const statusView: Record<
   WeeklyScheduleStatus,
   { label: string; className: string }
@@ -64,10 +74,15 @@ const statusView: Record<
 
 function AdminContentDoctors({
   doctors: initialDoctors,
+  books: initialBooks,
 }: {
   doctors: readonly AdminDoctor[]
+  books: readonly AdminBook[]
 }) {
   const [doctors, setDoctors] = useState(initialDoctors)
+  const [books, setBooks] = useState(initialBooks)
+  // 표지를 바꿨지만 아직 저장하지 않은 책 id
+  const changedBooks = useRef(new Set<number>())
   // × 로 뺀 기존 원장 id. 저장할 때 서버에 보내 이것만 지운다(다른 관리자가 그 사이 추가한 원장은 지우지 않는다)
   const deletedIds = useRef(new Set<number>())
   const { saving, state: saveState, run: runSave, reset } = useContentSave()
@@ -75,7 +90,18 @@ function AdminContentDoctors({
     setDoctors((current) => replacePhoto(current, id, media))
     reset()
   })
-  const busy = photos.uploading || saving
+  const covers = usePhotoChange(mediaFolders.books, (bookId, media) => {
+    changedBooks.current.add(bookId)
+    setBooks((current) =>
+      current.map((book) =>
+        book.id === bookId
+          ? { ...book, coverMediaId: media.id, cover: media.image }
+          : book,
+      ),
+    )
+    reset()
+  })
+  const busy = photos.uploading || covers.uploading || saving
   const saveButton = useRef<HTMLButtonElement>(null)
   const addButton = useRef<HTMLButtonElement>(null)
   const removeButtons = useRef(new Map<number, HTMLButtonElement>())
@@ -119,15 +145,28 @@ function AdminContentDoctors({
   function save() {
     const input = toDoctorSaveInput(doctors)
     const deleted = [...deletedIds.current]
-    runSave(() => saveDoctors(input, deleted), {
-      onSuccess: ({ createdIds }) => {
-        deleted.forEach((id) => deletedIds.current.delete(id))
-        setDoctors((current) => applyCreatedIds(current, createdIds))
+    const coverInput = books
+      .filter((book) => changedBooks.current.has(book.id))
+      .map(({ id, coverMediaId }) => ({ id, coverMediaId }))
+    runSave(
+      async () => {
+        if (coverInput.length > 0) {
+          const covered = await saveBookCovers(coverInput)
+          if (!covered.ok) return covered
+        }
+        return saveDoctors(input, deleted)
       },
-      onSettled: () => {
-        focusLater(() => saveButton.current?.focus())
+      {
+        onSuccess: ({ createdIds }) => {
+          coverInput.forEach(({ id }) => changedBooks.current.delete(id))
+          deleted.forEach((id) => deletedIds.current.delete(id))
+          setDoctors((current) => applyCreatedIds(current, createdIds))
+        },
+        onSettled: () => {
+          focusLater(() => saveButton.current?.focus())
+        },
       },
-    })
+    )
   }
 
   return (
@@ -284,11 +323,94 @@ function AdminContentDoctors({
                     })}
                   </div>
                 </div>
+                <DoctorBooks
+                  doctor={doctor}
+                  books={books.filter((book) =>
+                    book.translatorIds.includes(doctor.id),
+                  )}
+                  doctors={doctors}
+                  busy={busy}
+                  covers={covers}
+                />
               </PersonRow>
             )
           })}
         </ul>
       </SiteCard>
+    </div>
+  )
+}
+
+// 원장 줄 안의 역서: 책마다 3:4 표지 + "표지 바꾸기". 역서가 없는 원장(새 원장 포함)은 그리지 않는다
+function DoctorBooks({
+  doctor,
+  books,
+  doctors,
+  busy,
+  covers,
+}: {
+  doctor: AdminDoctor
+  books: readonly AdminBook[]
+  doctors: readonly AdminDoctor[]
+  busy: boolean
+  covers: ReturnType<typeof usePhotoChange>
+}) {
+  if (books.length === 0) return null
+  const labelId = `doctor-${doctor.id}-books`
+  return (
+    <div className="flex flex-col gap-2">
+      <p id={labelId} className="text-label font-medium text-muted-foreground">
+        역서
+      </p>
+      <ul
+        aria-labelledby={labelId}
+        className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-4"
+      >
+        {books.map((book) => {
+          // 함께 번역한 다른 원장. 표지를 바꾸면 그 원장 줄에도 같이 바뀐다
+          const others = doctors
+            .filter(
+              (other) =>
+                other.id !== doctor.id && book.translatorIds.includes(other.id),
+            )
+            .map((other) => other.name)
+          return (
+            <li key={book.id} className="flex flex-col gap-2">
+              {book.cover.src ? (
+                <Photo
+                  image={book.cover}
+                  sizes="120px"
+                  className="aspect-3/4 w-full"
+                />
+              ) : (
+                <div className="flex aspect-3/4 w-full items-center justify-center rounded-md border border-dashed border-border text-label text-muted-foreground">
+                  표지 없음
+                </div>
+              )}
+              <p className="text-label break-keep text-foreground">
+                {book.title}
+              </p>
+              {others.length > 0 ? (
+                <p className="text-caption text-muted-foreground">
+                  {others.join("·")} 원장과 함께 번역(표지가 같이 바뀝니다)
+                </p>
+              ) : null}
+              <PhotoChangeButton
+                displayName={book.title}
+                label={
+                  book.coverMediaId == null ? "표지 고르기" : "표지 바꾸기"
+                }
+                disabled={busy}
+                uploading={covers.isUploading(book.id)}
+                error={covers.errorOf(book.id)}
+                onPick={(file) =>
+                  covers.change(book.id, file, `${book.title} 표지`)
+                }
+              />
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }

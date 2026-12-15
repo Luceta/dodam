@@ -95,13 +95,13 @@ export type AdminDoctor = {
   days: readonly AdminScheduleDay[]
 }
 
-/** 의료진 화면 아래 "역서 표지" 칸의 책 한 권 */
+/** 의료진 화면에서 원장 줄마다 보이는 역서 한 권. 함께 번역한 원장 줄에는 같은 책이 한 번씩 보인다 */
 export type AdminBook = {
   /** books 문서 id */
   id: number
   title: string
-  /** 번역한 원장 이름. 예: "임미정·박미희" */
-  translators: string
+  /** 번역한 원장(staff-members) id */
+  translatorIds: number[]
   /** 지금 표지(media) 문서 id. 표지가 없으면(출간 예정 등) null */
   coverMediaId: number | null
   /** 미리 보기. 표지가 없으면 src 가 "" */
