@@ -13,12 +13,11 @@ import type { StaffNavItem } from "./staff-nav"
 // - 내부시설·의료진·상담진·치료 프로그램·자주 묻는 질문: 그 화면을 쓸 수 있는 역할에게만 보인다(content-roles.ts).
 //   치료 프로그램은 와이어프레임 이후에 더했다(사용자 요청 2026-11-15). 사람 화면 다음, 자주 묻는 질문 앞에 둔다.
 //   홈 첫 화면도 와이어프레임 이후에 더했다(사용자 요청 2026-12-15). 공개 홈페이지의 맨 위 영역이라 콘텐츠 메뉴 맨 앞에 둔다.
+//   홈 사진 캐러셀도 이 화면 아래쪽에서 고친다(사용자 결정 2026-12-15: 따로 메뉴를 두지 않는다).
 // - "관리자 계정": 원장에게만 보인다.
 // 메뉴에서 숨겨도 각 화면이 역할을 다시 확인한다. 역할별 결과는 collections/role-matrix.test.ts 가 본다.
 const contentLinks: readonly (StaffNavItem & { screen: ContentScreen })[] = [
   { href: "/admin/home", label: "홈 첫 화면", screen: "home" },
-  // 홈 사진(캐러셀)도 와이어프레임 이후에 더했다(사용자 요청 2026-12-15). 홈 첫 화면 바로 다음에 둔다
-  { href: "/admin/banners", label: "홈 사진", screen: "banners" },
   // 진료시간도 와이어프레임 이후에 더했다(사용자 요청 2026-12-15). 홈 다음, 내부시설 앞에 둔다
   { href: "/admin/hours", label: "진료시간", screen: "hours" },
   { href: "/admin/facilities", label: "내부시설", screen: "facilities" },
