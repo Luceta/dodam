@@ -9,6 +9,7 @@ import * as migration_20261114_162223_treatment_programs from "./20261114_162223
 import * as migration_20261116_071035_intake_search_hashes from "./20261116_071035_intake_search_hashes";
 import * as migration_20261116_083136_intake_delete from "./20261116_083136_intake_delete";
 import * as migration_20261215_095216_home_hero from "./20261215_095216_home_hero";
+import * as migration_20261215_135442_afternoon_only from "./20261215_135442_afternoon_only";
 
 export const migrations = [
   {
@@ -65,5 +66,10 @@ export const migrations = [
     up: migration_20261215_095216_home_hero.up,
     down: migration_20261215_095216_home_hero.down,
     name: "20261215_095216_home_hero",
+  },
+  {
+    up: migration_20261215_135442_afternoon_only.up,
+    down: migration_20261215_135442_afternoon_only.down,
+    name: "20261215_135442_afternoon_only",
   },
 ];

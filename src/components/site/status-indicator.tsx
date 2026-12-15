@@ -17,6 +17,9 @@ const dotVariants = cva("shrink-0 rounded-full", {
       // 다크에서는 연한 호박색이 어두워지므로 채움도 테두리 색으로 한다
       partial:
         "size-2.5 border border-brand-accent-text bg-[linear-gradient(90deg,var(--brand-accent-soft)_50%,transparent_50%)] dark:bg-[linear-gradient(90deg,var(--brand-accent-text)_50%,transparent_50%)]",
+      // 반만 하는 날의 오후 쪽(예: 오후만): partial 과 같은 색으로 오른쪽 절반만 채운다
+      partialLate:
+        "size-2.5 border border-brand-accent-text bg-[linear-gradient(90deg,transparent_50%,var(--brand-accent-soft)_50%)] dark:bg-[linear-gradient(90deg,transparent_50%,var(--brand-accent-text)_50%)]",
     },
   },
 })

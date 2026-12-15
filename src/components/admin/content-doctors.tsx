@@ -68,6 +68,12 @@ const statusView: Record<
     label: "오전만",
     className: "border-brand-accent-text bg-brand-accent-soft text-foreground",
   },
+  // 오전만과 같은 색에 테두리를 점선으로 바꿔 글자 말고도 구분되게 한다
+  afternoonOnly: {
+    label: "오후만",
+    className:
+      "border-dashed border-brand-accent-text bg-brand-accent-soft text-foreground",
+  },
   closed: {
     label: "휴진",
     className: "border-input bg-card text-muted-foreground",

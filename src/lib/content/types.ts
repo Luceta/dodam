@@ -64,8 +64,9 @@ export type StaffCareer = {
   content: string
 }
 
-/** 진료 / 휴진 / 오전만. 실제 값은 확인 필요 24번 */
-export type WeeklyScheduleStatus = "open" | "closed" | "morningOnly"
+/** 진료 / 휴진 / 오전만 / 오후만(사용자 요청 2026-12-15). 실제 값은 확인 필요 24번 */
+export type WeeklyScheduleStatus =
+  "open" | "closed" | "morningOnly" | "afternoonOnly"
 
 export type StaffWeeklySchedule = {
   day: Weekday
