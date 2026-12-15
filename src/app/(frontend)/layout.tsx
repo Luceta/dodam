@@ -5,7 +5,11 @@ import { FontLoader } from "@/components/site/font-loader";
 import { PhotoWarmup } from "@/components/site/photo-warmup";
 import { SiteShell } from "@/components/site/site-shell";
 import { searchVerification } from "@/lib/content/data/search-verification";
-import { getClinicHours, getClinicInfo } from "@/lib/content/queries";
+import {
+  getClinicHours,
+  getClinicInfo,
+  getHomeHero,
+} from "@/lib/content/queries";
 import { SITE_NAME, baseOpenGraph, clinicDescription } from "@/lib/metadata";
 import { getSiteUrl } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -18,12 +22,13 @@ import tokens from "../../../docs/design-system/tokens.json";
 // headers() 를 읽어 요청 시점에 돌므로 body 에 DynamicMarker 를 둔다(Cache Components 규칙)
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = await getSiteUrl();
-  const [clinicInfo, clinicHours] = await Promise.all([
+  const [clinicInfo, clinicHours, homeHero] = await Promise.all([
     getClinicInfo(),
     getClinicHours(),
+    getHomeHero(),
   ]);
   const verification = searchVerification;
-  const description = clinicDescription(clinicInfo, clinicHours);
+  const description = clinicDescription(clinicInfo, clinicHours, homeHero);
   return {
     metadataBase: new URL(siteUrl),
     title: { default: SITE_NAME, template: `%s — ${SITE_NAME}` },
