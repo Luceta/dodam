@@ -117,6 +117,18 @@ describe("toStaffMember", () => {
     expect(doctor.weeklySchedule).toEqual([{ day: "mon", status: "open" }])
   })
 
+  it("오후만 진료하는 요일도 읽는다", () => {
+    const doctor = toStaffMember({
+      ...staffDoc,
+      kind: "doctor",
+      roomNumber: 1,
+      weeklySchedule: [{ id: "z", day: "tue", status: "afternoonOnly" }],
+    })
+    expect(doctor.weeklySchedule).toEqual([
+      { day: "tue", status: "afternoonOnly" },
+    ])
+  })
+
   it("필수 칸이 비면 던진다", () => {
     expect(() => toStaffMember({ ...staffDoc, name: null })).toThrow(/name/)
   })

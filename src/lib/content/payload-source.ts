@@ -138,6 +138,7 @@ const scheduleStatuses = [
   "open",
   "closed",
   "morningOnly",
+  "afternoonOnly",
 ] as const satisfies readonly WeeklyScheduleStatus[]
 
 // ---------------------------------------------------------------------------

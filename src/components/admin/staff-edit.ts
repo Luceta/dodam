@@ -118,10 +118,11 @@ const emptyPhoto: StaticImage = { src: "", alt: "" }
 const scheduleCycle: readonly WeeklyScheduleStatus[] = [
   "open",
   "morningOnly",
+  "afternoonOnly",
   "closed",
 ]
 
-/** 요일 버튼을 누를 때마다 진료 → 오전만 → 휴진 → 진료 */
+/** 요일 버튼을 누를 때마다 진료 → 오전만 → 오후만 → 휴진 → 진료 */
 export function nextScheduleStatus(
   status: WeeklyScheduleStatus,
 ): WeeklyScheduleStatus {
