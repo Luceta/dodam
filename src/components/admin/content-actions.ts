@@ -17,6 +17,7 @@ import {
   parseFacilityItems,
   parseFaqItems,
   parseBannerItems,
+  parseBookCovers,
   parseHomeHero,
   parseProgramItems,
   planBannerSave,
@@ -684,6 +685,57 @@ export async function saveBanners(
     )
   } catch (error) {
     logActionError(auth?.payload, "홈 사진 저장", error)
+    return { ok: false, message: FAILED }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 역서 표지
+// ---------------------------------------------------------------------------
+
+/**
+ * 의료진 화면의 역서 표지를 저장한다. 책을 더하거나 빼지 않고 표지(media)만 바꾼다.
+ * 권한은 의료진 화면과 같다(books 수정 = 원장·관리자). 여러 권을 한 트랜잭션으로 고친다.
+ * 옛 표지 media 문서는 지우지 않는다(다른 화면과 같다)
+ */
+export async function saveBookCovers(
+  books: { id: number; coverMediaId: number | null }[],
+): Promise<ContentSaveResult> {
+  let auth: Auth | null = null
+  try {
+    auth = await requireScreen("doctors")
+    if (!auth) return { ok: false, message: DENIED }
+    const parsed = parseBookCovers(books)
+    if (!parsed.ok) return parsed
+    const { payload, user } = auth
+    return await withTransaction<ContentSaveResult>(
+      auth.payload,
+      async (req) => {
+        if (
+          !(await allMediaExist(
+            payload,
+            parsed.value.map(({ coverMediaId }) => coverMediaId),
+            req,
+          ))
+        )
+          return { ok: false, message: MISSING_PHOTO }
+        for (const { id, coverMediaId } of parsed.value) {
+          await payload.update({
+            collection: "books",
+            id,
+            data: { cover: coverMediaId },
+            depth: 0,
+            overrideAccess: false,
+            user,
+            req,
+          })
+        }
+        return { ok: true }
+      },
+      { user: auth.user },
+    )
+  } catch (error) {
+    logActionError(auth?.payload, "역서 표지 저장", error)
     return { ok: false, message: FAILED }
   }
 }

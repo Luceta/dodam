@@ -10,6 +10,7 @@ import {
   keptDoctorRooms,
   mergeCounselorCareers,
   parseBannerItems,
+  parseBookCovers,
   parseCounselors,
   parseDocIds,
   parseDoctors,
@@ -640,5 +641,36 @@ describe("parseBannerItems·planBannerSave", () => {
     const parsed = parseBannerItems([banner({ id: 9 })])
     if (!parsed.ok) throw new Error(parsed.message)
     expect(planBannerSave([1], parsed.value, []).ok).toBe(false)
+  })
+})
+
+describe("parseBookCovers", () => {
+  it("책 id 와 표지 사진 id 를 받는다", () => {
+    expect(
+      parseBookCovers([
+        { id: 1, coverMediaId: 10 },
+        { id: 2, coverMediaId: 11 },
+      ]),
+    ).toEqual({
+      ok: true,
+      value: [
+        { id: 1, coverMediaId: 10 },
+        { id: 2, coverMediaId: 11 },
+      ],
+    })
+  })
+
+  it("표지가 없거나 같은 책이 두 번이면 거부한다", () => {
+    expect(parseBookCovers([{ id: 1, coverMediaId: null }])).toEqual({
+      ok: false,
+      message: "1번째 책: 표지 사진을 골라 주세요.",
+    })
+    expect(
+      parseBookCovers([
+        { id: 1, coverMediaId: 10 },
+        { id: 1, coverMediaId: 11 },
+      ]).ok,
+    ).toBe(false)
+    expect(parseBookCovers("x").ok).toBe(false)
   })
 })

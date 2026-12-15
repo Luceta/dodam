@@ -524,6 +524,29 @@ export function planBannerSave(
 }
 
 // ---------------------------------------------------------------------------
+// 역서 표지(books): 의료진 화면에서 책마다 표지 사진만 바꾼다
+// ---------------------------------------------------------------------------
+
+export type BookCoverInput = { id: number; coverMediaId: number }
+
+/** 책을 더하거나 빼지 않고 표지만 고친다. 표지를 비우는 것은 받지 않는다 */
+export function parseBookCovers(input: unknown): Parsed<BookCoverInput[]> {
+  if (!Array.isArray(input)) return fail("역서 목록을 읽지 못했습니다.")
+  const items: BookCoverInput[] = []
+  for (const [index, raw] of input.entries()) {
+    const at = `${index + 1}번째 책`
+    if (!isRecord(raw) || !isDocId(raw.id))
+      return fail(`${at}을 읽지 못했습니다.`)
+    if (!isDocId(raw.coverMediaId))
+      return fail(`${at}: 표지 사진을 골라 주세요.`)
+    items.push({ id: raw.id, coverMediaId: raw.coverMediaId })
+  }
+  if (duplicateId(items.map(({ id }) => id)) !== undefined)
+    return fail("같은 책이 두 번 있습니다.")
+  return { ok: true, value: items }
+}
+
+// ---------------------------------------------------------------------------
 // 자주 묻는 질문: 목록 통째로. 목록 순서가 표시 순서다
 // ---------------------------------------------------------------------------
 

@@ -2,9 +2,11 @@ import { redirect } from "next/navigation"
 import type { AdminViewServerProps } from "payload"
 
 import { AdminContentBanners } from "@/components/admin/content-banners"
+import { AdminContentBooks } from "@/components/admin/content-books"
 import { AdminContentCounselors } from "@/components/admin/content-counselors"
 import {
   loadAdminBanners,
+  loadAdminBooks,
   loadAdminClinicHours,
   loadAdminCounselors,
   loadAdminDoctors,
@@ -87,10 +89,17 @@ export async function ContentFacilitiesView(props: AdminViewServerProps) {
 // /admin/doctors
 export async function ContentDoctorsView(props: AdminViewServerProps) {
   const { payload, user } = requireContentScreen(props, "doctors")
-  const doctors = await loadAdminDoctors(payload, user)
+  const [doctors, books] = await Promise.all([
+    loadAdminDoctors(payload, user),
+    loadAdminBooks(payload, user),
+  ])
+  // 역서 표지는 의료진 목록 아래에 따로 둔다(content-books.tsx, 저장도 따로)
   return (
     <StaffViewTemplate props={props}>
-      <AdminContentDoctors doctors={doctors} />
+      <div className="flex flex-col gap-10">
+        <AdminContentDoctors doctors={doctors} />
+        <AdminContentBooks books={books} />
+      </div>
     </StaffViewTemplate>
   )
 }

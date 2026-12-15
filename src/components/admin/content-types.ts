@@ -95,6 +95,19 @@ export type AdminDoctor = {
   days: readonly AdminScheduleDay[]
 }
 
+/** 의료진 화면 아래 "역서 표지" 칸의 책 한 권 */
+export type AdminBook = {
+  /** books 문서 id */
+  id: number
+  title: string
+  /** 번역한 원장 이름. 예: "임미정·박미희" */
+  translators: string
+  /** 지금 표지(media) 문서 id. 표지가 없으면(출간 예정 등) null */
+  coverMediaId: number | null
+  /** 미리 보기. 표지가 없으면 src 가 "" */
+  cover: StaticImage
+}
+
 // ---------------------------------------------------------------------------
 // 상담진
 // ---------------------------------------------------------------------------

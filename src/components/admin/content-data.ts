@@ -18,6 +18,7 @@ import {
   facilityZoneLabels,
   workdayLabels,
   type AdminBanner,
+  type AdminBook,
   type AdminCounselor,
   type AdminDoctor,
   type AdminFacilityZone,
@@ -260,5 +261,34 @@ export async function loadAdminBanners(
     photo: toStaticImage(doc.image, "banners"),
     locationLabel: String(doc.locationLabel ?? ""),
     isVisible: doc.isVisible === true,
+  }))
+}
+
+/** 역서 전부, 공개 화면과 같은 순서(order → id). 번역자 이름을 함께 보여 준다 */
+export async function loadAdminBooks(
+  payload: Payload,
+  user: User,
+): Promise<AdminBook[]> {
+  const { docs } = await payload.find({
+    collection: "books",
+    sort: ["order", "id"],
+    depth: 1,
+    pagination: false,
+    overrideAccess: false,
+    user,
+  })
+  return (docs as unknown as Doc[]).map((doc) => ({
+    id: Number(doc.id),
+    title: String(doc.title ?? ""),
+    translators: (Array.isArray(doc.translators) ? doc.translators : [])
+      .map((value) =>
+        value != null && typeof value === "object" && "name" in value
+          ? String((value as { name: unknown }).name)
+          : "",
+      )
+      .filter(Boolean)
+      .join("·"),
+    coverMediaId: relationIdOrNull(doc.cover),
+    cover: toStaticImage(doc.cover, "books"),
   }))
 }
