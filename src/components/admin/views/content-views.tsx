@@ -3,6 +3,7 @@ import type { AdminViewServerProps } from "payload"
 
 import { AdminContentCounselors } from "@/components/admin/content-counselors"
 import {
+  loadAdminClinicHours,
   loadAdminCounselors,
   loadAdminDoctors,
   loadAdminFacilityZones,
@@ -14,6 +15,7 @@ import { AdminContentDoctors } from "@/components/admin/content-doctors"
 import { AdminContentFacilities } from "@/components/admin/content-facilities"
 import { AdminContentFaq } from "@/components/admin/content-faq"
 import { AdminContentHome } from "@/components/admin/content-home"
+import { AdminContentHours } from "@/components/admin/content-hours"
 import { AdminContentPrograms } from "@/components/admin/content-programs"
 import {
   canUseContentScreen,
@@ -22,7 +24,7 @@ import {
 import { requireActiveStaff, StaffViewTemplate } from "./staff-view"
 
 // 2차 어드민 화면(ROADMAP Task 020·021·024).
-// - 홈 첫 화면·내부시설·의료진·상담진·치료 프로그램·자주 묻는 질문: Payload 에서 읽은 값을 보여 준다(Task 024-1, 캐시하지 않음, content-data.ts).
+// - 홈 첫 화면·진료시간·내부시설·의료진·상담진·치료 프로그램·자주 묻는 질문: Payload 에서 읽은 값을 보여 준다(Task 024-1, 캐시하지 않음, content-data.ts).
 //   로그인·isActive 다음에 화면별 역할(content-roles.ts, PRD 16장)을 서버에서 확인한다. 주소를 직접 입력해도 막히고,
 //   역할이 맞지 않는 활성 직원은 1차 원장 전용 화면처럼 첫 화면(/admin)으로 보낸다. 내부시설 동작은 Task 024-2(content-facilities.tsx).
 // - 초진접수 화면은 관리자 첫 화면(/admin)이다(views/intake-list-view.tsx).
@@ -43,6 +45,17 @@ export async function ContentHomeView(props: AdminViewServerProps) {
   return (
     <StaffViewTemplate props={props}>
       <AdminContentHome hero={hero} />
+    </StaffViewTemplate>
+  )
+}
+
+// /admin/hours
+export async function ContentHoursView(props: AdminViewServerProps) {
+  const { payload, user } = requireContentScreen(props, "hours")
+  const days = await loadAdminClinicHours(payload, user)
+  return (
+    <StaffViewTemplate props={props}>
+      <AdminContentHours days={days} />
     </StaffViewTemplate>
   )
 }

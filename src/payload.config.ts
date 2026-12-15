@@ -59,10 +59,14 @@ export default buildConfig({
             '/components/admin/views/staff-accounts-view#StaffAccountsView',
           path: '/staff',
         },
-        // 2차 어드민 화면(ROADMAP Task 020·024): 홈 첫 화면·내부시설·의료진·상담진·치료 프로그램·자주 묻는 질문. 각 뷰가 역할을 확인한다(content-roles.ts)
+        // 2차 어드민 화면(ROADMAP Task 020·024): 홈 첫 화면·진료시간·내부시설·의료진·상담진·치료 프로그램·자주 묻는 질문. 각 뷰가 역할을 확인한다(content-roles.ts)
         contentHome: {
           Component: '/components/admin/views/content-views#ContentHomeView',
           path: '/home',
+        },
+        contentHours: {
+          Component: '/components/admin/views/content-views#ContentHoursView',
+          path: '/hours',
         },
         contentFacilities: {
           Component:

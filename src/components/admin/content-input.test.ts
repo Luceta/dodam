@@ -1,5 +1,9 @@
 // 2차 콘텐츠 관리 저장의 입력 검증(content-input.ts, Task 024-1)
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
+
+import { parseClinicHours } from "./clinic-hours-input"
 
 import {
   checkDoctorRooms,
@@ -494,5 +498,74 @@ describe("parseHomeHero", () => {
     for (const input of [null, "제목", { title: 1, description: "설명" }]) {
       expect(parseHomeHero(input).ok).toBe(false)
     }
+  })
+})
+
+describe("parseClinicHours", () => {
+  const day = (d: string, patch: Record<string, unknown> = {}) => ({
+    day: d,
+    isClosed: false,
+    start: "10:00",
+    end: "19:00",
+    lunchStart: "13:00",
+    lunchEnd: "14:30",
+    ...patch,
+  })
+  const week = (patch: Record<string, Record<string, unknown>> = {}) =>
+    ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) =>
+      day(d, patch[d]),
+    )
+
+  it("월~일 7줄을 받고, 휴진 요일은 시각을 버리고, 빈 점심은 뺀다", () => {
+    const parsed = parseClinicHours(
+      week({
+        sat: { start: "09:00", end: "13:00", lunchStart: "", lunchEnd: "" },
+        sun: { isClosed: true },
+      }),
+    )
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.value[0]).toEqual({
+      day: "mon",
+      isClosed: false,
+      start: "10:00",
+      end: "19:00",
+      lunchStart: "13:00",
+      lunchEnd: "14:30",
+    })
+    expect(parsed.value[5]).toEqual({
+      day: "sat",
+      isClosed: false,
+      start: "09:00",
+      end: "13:00",
+    })
+    expect(parsed.value[6]).toEqual({ day: "sun", isClosed: true })
+  })
+
+  it("요일이 빠지거나 순서가 다르면 거부한다", () => {
+    expect(parseClinicHours(week().slice(0, 6)).ok).toBe(false)
+    const swapped = week()
+    ;[swapped[0], swapped[1]] = [swapped[1], swapped[0]]
+    expect(parseClinicHours(swapped).ok).toBe(false)
+  })
+
+  it("시각 형식이 틀리면 그 요일을 적어 거부한다", () => {
+    expect(parseClinicHours(week({ tue: { start: "9시" } }))).toEqual({
+      ok: false,
+      message: "화요일: 시각을 다시 골라 주세요.",
+    })
+  })
+
+  it("시작·종료 순서처럼 진료시간 규칙에 어긋나면 그 문구로 거부한다", () => {
+    expect(parseClinicHours(week({ wed: { end: "09:00" } }))).toEqual({
+      ok: false,
+      message: "수요일: 종료 시각은 시작 시각보다 늦어야 합니다.",
+    })
+    expect(
+      parseClinicHours(week({ thu: { lunchStart: "13:00", lunchEnd: "" } })),
+    ).toEqual({
+      ok: false,
+      message: "목요일: 점심시간은 시작·종료를 모두 넣거나 모두 비워야 합니다.",
+    })
   })
 })

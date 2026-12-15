@@ -22,6 +22,7 @@ import {
   parseDocIds,
   planStaffSave,
 } from "./content-input"
+import { parseClinicHours } from "./clinic-hours-input"
 import { canUseContentScreen, type ContentScreen } from "./content-roles"
 import { NEW_DOCTOR_TITLE } from "./content-types"
 import type { CounselorSaveRow, DoctorSaveRow } from "./staff-edit"
@@ -539,6 +540,54 @@ export async function saveHomeHero(input: {
     return { ok: true }
   } catch (error) {
     logActionError(auth?.payload, "홈 첫 화면 저장", error)
+    return { ok: false, message: FAILED }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 진료시간
+// ---------------------------------------------------------------------------
+
+/**
+ * 월~일 진료시간을 통째로 저장한다. 시각 순서 규칙은 Global 저장 훅과 같은 함수로 먼저 보고(parseClinicHours),
+ * 어긋나면 그 문구를 화면에 돌려준다. 문서 하나라 트랜잭션으로 묶지 않는다
+ */
+export async function saveClinicHours(
+  weekly: {
+    day: string
+    isClosed: boolean
+    start: string
+    end: string
+    lunchStart: string
+    lunchEnd: string
+  }[],
+): Promise<ContentSaveResult> {
+  let auth: Auth | null = null
+  try {
+    auth = await requireScreen("hours")
+    if (!auth) return { ok: false, message: DENIED }
+    const parsed = parseClinicHours(weekly)
+    if (!parsed.ok) return parsed
+    await auth.payload.updateGlobal({
+      slug: "clinic-hours",
+      data: {
+        weekly: parsed.value.map((row) => ({
+          day: row.day,
+          isClosed: row.isClosed,
+          // 비운 칸은 빈 값(null)으로 저장한다
+          start: row.start ?? null,
+          end: row.end ?? null,
+          lunchStart: row.lunchStart ?? null,
+          lunchEnd: row.lunchEnd ?? null,
+        })),
+      },
+      depth: 0,
+      overrideAccess: false,
+      user: auth.user,
+    })
+    return { ok: true }
+  } catch (error) {
+    logActionError(auth?.payload, "진료시간 저장", error)
     return { ok: false, message: FAILED }
   }
 }

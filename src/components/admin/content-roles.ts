@@ -9,9 +9,11 @@ import type { StaffRole } from "@/lib/staff"
 // - 치료 프로그램: treatment-programs 수정 = 원장·관리자(directorOrManagerOnly, 다른 콘텐츠와 같다)
 // - 자주 묻는 질문: faqs 수정 = 원장·관리자(directorOrManagerOnly, 잠정)
 // - 홈 첫 화면: home-hero 수정 = 원장·관리자(directorOrManagerOnly, 다른 콘텐츠와 같다)
+// - 진료시간: clinic-hours 수정 = 원장·관리자(directorOrManagerOnly, PRD 16장)
 // 뷰(주소 직접 입력 포함)·사이드바·저장 Server Action 이 모두 이 표로 판정한다. 같은지 content-roles.test.ts 가 본다.
 export const contentScreenRoles = {
   home: ["director", "manager"],
+  hours: ["director", "manager"],
   facilities: ["director", "manager"],
   doctors: ["director", "manager"],
   counselors: ["director", "manager"],
