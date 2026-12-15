@@ -442,6 +442,149 @@ export function parseProgramItems(
 }
 
 // ---------------------------------------------------------------------------
+// 홈 사진(banners): 목록 통째로. 목록 순서가 캐러셀 순서다
+// ---------------------------------------------------------------------------
+
+export type BannerItemInput = {
+  /** 이미 있는 사진이면 banners 문서 id, 새 사진이면 없음 */
+  id?: number
+  mediaId: number
+  /** 사진 설명. 캐러셀 점 버튼의 이름("{설명} 사진 보기")에 쓰인다 */
+  locationLabel: string
+  isVisible: boolean
+}
+
+export function parseBannerItems(input: unknown): Parsed<BannerItemInput[]> {
+  if (!Array.isArray(input)) return fail("홈 사진 목록을 읽지 못했습니다.")
+  const items: BannerItemInput[] = []
+  for (const [index, raw] of input.entries()) {
+    const at = `${index + 1}번째 사진`
+    if (!isRecord(raw)) return fail(`${at}을 읽지 못했습니다.`)
+    if (raw.id != null && !isDocId(raw.id))
+      return fail(`${at}을 읽지 못했습니다.`)
+    if (!isDocId(raw.mediaId)) return fail(`${at}: 사진을 골라 주세요.`)
+    const locationLabel = trimmed(raw.locationLabel)
+    if (!locationLabel) return fail(`${at}: 사진 설명을 입력해 주세요.`)
+    if (typeof raw.isVisible !== "boolean")
+      return fail(`${at}을 읽지 못했습니다.`)
+    const item = {
+      mediaId: raw.mediaId,
+      locationLabel,
+      isVisible: raw.isVisible,
+    }
+    items.push(raw.id == null ? item : { id: raw.id as number, ...item })
+  }
+  const duplicate = duplicateId(
+    items.flatMap(({ id }) => (id === undefined ? [] : [id])),
+  )
+  if (duplicate !== undefined) return fail("같은 사진 줄이 두 번 있습니다.")
+  return { ok: true, value: items }
+}
+
+type BannerData = {
+  image: number
+  locationLabel: string
+  isVisible: boolean
+  order: number
+}
+
+export type BannerSavePlan = {
+  creates: BannerData[]
+  updates: (BannerData & { id: number })[]
+  deletes: number[]
+}
+
+/**
+ * 지금 DB 의 사진 id 와 화면 목록을 대조해 만들기·고치기·지우기로 나눈다(planFaqSave 와 같은 규칙).
+ * 순서(order)는 목록 순서 1, 2, 3… 화면 목록에 DB 에 없는 id 가 있으면 거부한다
+ */
+export function planBannerSave(
+  existingIds: readonly number[],
+  items: readonly BannerItemInput[],
+  deletedIds: readonly number[],
+): Parsed<BannerSavePlan> {
+  const existing = new Set(existingIds)
+  const plan: BannerSavePlan = { creates: [], updates: [], deletes: [] }
+  for (const [
+    index,
+    { id, mediaId, locationLabel, isVisible },
+  ] of items.entries()) {
+    const order = index + 1
+    const data = { image: mediaId, locationLabel, isVisible, order }
+    if (id === undefined) plan.creates.push(data)
+    else if (existing.has(id)) plan.updates.push({ id, ...data })
+    else
+      return fail(
+        `${order}번째 사진은 이미 지워졌습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.`,
+      )
+  }
+  const kept = new Set(plan.updates.map(({ id }) => id))
+  plan.deletes = deletesOf(existing, kept, deletedIds)
+  return { ok: true, value: plan }
+}
+
+// ---------------------------------------------------------------------------
+// 역서 표지(books): 의료진 화면에서 책마다 표지 사진만 바꾼다
+// ---------------------------------------------------------------------------
+
+export type BookCoverInput = { id: number; coverMediaId: number }
+
+/** 책을 더하거나 빼지 않고 표지만 고친다. 표지를 비우는 것은 받지 않는다 */
+export function parseBookCovers(input: unknown): Parsed<BookCoverInput[]> {
+  if (!Array.isArray(input)) return fail("역서 목록을 읽지 못했습니다.")
+  const items: BookCoverInput[] = []
+  for (const [index, raw] of input.entries()) {
+    const at = `${index + 1}번째 책`
+    if (!isRecord(raw) || !isDocId(raw.id))
+      return fail(`${at}을 읽지 못했습니다.`)
+    if (!isDocId(raw.coverMediaId))
+      return fail(`${at}: 표지 사진을 골라 주세요.`)
+    items.push({ id: raw.id, coverMediaId: raw.coverMediaId })
+  }
+  if (duplicateId(items.map(({ id }) => id)) !== undefined)
+    return fail("같은 책이 두 번 있습니다.")
+  return { ok: true, value: items }
+}
+
+export type NewBookInput = {
+  /** 화면의 임시 id(음수). 저장 뒤 만든 책 id 와 짝지어 돌려준다 */
+  tempId: number
+  /** 번역한 원장(staff-members) id */
+  doctorId: number
+  title: string
+  /** 표지. 출간 예정처럼 없을 수 있다 */
+  coverMediaId?: number
+}
+
+/** 의료진 화면 "+ 역서 추가"로 만든 책. 제목은 필수, 표지는 비워도 된다 */
+export function parseNewBooks(input: unknown): Parsed<NewBookInput[]> {
+  if (!Array.isArray(input)) return fail("새 역서를 읽지 못했습니다.")
+  const items: NewBookInput[] = []
+  for (const [index, raw] of input.entries()) {
+    const at = `${index + 1}번째 새 역서`
+    if (
+      !isRecord(raw) ||
+      typeof raw.tempId !== "number" ||
+      !Number.isInteger(raw.tempId) ||
+      raw.tempId >= 0 ||
+      !isDocId(raw.doctorId)
+    )
+      return fail(`${at}을 읽지 못했습니다.`)
+    const title = trimmed(raw.title)
+    if (!title) return fail(`${at}: 제목을 입력해 주세요.`)
+    if (raw.coverMediaId != null && !isDocId(raw.coverMediaId))
+      return fail(`${at}을 읽지 못했습니다.`)
+    items.push({
+      tempId: raw.tempId,
+      doctorId: raw.doctorId,
+      title,
+      ...(raw.coverMediaId != null ? { coverMediaId: raw.coverMediaId } : {}),
+    })
+  }
+  return { ok: true, value: items }
+}
+
+// ---------------------------------------------------------------------------
 // 자주 묻는 질문: 목록 통째로. 목록 순서가 표시 순서다
 // ---------------------------------------------------------------------------
 

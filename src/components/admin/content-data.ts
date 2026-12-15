@@ -3,10 +3,12 @@ import "server-only"
 import type { Payload, PayloadRequest } from "payload"
 
 import {
+  toClinicHours,
   toFacilityGallery,
   toFaq,
   toHomeHero,
   toStaffMember,
+  toStaticImage,
   toTreatmentPrograms,
 } from "@/lib/content/payload-source"
 import type { StaffMember } from "@/lib/content/types"
@@ -15,13 +17,17 @@ import {
   counselorCareerGroups,
   facilityZoneLabels,
   workdayLabels,
+  type AdminBanner,
+  type AdminBook,
   type AdminCounselor,
   type AdminDoctor,
   type AdminFacilityZone,
   type AdminFaq,
   type AdminHomeHero,
+  type AdminHoursDay,
   type AdminProgram,
 } from "./content-types"
+import { clinicHoursWeekdays } from "./clinic-hours-input"
 
 // 2차 콘텐츠 관리 화면의 데이터 로드(Task 024-1). 뷰(views/content-views.tsx)가 역할을 확인한 뒤 부른다.
 // - 관리 화면은 방금 저장한 값을 봐야 하므로 캐시하지 않는다("use cache" 금지). 요청마다 DB 에서 읽는다.
@@ -198,4 +204,86 @@ export async function loadAdminHomeHero(
   })) as unknown as Doc
   const hero = toHomeHero(doc)
   return { title: hero.titleLines.join("\n"), description: hero.description }
+}
+
+const hoursDayLabels = {
+  mon: "월요일",
+  tue: "화요일",
+  wed: "수요일",
+  thu: "목요일",
+  fri: "금요일",
+  sat: "토요일",
+  sun: "일요일",
+} as const
+
+/** 월~일 7줄. 표에 없는 요일은 휴진으로 보여 준다(공개 화면과 같다). 빈 시각은 "" */
+export async function loadAdminClinicHours(
+  payload: Payload,
+  user: User,
+): Promise<AdminHoursDay[]> {
+  const doc = (await payload.findGlobal({
+    slug: "clinic-hours",
+    depth: 0,
+    overrideAccess: false,
+    user,
+  })) as unknown as Doc
+  const { weekly } = toClinicHours(doc)
+  return clinicHoursWeekdays.map((day) => {
+    const row = weekly.find((item) => item.day === day)
+    return {
+      day,
+      label: hoursDayLabels[day],
+      isClosed: row?.isClosed ?? true,
+      start: row?.start ?? "",
+      end: row?.end ?? "",
+      lunchStart: row?.lunchStart ?? "",
+      lunchEnd: row?.lunchEnd ?? "",
+    }
+  })
+}
+
+/** 홈 사진 전부(숨긴 사진 포함), 캐러셀 순서대로(order → id) */
+export async function loadAdminBanners(
+  payload: Payload,
+  user: User,
+): Promise<AdminBanner[]> {
+  const { docs } = await payload.find({
+    collection: "banners",
+    sort: ["order", "id"],
+    depth: 1,
+    pagination: false,
+    overrideAccess: false,
+    user,
+  })
+  return (docs as unknown as Doc[]).map((doc) => ({
+    id: Number(doc.id),
+    mediaId: relationIdOrNull(doc.image),
+    photo: toStaticImage(doc.image, "banners"),
+    locationLabel: String(doc.locationLabel ?? ""),
+    isVisible: doc.isVisible === true,
+  }))
+}
+
+/** 역서 전부, 공개 화면과 같은 순서(order → id). 의료진 화면이 원장 줄마다 그 원장의 책을 고른다 */
+export async function loadAdminBooks(
+  payload: Payload,
+  user: User,
+): Promise<AdminBook[]> {
+  const { docs } = await payload.find({
+    collection: "books",
+    sort: ["order", "id"],
+    depth: 1,
+    pagination: false,
+    overrideAccess: false,
+    user,
+  })
+  return (docs as unknown as Doc[]).map((doc) => ({
+    id: Number(doc.id),
+    title: String(doc.title ?? ""),
+    translatorIds: (Array.isArray(doc.translators) ? doc.translators : [])
+      .map(relationIdOrNull)
+      .filter((id): id is number => id != null),
+    coverMediaId: relationIdOrNull(doc.cover),
+    cover: toStaticImage(doc.cover, "books"),
+  }))
 }

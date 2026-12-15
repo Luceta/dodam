@@ -16,12 +16,17 @@ import {
   parseDoctors,
   parseFacilityItems,
   parseFaqItems,
+  parseBannerItems,
+  parseBookCovers,
+  parseNewBooks,
   parseHomeHero,
   parseProgramItems,
+  planBannerSave,
   planFaqSave,
   parseDocIds,
   planStaffSave,
 } from "./content-input"
+import { parseClinicHours } from "./clinic-hours-input"
 import { canUseContentScreen, type ContentScreen } from "./content-roles"
 import { NEW_DOCTOR_TITLE } from "./content-types"
 import type { CounselorSaveRow, DoctorSaveRow } from "./staff-edit"
@@ -42,6 +47,14 @@ export type StaffSaveResult =
   { ok: true; createdIds: number[] } | { ok: false; message: string }
 
 /** 자주 묻는 질문 저장 결과. 성공하면 저장된 목록(표시 순서대로, 새 질문의 id 포함)을 돌려준다(Task 024-4) */
+/** 홈 사진 저장 결과. 성공하면 저장된 목록(캐러셀 순서대로, 새 사진의 id 포함)을 돌려준다 */
+export type BannerSaveResult =
+  | {
+      ok: true
+      banners: { id: number; mediaId: number | null }[]
+    }
+  | { ok: false; message: string }
+
 export type FaqSaveResult =
   | { ok: true; faqs: { id: number; question: string; answer: string }[] }
   | { ok: false; message: string }
@@ -69,6 +82,7 @@ const CONTENT_SAVE_LOCK = {
   doctors: 72_011_080,
   counselors: 72_011_081,
   faq: 72_011_082,
+  banners: 72_011_083,
 } as const
 
 /** 화면이 넘긴 media id 가 모두 있는지 */
@@ -539,6 +553,250 @@ export async function saveHomeHero(input: {
     return { ok: true }
   } catch (error) {
     logActionError(auth?.payload, "홈 첫 화면 저장", error)
+    return { ok: false, message: FAILED }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 진료시간
+// ---------------------------------------------------------------------------
+
+/**
+ * 월~일 진료시간을 통째로 저장한다. 시각 순서 규칙은 Global 저장 훅과 같은 함수로 먼저 보고(parseClinicHours),
+ * 어긋나면 그 문구를 화면에 돌려준다. 문서 하나라 트랜잭션으로 묶지 않는다
+ */
+export async function saveClinicHours(
+  weekly: {
+    day: string
+    isClosed: boolean
+    start: string
+    end: string
+    lunchStart: string
+    lunchEnd: string
+  }[],
+): Promise<ContentSaveResult> {
+  let auth: Auth | null = null
+  try {
+    auth = await requireScreen("hours")
+    if (!auth) return { ok: false, message: DENIED }
+    const parsed = parseClinicHours(weekly)
+    if (!parsed.ok) return parsed
+    await auth.payload.updateGlobal({
+      slug: "clinic-hours",
+      data: {
+        weekly: parsed.value.map((row) => ({
+          day: row.day,
+          isClosed: row.isClosed,
+          // 비운 칸은 빈 값(null)으로 저장한다
+          start: row.start ?? null,
+          end: row.end ?? null,
+          lunchStart: row.lunchStart ?? null,
+          lunchEnd: row.lunchEnd ?? null,
+        })),
+      },
+      depth: 0,
+      overrideAccess: false,
+      user: auth.user,
+    })
+    return { ok: true }
+  } catch (error) {
+    logActionError(auth?.payload, "진료시간 저장", error)
+    return { ok: false, message: FAILED }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 홈 사진
+// ---------------------------------------------------------------------------
+
+/**
+ * 홈 사진(캐러셀) 목록을 통째로 저장한다(사진·설명·노출, 목록 순서가 캐러셀 순서).
+ * 자주 묻는 질문과 같이 한 트랜잭션에서 지우기 → 고치기 → 만들기를 하고, 중간에 실패하면 모두 되돌린다.
+ * 옛 사진 media 문서는 지우지 않는다(다른 화면과 같다)
+ */
+export async function saveBanners(
+  banners: {
+    id?: number | null
+    mediaId: number | null
+    locationLabel: string
+    isVisible: boolean
+  }[],
+  deletedIds: number[],
+): Promise<BannerSaveResult> {
+  let auth: Auth | null = null
+  try {
+    // 홈 사진 캐러셀은 홈 첫 화면 관리 화면 안에 있다(같은 역할)
+    auth = await requireScreen("home")
+    if (!auth) return { ok: false, message: DENIED }
+    const parsed = parseBannerItems(banners)
+    if (!parsed.ok) return parsed
+    const { payload, user } = auth
+    return await withTransaction<BannerSaveResult>(
+      auth.payload,
+      async (req) => {
+        await lockInTransaction(payload, req, CONTENT_SAVE_LOCK.banners)
+        if (
+          !(await allMediaExist(
+            payload,
+            parsed.value.map(({ mediaId }) => mediaId),
+            req,
+          ))
+        )
+          return { ok: false, message: MISSING_PHOTO }
+        const { docs } = await payload.find({
+          collection: "banners",
+          depth: 0,
+          pagination: false,
+          select: { order: true },
+          req,
+        })
+        const plan = planBannerSave(
+          docs.map((doc) => Number(doc.id)),
+          parsed.value,
+          parseDocIds(deletedIds),
+        )
+        if (!plan.ok) return plan
+        const options = { depth: 0, overrideAccess: false, user, req } as const
+        for (const id of plan.value.deletes) {
+          await payload.delete({ collection: "banners", id, ...options })
+        }
+        for (const { id, ...data } of plan.value.updates) {
+          await payload.update({ collection: "banners", id, data, ...options })
+        }
+        for (const data of plan.value.creates) {
+          await payload.create({ collection: "banners", data, ...options })
+        }
+        // 같은 트랜잭션 안에서 다시 읽어 화면이 새 사진의 id 를 받게 한다
+        const saved = await payload.find({
+          collection: "banners",
+          sort: ["order", "id"],
+          depth: 0,
+          pagination: false,
+          select: { image: true },
+          req,
+        })
+        return {
+          ok: true,
+          banners: saved.docs.map((doc) => ({
+            id: Number(doc.id),
+            mediaId: typeof doc.image === "number" ? doc.image : null,
+          })),
+        }
+      },
+      { user: auth.user },
+    )
+  } catch (error) {
+    logActionError(auth?.payload, "홈 사진 저장", error)
+    return { ok: false, message: FAILED }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 역서(표지 바꾸기·새 역서)
+// ---------------------------------------------------------------------------
+
+/** 역서 저장 결과. 성공하면 새 역서의 화면 임시 id 와 만든 책 id 를 짝지어 돌려준다 */
+export type BookSaveResult =
+  | { ok: true; created: { tempId: number; id: number }[] }
+  | { ok: false; message: string }
+
+/**
+ * 의료진 화면의 역서를 저장한다. 이미 있는 책은 표지(media)만 바꾸고, "+ 역서 추가"로 만든 책은 그 원장을
+ * 번역자로 해서 만든다(출간 상태 "출간", 순서는 맨 뒤). 권한은 의료진 화면과 같다(books 수정 = 원장·관리자).
+ * 한 트랜잭션으로 고치고, 옛 표지 media 문서는 지우지 않는다(다른 화면과 같다)
+ */
+export async function saveBooks(
+  covers: { id: number; coverMediaId: number | null }[],
+  creates: {
+    tempId: number
+    doctorId: number
+    title: string
+    coverMediaId: number | null
+  }[],
+): Promise<BookSaveResult> {
+  let auth: Auth | null = null
+  try {
+    auth = await requireScreen("doctors")
+    if (!auth) return { ok: false, message: DENIED }
+    const parsedCovers = parseBookCovers(covers)
+    if (!parsedCovers.ok) return parsedCovers
+    const parsedCreates = parseNewBooks(creates)
+    if (!parsedCreates.ok) return parsedCreates
+    const { payload, user } = auth
+    return await withTransaction<BookSaveResult>(
+      auth.payload,
+      async (req) => {
+        const mediaIds = [
+          ...parsedCovers.value.map(({ coverMediaId }) => coverMediaId),
+          ...parsedCreates.value.flatMap(({ coverMediaId }) =>
+            coverMediaId === undefined ? [] : [coverMediaId],
+          ),
+        ]
+        if (!(await allMediaExist(payload, mediaIds, req)))
+          return { ok: false, message: MISSING_PHOTO }
+        const options = { depth: 0, overrideAccess: false, user, req } as const
+        for (const { id, coverMediaId } of parsedCovers.value) {
+          await payload.update({
+            collection: "books",
+            id,
+            data: { cover: coverMediaId },
+            ...options,
+          })
+        }
+        if (parsedCreates.value.length === 0) return { ok: true, created: [] }
+        // 새 책의 번역자는 원장이어야 한다(그 사이 지워졌거나 상담진 id 면 거부)
+        const doctorIds = [
+          ...new Set(parsedCreates.value.map(({ doctorId }) => doctorId)),
+        ]
+        const { totalDocs } = await payload.count({
+          collection: "staff-members",
+          where: {
+            and: [{ id: { in: doctorIds } }, { kind: { equals: "doctor" } }],
+          },
+          req,
+        })
+        if (totalDocs !== doctorIds.length)
+          return {
+            ok: false,
+            message:
+              "역서를 추가할 원장을 찾을 수 없습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.",
+          }
+        const last = await payload.find({
+          collection: "books",
+          sort: "-order",
+          limit: 1,
+          depth: 0,
+          select: { order: true },
+          req,
+        })
+        let order = Number(last.docs[0]?.order ?? 0)
+        const created: { tempId: number; id: number }[] = []
+        for (const {
+          tempId,
+          doctorId,
+          title,
+          coverMediaId,
+        } of parsedCreates.value) {
+          order += 1
+          const doc = await payload.create({
+            collection: "books",
+            data: {
+              title,
+              cover: coverMediaId ?? null,
+              translators: [doctorId],
+              status: "published",
+              order,
+            },
+            ...options,
+          })
+          created.push({ tempId, id: Number(doc.id) })
+        }
+        return { ok: true, created }
+      },
+      { user: auth.user },
+    )
+  } catch (error) {
+    logActionError(auth?.payload, "역서 저장", error)
     return { ok: false, message: FAILED }
   }
 }

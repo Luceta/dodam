@@ -167,6 +167,21 @@ describe("toPublishedNotice", () => {
   it("초안은 공개 화면에 내보내지 않는다(던진다)", () => {
     expect(() => toPublishedNotice({ ...notice, status: "draft" })).toThrow()
   })
+
+  it("만든 뒤 다른 날에 고쳤으면 editedAt 을 둔다(화면 작성일이 수정일이 된다)", () => {
+    const createdAt = "2026-11-14T03:22:16.310Z"
+    expect(
+      toPublishedNotice({
+        ...notice,
+        createdAt,
+        updatedAt: "2026-11-16T07:40:58.221Z",
+      }).editedAt,
+    ).toBe("2026-11-16T07:40:58.221Z")
+    expect(
+      toPublishedNotice({ ...notice, createdAt, updatedAt: createdAt })
+        .editedAt,
+    ).toBeUndefined()
+  })
 })
 
 describe("Global", () => {

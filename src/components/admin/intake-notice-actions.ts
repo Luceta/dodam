@@ -58,7 +58,8 @@ export async function saveIntakeNotice(
     if (!parsed.ok) return { ok: false, message: parsed.message }
     const { payload, user } = auth
     const { id, title, body } = parsed.value
-    const data = { title, body: plainTextToLexical(body) }
+    // 내용이 비면 null 로 저장한다. 나중에 고치기로 내용을 넣으면 그때 채운다(읽을 때 null 은 빈 내용)
+    const data = { title, body: body ? plainTextToLexical(body) : null }
     if (id === undefined) {
       await payload.create({
         collection: "notices",
