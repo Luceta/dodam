@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { LinkButton } from "@/components/site/link-button";
-import { getBanners, getIntakeCopy } from "@/lib/content/queries";
+import { getBanners, getHomeHero, getIntakeCopy } from "@/lib/content/queries";
 import type { IsoDateTime } from "@/lib/content/types";
 import { upcomingOpenAt } from "@/lib/intake/next-open";
 import { renderStamp } from "@/lib/render-stamp";
@@ -11,12 +11,14 @@ import { formatKstDateTime } from "@/lib/kst";
 import { PhotoCarousel } from "./photo-carousel";
 
 // 첫 화면. 모바일은 사진이 먼저, 데스크톱은 문장 왼쪽 + 사진 오른쪽(와이어프레임 HomeJFix 비율 0.85 : 1.35).
-// 문구는 PRD 11-1 홈 2번. 제목 위 지역 한 줄은 두지 않는다(사용자 결정 2026-11-02). 설명 한 줄은 와이어프레임 HomeJFix 문구이고 병원 확인이 필요하다(확인 필요 27번). 사진 위치 이름은 사용자 요청으로 뺐다.
+// 문구는 PRD 11-1 홈 2번. 제목 위 지역 한 줄은 두지 않는다(사용자 결정 2026-11-02). 사진 위치 이름은 사용자 요청으로 뺐다.
+// 제목·설명은 getHomeHero(원장·관리자가 관리자 홈 첫 화면에서 고침, 비어 있으면 코드 기본 문구 data/home-hero.ts)에서 읽는다.
 // 다음 초진 접수 일시는 초진 접수 화면과 같은 값(getIntakeCopy, 직원이 관리자 초진접수 화면에서 고침)에서 읽는다.
 // 사진은 PhotoCarousel(F003)이다.
 export async function Hero() {
-  const [visible, intakeCopy] = await Promise.all([
+  const [visible, hero, intakeCopy] = await Promise.all([
     getBanners(),
+    getHomeHero(),
     getIntakeCopy(),
   ]);
 
@@ -28,13 +30,15 @@ export async function Hero() {
             id="hero-title"
             className="font-heading text-display-2 font-bold text-foreground md:text-display-1"
           >
-            <span className="block">전문의 3인이</span>
-            <span className="block">함께 진료합니다</span>
+            {hero.titleLines.map((line, index) => (
+              <span key={index} className="block">
+                {line}
+              </span>
+            ))}
           </h1>
           {/* 한글 낱말이 중간에서 끊기지 않게 낱말 단위로 줄을 바꾼다(예: "뉴로모듈레이 / 션") */}
           <p className="break-keep text-body text-muted-foreground md:text-body-lg">
-            약물치료 외에도 인지행동치료와 뉴로모듈레이션 등 전문치료를 함께
-            찾습니다.
+            {hero.description}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <LinkButton href="/intake">초진 접수 안내</LinkButton>

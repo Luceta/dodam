@@ -12,9 +12,11 @@ import type { StaffNavItem } from "./staff-nav"
 // - "초진접수": 첫 화면(/admin)으로 가는 링크. 활성 계정 모두에게 보인다.
 // - 내부시설·의료진·상담진·치료 프로그램·자주 묻는 질문: 그 화면을 쓸 수 있는 역할에게만 보인다(content-roles.ts).
 //   치료 프로그램은 와이어프레임 이후에 더했다(사용자 요청 2026-11-15). 사람 화면 다음, 자주 묻는 질문 앞에 둔다.
+//   홈 첫 화면도 와이어프레임 이후에 더했다(사용자 요청 2026-12-15). 공개 홈페이지의 맨 위 영역이라 콘텐츠 메뉴 맨 앞에 둔다.
 // - "관리자 계정": 원장에게만 보인다.
 // 메뉴에서 숨겨도 각 화면이 역할을 다시 확인한다. 역할별 결과는 collections/role-matrix.test.ts 가 본다.
 const contentLinks: readonly (StaffNavItem & { screen: ContentScreen })[] = [
+  { href: "/admin/home", label: "홈 첫 화면", screen: "home" },
   { href: "/admin/facilities", label: "내부시설", screen: "facilities" },
   { href: "/admin/doctors", label: "의료진", screen: "doctors" },
   { href: "/admin/counselors", label: "상담진", screen: "counselors" },

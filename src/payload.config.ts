@@ -22,6 +22,7 @@ import { hasStaffRole } from './collections/staff-access'
 import { ClinicHours } from './globals/ClinicHours'
 import { ClinicInfo } from './globals/ClinicInfo'
 import { FacilityGallery } from './globals/FacilityGallery'
+import { HomeHero } from './globals/HomeHero'
 import { IntakeSettings } from './globals/IntakeSettings'
 import { TreatmentPrograms } from './globals/TreatmentPrograms'
 import { getCoreEnv, getMediaStorage } from './lib/env'
@@ -58,7 +59,11 @@ export default buildConfig({
             '/components/admin/views/staff-accounts-view#StaffAccountsView',
           path: '/staff',
         },
-        // 2차 어드민 화면(ROADMAP Task 020·024): 내부시설·의료진·상담진·치료 프로그램·자주 묻는 질문. 각 뷰가 역할을 확인한다(content-roles.ts)
+        // 2차 어드민 화면(ROADMAP Task 020·024): 홈 첫 화면·내부시설·의료진·상담진·치료 프로그램·자주 묻는 질문. 각 뷰가 역할을 확인한다(content-roles.ts)
+        contentHome: {
+          Component: '/components/admin/views/content-views#ContentHomeView',
+          path: '/home',
+        },
         contentFacilities: {
           Component:
             '/components/admin/views/content-views#ContentFacilitiesView',
@@ -113,6 +118,7 @@ export default buildConfig({
     ClinicInfo,
     FacilityGallery,
     TreatmentPrograms,
+    HomeHero,
   ],
   editor: lexicalEditor(),
   // 비어 있으면 빈 값으로 실행하지 않고 변수 이름을 알리는 오류로 멈춘다 (src/lib/env.ts)

@@ -23,6 +23,7 @@ import {
 import { ClinicHours } from '../globals/ClinicHours'
 import { ClinicInfo } from '../globals/ClinicInfo'
 import { FacilityGallery } from '../globals/FacilityGallery'
+import { HomeHero } from '../globals/HomeHero'
 import { IntakeSettings } from '../globals/IntakeSettings'
 import { TreatmentPrograms } from '../globals/TreatmentPrograms'
 import {
@@ -149,6 +150,11 @@ const rows: Row[] = [
     expected: directorOrManager,
   },
   {
+    name: '홈 첫 화면 제목·설명 수정',
+    check: all(canUpdateGlobal(HomeHero), canUseScreens('home')),
+    expected: directorOrManager,
+  },
+  {
     name: '병원 기본정보(전화·주소·링크) 수정',
     check: canUpdateGlobal(ClinicInfo),
     expected: directorOrManager,
@@ -189,6 +195,7 @@ describe('역할별 왼쪽 메뉴', () => {
   const labels = (who: Who) =>
     staffNavItems(users[who]).map((item) => item.label)
   const content = [
+    '홈 첫 화면',
     '내부시설',
     '의료진',
     '상담진',
@@ -196,11 +203,11 @@ describe('역할별 왼쪽 메뉴', () => {
     '자주 묻는 질문',
   ]
 
-  it('원장: 초진접수 + 콘텐츠 5개 + 관리자 계정', () => {
+  it('원장: 초진접수 + 콘텐츠 6개 + 관리자 계정', () => {
     expect(labels('director')).toEqual(['초진접수', ...content, '관리자 계정'])
   })
 
-  it('관리자: 초진접수 + 콘텐츠 5개', () => {
+  it('관리자: 초진접수 + 콘텐츠 6개', () => {
     expect(labels('manager')).toEqual(['초진접수', ...content])
   })
 

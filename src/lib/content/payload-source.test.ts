@@ -5,6 +5,7 @@ import {
   richTextToPlain,
   toBook,
   toClinicInfo,
+  toHomeHero,
   toIntakeCopy,
   toPublishedNotice,
   toStaffMember,
@@ -264,5 +265,30 @@ describe("toIntakeCopy", () => {
 
   it("일시 형식이 틀리면 null(화면에 이상한 날짜를 보이지 않는다)", () => {
     expect(toIntakeCopy({ nextOpenAt: "2027-01-10" }).nextOpenAt).toBeNull()
+  })
+})
+
+describe("toHomeHero", () => {
+  it("저장한 제목을 줄마다 나누고 앞뒤 공백·빈 줄을 지운다", () => {
+    const hero = toHomeHero({
+      title: " 전문의 3인이 \n\n 함께 진료합니다 ",
+      description: "  약물치료와 전문치료  ",
+    })
+    expect(hero).toEqual({
+      titleLines: ["전문의 3인이", "함께 진료합니다"],
+      description: "약물치료와 전문치료",
+    })
+  })
+
+  it("한 번도 저장하지 않았거나 비었으면 코드 기본 문구", () => {
+    for (const doc of [
+      {},
+      { title: null, description: null },
+      { title: " \n ", description: " " },
+    ]) {
+      const hero = toHomeHero(doc)
+      expect(hero.titleLines).toEqual(["전문의 3인이", "함께 진료합니다"])
+      expect(hero.description).toContain("뉴로모듈레이션")
+    }
   })
 })
