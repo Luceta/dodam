@@ -13,6 +13,7 @@ import type { Payload } from "payload"
 
 import { isIsoDateTime } from "../kst"
 import { counselingSchedulePhrase } from "./counseling"
+import { homeHero } from "./data/home-hero"
 import { intakeCopy } from "./data/intake-copy"
 import type {
   Banner,
@@ -24,6 +25,7 @@ import type {
   FacilityGallery,
   FacilityZone,
   Faq,
+  HomeHero,
   IntakeCopy,
   IsoDateTime,
   KstTime,
@@ -355,6 +357,26 @@ export function toIntakeCopy(doc: Doc): IntakeCopy {
   }
 }
 
+/**
+ * 홈 첫 화면 제목·설명(home-hero). 제목은 줄마다 나눠 앞뒤 공백과 빈 줄을 지운다.
+ * Global 을 한 번도 저장하지 않았거나 칸이 비었으면 코드 기본 문구를 쓴다(초진 접수 문구와 같은 방식)
+ */
+export function toHomeHero(doc: Doc): HomeHero {
+  const titleLines =
+    typeof doc.title === "string"
+      ? doc.title
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean)
+      : []
+  const description =
+    typeof doc.description === "string" ? doc.description.trim() : ""
+  return {
+    titleLines: titleLines.length > 0 ? titleLines : homeHero.titleLines,
+    description: description || homeHero.description,
+  }
+}
+
 export function toFacilityGallery(doc: Doc): FacilityGallery {
   assertSaved(doc, "facility-gallery")
   const where = "facility-gallery"
@@ -490,6 +512,11 @@ export async function readIntakeCopy(payload: Payload) {
   // intake-settings 는 REST 읽기를 막아 두었다. 서버 코드는 Local API(overrideAccess 기본 true)로 읽는다
   const doc = await payload.findGlobal({ slug: "intake-settings", depth: 0 })
   return toIntakeCopy(doc as unknown as Doc)
+}
+
+export async function readHomeHero(payload: Payload) {
+  const doc = await payload.findGlobal({ slug: "home-hero", depth: 0 })
+  return toHomeHero(doc as unknown as Doc)
 }
 
 export async function readFacilityGallery(payload: Payload) {

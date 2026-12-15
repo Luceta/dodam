@@ -8,6 +8,7 @@ vi.mock("next/cache", () => ({ revalidateTag }))
 import { ClinicHours } from "@/globals/ClinicHours"
 import { ClinicInfo } from "@/globals/ClinicInfo"
 import { FacilityGallery } from "@/globals/FacilityGallery"
+import { HomeHero } from "@/globals/HomeHero"
 import { TreatmentPrograms } from "@/globals/TreatmentPrograms"
 import { Banners } from "@/collections/Banners"
 import { Books } from "@/collections/Books"
@@ -48,6 +49,7 @@ describe("태그 대응", () => {
     expect(tagsForChange("facility-gallery")).toEqual([
       contentTags.facilityGallery,
     ])
+    expect(tagsForChange("home-hero")).toEqual([contentTags.homeHero])
   })
 
   it("지우기는 외래 키로 함께 바뀌는 태그도 만료한다", () => {
@@ -140,6 +142,7 @@ describe("설정에 연결된 훅", () => {
     [ClinicInfo, contentTags.clinicInfo],
     [FacilityGallery, contentTags.facilityGallery],
     [TreatmentPrograms, contentTags.treatmentPrograms],
+    [HomeHero, contentTags.homeHero],
   ] as const)("$slug: afterChange 가 태그를 만료한다", async (config, tag) => {
     const doc = { id: 1 }
     for (const hook of config.hooks?.afterChange ?? []) {

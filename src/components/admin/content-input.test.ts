@@ -10,6 +10,7 @@ import {
   parseDoctors,
   parseFacilityItems,
   parseFaqItems,
+  parseHomeHero,
   parseProgramItems,
   planFaqSave,
   planStaffSave,
@@ -453,5 +454,45 @@ describe("keptDoctorRooms(저장 뒤에도 남는 원장의 진료실)", () => {
     const kept = keptDoctorRooms(current, [2])
     expect(kept).toEqual([1])
     expect(checkDoctorRooms(kept, [2])).toBeNull()
+  })
+})
+
+describe("parseHomeHero", () => {
+  it("줄마다 공백을 지우고 빈 줄은 뺀 제목, 공백을 지운 설명을 받는다", () => {
+    expect(
+      parseHomeHero({
+        title: " 전문의 3인이 \r\n\n 함께 진료합니다 ",
+        description: " 설명 한 줄 ",
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        title: "전문의 3인이\n함께 진료합니다",
+        description: "설명 한 줄",
+      },
+    })
+  })
+
+  it("제목·설명이 비면 거부한다", () => {
+    expect(parseHomeHero({ title: " \n ", description: "설명" })).toEqual({
+      ok: false,
+      message: "제목을 입력해 주세요.",
+    })
+    expect(parseHomeHero({ title: "제목", description: "  " })).toEqual({
+      ok: false,
+      message: "설명을 입력해 주세요.",
+    })
+  })
+
+  it("제목이 세 줄을 넘으면 거부한다(첫 화면 모양이 깨진다)", () => {
+    expect(
+      parseHomeHero({ title: "하나\n둘\n셋\n넷", description: "설명" }),
+    ).toEqual({ ok: false, message: "제목은 세 줄까지 쓸 수 있습니다." })
+  })
+
+  it("문자열이 아니면 거부한다", () => {
+    for (const input of [null, "제목", { title: 1, description: "설명" }]) {
+      expect(parseHomeHero(input).ok).toBe(false)
+    }
   })
 })

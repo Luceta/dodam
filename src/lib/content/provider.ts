@@ -17,6 +17,7 @@ import type {
   Closure,
   FacilityGallery,
   Faq,
+  HomeHero,
   IntakeCopy,
   NoticeId,
   Popup,
@@ -40,6 +41,8 @@ export type ContentProvider = {
   getFacilityGallery: () => Promise<FacilityGallery>
   /** 표시 순서대로. 번호(01~)는 순서에서 만든다 */
   getTreatmentPrograms: () => Promise<readonly TreatmentProgram[]>
+  /** 홈 첫 화면 제목·설명. 비어 있으면 코드 기본 문구 */
+  getHomeHero: () => Promise<HomeHero>
   getIntakeCopy: () => Promise<IntakeCopy>
   getFaqs: () => Promise<readonly Faq[]>
 }
