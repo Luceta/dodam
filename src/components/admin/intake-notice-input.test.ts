@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { NOTICE_TITLE_MAX, parseNoticeInput } from "./intake-notice-input"
+import {
+  NOTICE_TITLE_MAX,
+  noticeDateLabel,
+  parseNoticeInput,
+} from "./intake-notice-input"
 
 describe("parseNoticeInput", () => {
   it("앞뒤 공백을 지우고 줄바꿈을 맞춘다", () => {
@@ -25,10 +29,14 @@ describe("parseNoticeInput", () => {
     })
   })
 
-  it("내용이 비면 내용 칸 오류다", () => {
-    expect(parseNoticeInput({ title: "안내", body: "\n \n" })).toMatchObject({
-      ok: false,
-      field: "body",
+  it("내용은 비워도 된다(제목만 있는 공지, 고치기 포함)", () => {
+    expect(parseNoticeInput({ title: "안내", body: "\n \n" })).toEqual({
+      ok: true,
+      value: { title: "안내", body: "" },
+    })
+    expect(parseNoticeInput({ id: 3, title: "마감 안내" })).toEqual({
+      ok: true,
+      value: { id: 3, title: "마감 안내", body: "" },
     })
   })
 
@@ -60,5 +68,60 @@ describe("parseNoticeInput", () => {
       ok: false,
       field: "title",
     })
+  })
+})
+
+describe("noticeDateLabel", () => {
+  const imported = "2026-11-14T03:22:16.310Z" // 예전 사이트에서 옮겨 온 시각(createdAt)
+
+  it("게시일을 연도까지 한국 날짜로 적는다", () => {
+    expect(
+      noticeDateLabel({
+        publishedAt: "2025-09-30T15:00:00.000Z",
+        createdAt: imported,
+        updatedAt: imported,
+      }),
+    ).toBe("2025.10.01")
+  })
+
+  it("만든 날보다 뒤에 고쳤으면 수정일을 붙인다", () => {
+    expect(
+      noticeDateLabel({
+        publishedAt: "2025-09-30T15:00:00.000Z",
+        createdAt: imported,
+        updatedAt: "2026-11-16T07:40:58.221Z",
+      }),
+    ).toBe("2025.10.01 · 수정 2026.11.16")
+  })
+
+  it("옮겨 온 날 같은 날에 고친 것은 수정일로 보지 않는다(한국 날짜 기준)", () => {
+    expect(
+      noticeDateLabel({
+        publishedAt: "2026-09-19T15:00:00.000Z",
+        createdAt: imported,
+        updatedAt: "2026-11-14T04:04:09.121Z",
+      }),
+    ).toBe("2026.09.20")
+  })
+
+  it("새로 쓴 공지를 다음 날 고치면 수정일을 붙인다", () => {
+    const written = "2026-12-15T01:00:00.000Z"
+    expect(
+      noticeDateLabel({
+        publishedAt: written,
+        createdAt: written,
+        updatedAt: "2026-12-16T02:00:00.000Z",
+      }),
+    ).toBe("2026.12.15 · 수정 2026.12.16")
+  })
+
+  it("시각을 읽지 못하면 게시일만 적는다", () => {
+    expect(
+      noticeDateLabel({
+        publishedAt: "2026-11-13T01:00:00.000Z",
+        createdAt: null,
+        updatedAt: null,
+      }),
+    ).toBe("2026.11.13")
   })
 })

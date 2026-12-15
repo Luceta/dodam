@@ -2,7 +2,12 @@
 import { describe, expect, it } from "vitest"
 
 import { isoDateTime } from "../kst"
-import { isNoticeVisible, visibleNotices } from "./notices"
+import {
+  editedAtOf,
+  isNoticeVisible,
+  noticeShownAt,
+  visibleNotices,
+} from "./notices"
 import type { PublishedNotice } from "./types"
 
 const notice = (
@@ -51,5 +56,60 @@ describe("visibleNotices", () => {
         (item) => item.id,
       ),
     ).toEqual([3, 2, 1])
+  })
+})
+
+describe("공지 작성일 표시(마지막 수정일)", () => {
+  const imported = "2026-11-14T03:22:16.310Z" // 예전 사이트에서 옮겨 온 시각
+
+  it("만든 날·게시일보다 뒤 날짜에 고쳤으면 수정 시각을 돌려준다", () => {
+    expect(
+      editedAtOf({
+        publishedAt: "2025-09-30T15:00:00.000Z",
+        createdAt: imported,
+        updatedAt: "2026-11-16T07:40:58.221Z",
+      }),
+    ).toBe("2026-11-16T07:40:58.221Z")
+  })
+
+  it("옮겨 온 날 같은 날에 고쳤거나 고친 적이 없으면 없다", () => {
+    expect(
+      editedAtOf({
+        publishedAt: "2026-09-19T15:00:00.000Z",
+        createdAt: imported,
+        updatedAt: "2026-11-14T04:04:09.121Z",
+      }),
+    ).toBeUndefined()
+    expect(
+      editedAtOf({
+        publishedAt: "2026-09-19T15:00:00.000Z",
+        createdAt: null,
+        updatedAt: null,
+      }),
+    ).toBeUndefined()
+  })
+
+  it("화면 작성일은 고쳤으면 수정 시각, 아니면 게시일", () => {
+    const edited = notice(1, "2025-09-30T15:00:00.000Z", {
+      editedAt: isoDateTime("2026-11-16T07:40:58.221Z"),
+    })
+    expect(noticeShownAt(edited)).toBe("2026-11-16T07:40:58.221Z")
+    expect(noticeShownAt(notice(2, "2025-09-30T15:00:00.000Z"))).toBe(
+      "2025-09-30T15:00:00.000Z",
+    )
+  })
+
+  it("목록은 화면 작성일(고친 날) 기준 최신순이다", () => {
+    const older = notice(1, "2025-09-30T15:00:00.000Z", {
+      editedAt: isoDateTime("2026-12-01T00:00:00.000Z"),
+    })
+    const newer = notice(2, "2026-09-19T15:00:00.000Z")
+    expect(
+      visibleNotices(
+        [newer, older],
+        new Date("2026-12-15T00:00:00Z"),
+        "general",
+      ).map((item) => item.id),
+    ).toEqual([1, 2])
   })
 })

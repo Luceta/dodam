@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/site/empty-state";
 import { ListCell, ListRow, ListTable } from "@/components/site/list-table";
 import { Pagination } from "@/components/site/pagination";
 import { StatusIndicator } from "@/components/site/status-indicator";
+import { noticeShownAt } from "@/lib/content/notices";
 import type { IntakeCopy, Notice } from "@/lib/content/types";
 import type { PublicIntakeListItem } from "@/lib/intake/types";
 import { toKstDate } from "@/lib/kst";
@@ -114,7 +115,8 @@ function IntakeBoard({
                   {noticeAuthor}
                 </ListCell>
                 <ListCell className="inline-block text-label md:table-cell md:text-body">
-                  <DateText value={notice.publishedAt} />
+                  {/* 고친 공지는 마지막 수정일이 작성일이다(noticeShownAt) */}
+                  <DateText value={noticeShownAt(notice)} />
                 </ListCell>
               </ListRow>
             ))}
