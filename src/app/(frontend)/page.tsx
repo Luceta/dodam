@@ -9,19 +9,24 @@ import { NewsSection } from "./_components/news-section";
 import { ProgramsSection } from "./_components/programs-section";
 import { ClinicJsonLd } from "@/components/site/clinic-json-ld";
 import { ScheduleSection } from "@/components/site/schedule-section";
-import { getClinicHours, getClinicInfo } from "@/lib/content/queries";
+import {
+  getClinicHours,
+  getClinicInfo,
+  getHomeHero,
+} from "@/lib/content/queries";
 import { clinicDescription, pageMetadata } from "@/lib/metadata";
 
 // 홈 J안. 섹션 순서는 PRD 11-1 홈 2~8번이다(머리말·꼬리말은 공통 틀).
 // 값은 코드 데이터 조회 함수에서 읽는다. 홈의 진료 상태 표시 자리는 확인 필요 20번이라 만들지 않았다.
 // 홈 설명은 레이아웃 기본 설명과 같다(첫 화면 제목 + 주소·진료시간·대표전화). 제목은 레이아웃 기본값(병원명)이다
 export async function generateMetadata(): Promise<Metadata> {
-  const [clinicInfo, clinicHours] = await Promise.all([
+  const [clinicInfo, clinicHours, homeHero] = await Promise.all([
     getClinicInfo(),
     getClinicHours(),
+    getHomeHero(),
   ]);
   return pageMetadata({
-    description: clinicDescription(clinicInfo, clinicHours),
+    description: clinicDescription(clinicInfo, clinicHours, homeHero),
     path: "/",
   });
 }
