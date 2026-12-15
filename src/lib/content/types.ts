@@ -133,6 +133,11 @@ export type Notice = {
   /** 게시 상태가 아니거나 publishedAt 이 미래면 주소는 404 */
   status: "draft" | "published"
   publishedAt: IsoDateTime
+  /**
+   * 게시한 뒤 실제로 고친 마지막 시각(만든 날·게시일보다 뒤 날짜일 때만). 홈페이지 작성일은 이 값이 있으면 이 값이다
+   * (사용자 결정 2026-12-15, notices.ts noticeShownAt). 1차 코드 데이터에는 없다
+   */
+  editedAt?: IsoDateTime
 }
 
 /** 공개 화면에 내보낼 수 있는 공지. 초안은 이 타입이 될 수 없다 */

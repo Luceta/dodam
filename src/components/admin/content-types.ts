@@ -95,6 +95,19 @@ export type AdminDoctor = {
   days: readonly AdminScheduleDay[]
 }
 
+/** 의료진 화면에서 원장 줄마다 보이는 역서 한 권. 함께 번역한 원장 줄에는 같은 책이 한 번씩 보인다 */
+export type AdminBook = {
+  /** books 문서 id */
+  id: number
+  title: string
+  /** 번역한 원장(staff-members) id */
+  translatorIds: number[]
+  /** 지금 표지(media) 문서 id. 표지가 없으면(출간 예정 등) null */
+  coverMediaId: number | null
+  /** 미리 보기. 표지가 없으면 src 가 "" */
+  cover: StaticImage
+}
+
 // ---------------------------------------------------------------------------
 // 상담진
 // ---------------------------------------------------------------------------
@@ -149,6 +162,39 @@ export type AdminHomeHero = {
   /** 지금 공개 화면에 보이는 제목. 줄마다 "\n" 으로 잇는다(DB 가 비었으면 코드 기본 문구) */
   title: string
   description: string
+}
+
+// ---------------------------------------------------------------------------
+// 홈 사진
+// ---------------------------------------------------------------------------
+
+export type AdminBanner = {
+  /** banners 문서 id. 화면에서 새로 추가해 아직 저장하지 않은 사진은 음수 임시 id */
+  id: number
+  /** 지금 사진(media) 문서 id. 새 줄이 아직 사진을 고르지 않았으면 null */
+  mediaId: number | null
+  /** 미리 보기. 사진이 없으면 src 가 "" */
+  photo: StaticImage
+  /** 사진 설명(예: 접수대). 캐러셀 점 버튼 이름("{설명} 사진 보기")에 쓰인다 */
+  locationLabel: string
+  /** 끄면 홈 캐러셀에서 빠진다(지우지 않고 숨기기) */
+  isVisible: boolean
+}
+
+// ---------------------------------------------------------------------------
+// 진료시간
+// ---------------------------------------------------------------------------
+
+/** 요일 한 줄. 시각은 <input type="time"> 값 그대로 "HH:mm", 비었으면 "" */
+export type AdminHoursDay = {
+  day: Weekday
+  /** 예: "월요일" */
+  label: string
+  isClosed: boolean
+  start: string
+  end: string
+  lunchStart: string
+  lunchEnd: string
 }
 
 // ---------------------------------------------------------------------------

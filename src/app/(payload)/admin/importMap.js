@@ -27,6 +27,7 @@ import { IntakeListView as IntakeListView_c04782d5a3f184d5ca26d5dcf249c19f } fro
 import { IntakeDetailView as IntakeDetailView_ae4086e95845df0756baab89802aba94 } from '../../../components/admin/views/intake-detail-view'
 import { StaffAccountsView as StaffAccountsView_1f9358e5ddf5bb77d786f5765e6196a2 } from '../../../components/admin/views/staff-accounts-view'
 import { ContentHomeView as ContentHomeView_44261eb649260261418e0415be8505e4 } from '../../../components/admin/views/content-views'
+import { ContentHoursView as ContentHoursView_44261eb649260261418e0415be8505e4 } from '../../../components/admin/views/content-views'
 import { ContentFacilitiesView as ContentFacilitiesView_44261eb649260261418e0415be8505e4 } from '../../../components/admin/views/content-views'
 import { ContentDoctorsView as ContentDoctorsView_44261eb649260261418e0415be8505e4 } from '../../../components/admin/views/content-views'
 import { ContentCounselorsView as ContentCounselorsView_44261eb649260261418e0415be8505e4 } from '../../../components/admin/views/content-views'
@@ -66,6 +67,7 @@ export const importMap = {
   "/components/admin/views/intake-detail-view#IntakeDetailView": IntakeDetailView_ae4086e95845df0756baab89802aba94,
   "/components/admin/views/staff-accounts-view#StaffAccountsView": StaffAccountsView_1f9358e5ddf5bb77d786f5765e6196a2,
   "/components/admin/views/content-views#ContentHomeView": ContentHomeView_44261eb649260261418e0415be8505e4,
+  "/components/admin/views/content-views#ContentHoursView": ContentHoursView_44261eb649260261418e0415be8505e4,
   "/components/admin/views/content-views#ContentFacilitiesView": ContentFacilitiesView_44261eb649260261418e0415be8505e4,
   "/components/admin/views/content-views#ContentDoctorsView": ContentDoctorsView_44261eb649260261418e0415be8505e4,
   "/components/admin/views/content-views#ContentCounselorsView": ContentCounselorsView_44261eb649260261418e0415be8505e4,

@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-import { isNoticeVisible } from "@/lib/content/notices";
+import { isNoticeVisible, noticeShownAt } from "@/lib/content/notices";
 import { getCounselors, getDoctors, getNotices } from "@/lib/content/queries";
 import { getSiteUrl } from "@/lib/site";
 
@@ -41,7 +41,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .filter((notice) => isNoticeVisible(notice, now))
       .map((notice) => ({
         url: absoluteUrl(`/notices/${notice.id}`),
-        lastModified: notice.publishedAt,
+        lastModified: noticeShownAt(notice),
       })),
   ];
 }

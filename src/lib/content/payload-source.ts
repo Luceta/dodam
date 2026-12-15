@@ -15,6 +15,7 @@ import { isIsoDateTime } from "../kst"
 import { counselingSchedulePhrase } from "./counseling"
 import { homeHero } from "./data/home-hero"
 import { intakeCopy } from "./data/intake-copy"
+import { editedAtOf } from "./notices"
 import type {
   Banner,
   Book,
@@ -231,7 +232,18 @@ export function toPublishedNotice(doc: Doc): PublishedNotice {
     isPinned: bool(doc, "isPinned", where),
     status: "published",
     publishedAt: isoDate(doc, "publishedAt", where),
+    // 게시한 뒤 고쳤으면 홈페이지 작성일이 수정일이 된다(notices.ts noticeShownAt)
+    ...optionalEditedAt(doc),
   }
+}
+
+function optionalEditedAt(doc: Doc): { editedAt?: IsoDateTime } {
+  const editedAt = editedAtOf({
+    publishedAt: String(doc.publishedAt),
+    createdAt: typeof doc.createdAt === "string" ? doc.createdAt : null,
+    updatedAt: typeof doc.updatedAt === "string" ? doc.updatedAt : null,
+  })
+  return editedAt ? { editedAt } : {}
 }
 
 export function toBanner(doc: Doc): Banner {

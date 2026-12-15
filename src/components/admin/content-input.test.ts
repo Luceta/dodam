@@ -1,17 +1,25 @@
 // 2차 콘텐츠 관리 저장의 입력 검증(content-input.ts, Task 024-1)
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
+
+import { parseClinicHours } from "./clinic-hours-input"
 
 import {
   checkDoctorRooms,
   keptDoctorRooms,
   mergeCounselorCareers,
+  parseBannerItems,
+  parseBookCovers,
   parseCounselors,
   parseDocIds,
   parseDoctors,
   parseFacilityItems,
   parseFaqItems,
   parseHomeHero,
+  parseNewBooks,
   parseProgramItems,
+  planBannerSave,
   planFaqSave,
   planStaffSave,
 } from "./content-input"
@@ -494,5 +502,212 @@ describe("parseHomeHero", () => {
     for (const input of [null, "제목", { title: 1, description: "설명" }]) {
       expect(parseHomeHero(input).ok).toBe(false)
     }
+  })
+})
+
+describe("parseClinicHours", () => {
+  const day = (d: string, patch: Record<string, unknown> = {}) => ({
+    day: d,
+    isClosed: false,
+    start: "10:00",
+    end: "19:00",
+    lunchStart: "13:00",
+    lunchEnd: "14:30",
+    ...patch,
+  })
+  const week = (patch: Record<string, Record<string, unknown>> = {}) =>
+    ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) =>
+      day(d, patch[d]),
+    )
+
+  it("월~일 7줄을 받고, 휴진 요일은 시각을 버리고, 빈 점심은 뺀다", () => {
+    const parsed = parseClinicHours(
+      week({
+        sat: { start: "09:00", end: "13:00", lunchStart: "", lunchEnd: "" },
+        sun: { isClosed: true },
+      }),
+    )
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.value[0]).toEqual({
+      day: "mon",
+      isClosed: false,
+      start: "10:00",
+      end: "19:00",
+      lunchStart: "13:00",
+      lunchEnd: "14:30",
+    })
+    expect(parsed.value[5]).toEqual({
+      day: "sat",
+      isClosed: false,
+      start: "09:00",
+      end: "13:00",
+    })
+    expect(parsed.value[6]).toEqual({ day: "sun", isClosed: true })
+  })
+
+  it("요일이 빠지거나 순서가 다르면 거부한다", () => {
+    expect(parseClinicHours(week().slice(0, 6)).ok).toBe(false)
+    const swapped = week()
+    ;[swapped[0], swapped[1]] = [swapped[1], swapped[0]]
+    expect(parseClinicHours(swapped).ok).toBe(false)
+  })
+
+  it("시각 형식이 틀리면 그 요일을 적어 거부한다", () => {
+    expect(parseClinicHours(week({ tue: { start: "9시" } }))).toEqual({
+      ok: false,
+      message: "화요일: 시각을 다시 골라 주세요.",
+    })
+  })
+
+  it("시작·종료 순서처럼 진료시간 규칙에 어긋나면 그 문구로 거부한다", () => {
+    expect(parseClinicHours(week({ wed: { end: "09:00" } }))).toEqual({
+      ok: false,
+      message: "수요일: 종료 시각은 시작 시각보다 늦어야 합니다.",
+    })
+    expect(
+      parseClinicHours(week({ thu: { lunchStart: "13:00", lunchEnd: "" } })),
+    ).toEqual({
+      ok: false,
+      message: "목요일: 점심시간은 시작·종료를 모두 넣거나 모두 비워야 합니다.",
+    })
+  })
+})
+
+describe("parseBannerItems·planBannerSave", () => {
+  const banner = (patch: Record<string, unknown> = {}) => ({
+    id: 1,
+    mediaId: 10,
+    locationLabel: "접수대",
+    isVisible: true,
+    ...patch,
+  })
+
+  it("설명 공백을 지우고, 새 사진은 id 없이 받는다", () => {
+    expect(
+      parseBannerItems([
+        banner({ locationLabel: " 접수대 " }),
+        banner({ id: null, mediaId: 11, isVisible: false }),
+      ]),
+    ).toEqual({
+      ok: true,
+      value: [
+        { id: 1, mediaId: 10, locationLabel: "접수대", isVisible: true },
+        { mediaId: 11, locationLabel: "접수대", isVisible: false },
+      ],
+    })
+  })
+
+  it("사진이 없거나 설명이 비거나 같은 사진 줄이 두 번이면 거부한다", () => {
+    expect(parseBannerItems([banner({ mediaId: null })])).toEqual({
+      ok: false,
+      message: "1번째 사진: 사진을 골라 주세요.",
+    })
+    expect(parseBannerItems([banner({ locationLabel: " " })])).toEqual({
+      ok: false,
+      message: "1번째 사진: 사진 설명을 입력해 주세요.",
+    })
+    expect(parseBannerItems([banner(), banner()]).ok).toBe(false)
+    expect(parseBannerItems([banner({ isVisible: "yes" })]).ok).toBe(false)
+  })
+
+  it("목록 순서로 order 를 매기고 만들기·고치기·지우기로 나눈다", () => {
+    const parsed = parseBannerItems([
+      banner({ id: 2 }),
+      banner({ id: null, mediaId: 12 }),
+    ])
+    if (!parsed.ok) throw new Error(parsed.message)
+    expect(planBannerSave([1, 2, 3], parsed.value, [1])).toEqual({
+      ok: true,
+      value: {
+        updates: [
+          {
+            id: 2,
+            image: 10,
+            locationLabel: "접수대",
+            isVisible: true,
+            order: 1,
+          },
+        ],
+        creates: [
+          { image: 12, locationLabel: "접수대", isVisible: true, order: 2 },
+        ],
+        // 화면에서 지운 1만 지운다. 다른 사람이 그 사이 추가했을 수 있는 3은 남긴다
+        deletes: [1],
+      },
+    })
+  })
+
+  it("이미 지워진 사진을 고치려 하면 거부한다", () => {
+    const parsed = parseBannerItems([banner({ id: 9 })])
+    if (!parsed.ok) throw new Error(parsed.message)
+    expect(planBannerSave([1], parsed.value, []).ok).toBe(false)
+  })
+})
+
+describe("parseBookCovers", () => {
+  it("책 id 와 표지 사진 id 를 받는다", () => {
+    expect(
+      parseBookCovers([
+        { id: 1, coverMediaId: 10 },
+        { id: 2, coverMediaId: 11 },
+      ]),
+    ).toEqual({
+      ok: true,
+      value: [
+        { id: 1, coverMediaId: 10 },
+        { id: 2, coverMediaId: 11 },
+      ],
+    })
+  })
+
+  it("표지가 없거나 같은 책이 두 번이면 거부한다", () => {
+    expect(parseBookCovers([{ id: 1, coverMediaId: null }])).toEqual({
+      ok: false,
+      message: "1번째 책: 표지 사진을 골라 주세요.",
+    })
+    expect(
+      parseBookCovers([
+        { id: 1, coverMediaId: 10 },
+        { id: 1, coverMediaId: 11 },
+      ]).ok,
+    ).toBe(false)
+    expect(parseBookCovers("x").ok).toBe(false)
+  })
+})
+
+describe("parseNewBooks", () => {
+  it("원장 id·제목(공백 정리)·표지(없어도 됨)를 받는다", () => {
+    expect(
+      parseNewBooks([
+        { tempId: -1, doctorId: 3, title: " 새 책 ", coverMediaId: 20 },
+        { tempId: -2, doctorId: 3, title: "출간 예정 책", coverMediaId: null },
+      ]),
+    ).toEqual({
+      ok: true,
+      value: [
+        { tempId: -1, doctorId: 3, title: "새 책", coverMediaId: 20 },
+        { tempId: -2, doctorId: 3, title: "출간 예정 책" },
+      ],
+    })
+  })
+
+  it("제목이 비거나 원장·임시 id 를 읽지 못하면 거부한다", () => {
+    expect(
+      parseNewBooks([
+        { tempId: -1, doctorId: 3, title: " ", coverMediaId: null },
+      ]),
+    ).toEqual({ ok: false, message: "1번째 새 역서: 제목을 입력해 주세요." })
+    expect(
+      parseNewBooks([
+        { tempId: -1, doctorId: -5, title: "책", coverMediaId: null },
+      ]).ok,
+    ).toBe(false)
+    expect(
+      parseNewBooks([
+        { tempId: 4, doctorId: 3, title: "책", coverMediaId: null },
+      ]).ok,
+    ).toBe(false)
+    expect(parseNewBooks("x").ok).toBe(false)
   })
 })
