@@ -80,6 +80,8 @@ export const StaffMembers: CollectionConfig = {
           options: [
             { label: '진료', value: 'open' },
             { label: '오전만', value: 'morningOnly' },
+            // 사용자 요청 2026-12-15. DB enum 값은 마이그레이션 20261215_*_afternoon_only 가 더한다
+            { label: '오후만', value: 'afternoonOnly' },
             { label: '휴진', value: 'closed' },
           ],
         },

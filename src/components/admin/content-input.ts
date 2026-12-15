@@ -43,7 +43,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const zoneValues: readonly FacilityZone[] = facilityZoneLabels.map(
   ({ zone }) => zone,
 )
-const scheduleStatuses = ["open", "morningOnly", "closed"] as const
+const scheduleStatuses = [
+  "open",
+  "morningOnly",
+  "afternoonOnly",
+  "closed",
+] as const
 type ScheduleStatus = (typeof scheduleStatuses)[number]
 const counselorCategories: readonly CounselorCareerCategory[] =
   counselorCareerGroups.map(({ category }) => category)

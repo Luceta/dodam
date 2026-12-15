@@ -96,6 +96,15 @@ describe("parseDoctors", () => {
     expect(result.ok && result.value[0].name).toBe("원장1")
   })
 
+  it("오후만 진료하는 요일을 받는다", () => {
+    const schedule = week()
+    schedule[1] = { day: "tue", status: "afternoonOnly" }
+    const result = parseDoctors([existing(1, { weeklySchedule: schedule })])
+    expect(result.ok && result.value[0].weeklySchedule[1].status).toBe(
+      "afternoonOnly",
+    )
+  })
+
   it("id 없는 줄은 새 원장: 진료실·한 줄 약력을 받는다", () => {
     const result = parseDoctors([existing(1), fresh()])
     expect(result.ok && result.value[1]).toEqual({

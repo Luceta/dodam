@@ -130,9 +130,10 @@ describe("이름·추가·삭제", () => {
 })
 
 describe("진료 요일", () => {
-  it("진료 → 오전만 → 휴진 → 진료로 한 바퀴", () => {
+  it("진료 → 오전만 → 오후만 → 휴진 → 진료로 한 바퀴", () => {
     expect(nextScheduleStatus("open")).toBe("morningOnly")
-    expect(nextScheduleStatus("morningOnly")).toBe("closed")
+    expect(nextScheduleStatus("morningOnly")).toBe("afternoonOnly")
+    expect(nextScheduleStatus("afternoonOnly")).toBe("closed")
     expect(nextScheduleStatus("closed")).toBe("open")
   })
 
