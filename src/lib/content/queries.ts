@@ -17,6 +17,7 @@ import {
   readClinicInfo,
   readFacilityGallery,
   readFaqs,
+  readHomeHero,
   readIntakeCopy,
   readPublishedNoticeById,
   readPublishedNotices,
@@ -110,6 +111,14 @@ export async function getTreatmentPrograms() {
   return readTreatmentPrograms(await getContentPayload())
 }
 
+/** 홈 첫 화면 제목·설명. 원장·관리자가 관리 화면(/admin/home)에서 고치고, 비어 있으면 코드 기본 문구 */
+export async function getHomeHero() {
+  "use cache"
+  cacheLife("max")
+  cacheTag(contentTags.homeHero)
+  return readHomeHero(await getContentPayload())
+}
+
 /**
  * 초진 접수 문구. 다음 접수 일시·마감 안내문은 intake-settings 에서(직원이 관리자 초진접수 화면에서 고침),
  * 나머지는 코드 데이터에서 읽는다. 저장하면 intake-settings 훅이 태그를 비운다(revalidate.ts).
@@ -142,6 +151,7 @@ export const contentProvider = {
   getClinicInfo,
   getFacilityGallery,
   getTreatmentPrograms,
+  getHomeHero,
   getIntakeCopy,
   getFaqs,
 } satisfies ContentProvider

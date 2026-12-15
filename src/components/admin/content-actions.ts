@@ -16,6 +16,7 @@ import {
   parseDoctors,
   parseFacilityItems,
   parseFaqItems,
+  parseHomeHero,
   parseProgramItems,
   planFaqSave,
   parseDocIds,
@@ -509,6 +510,35 @@ export async function saveFaqs(
     )
   } catch (error) {
     logActionError(auth?.payload, "자주 묻는 질문 저장", error)
+    return { ok: false, message: FAILED }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 홈 첫 화면
+// ---------------------------------------------------------------------------
+
+/** 홈 첫 화면 제목·설명을 저장한다. 문서 하나라 트랜잭션으로 묶지 않는다 */
+export async function saveHomeHero(input: {
+  title: string
+  description: string
+}): Promise<ContentSaveResult> {
+  let auth: Auth | null = null
+  try {
+    auth = await requireScreen("home")
+    if (!auth) return { ok: false, message: DENIED }
+    const parsed = parseHomeHero(input)
+    if (!parsed.ok) return parsed
+    await auth.payload.updateGlobal({
+      slug: "home-hero",
+      data: parsed.value,
+      depth: 0,
+      overrideAccess: false,
+      user: auth.user,
+    })
+    return { ok: true }
+  } catch (error) {
+    logActionError(auth?.payload, "홈 첫 화면 저장", error)
     return { ok: false, message: FAILED }
   }
 }

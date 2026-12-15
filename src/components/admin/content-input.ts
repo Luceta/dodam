@@ -363,6 +363,36 @@ export function mergeCounselorCareers(
 }
 
 // ---------------------------------------------------------------------------
+// 홈 첫 화면: 제목(줄바꿈으로 나눈 최대 3줄)과 설명 한 칸
+// ---------------------------------------------------------------------------
+
+export type HomeHeroInput = {
+  /** 줄마다 앞뒤 공백을 지우고 빈 줄을 뺀 뒤 "\n" 으로 다시 이은 제목 */
+  title: string
+  description: string
+}
+
+const HOME_TITLE_MAX_LINES = 3
+
+/** 제목·설명은 비우면 거부한다. 제목이 세 줄을 넘으면 첫 화면 모양이 깨져 거부한다 */
+export function parseHomeHero(input: unknown): Parsed<HomeHeroInput> {
+  if (!isRecord(input)) return fail("홈 첫 화면 내용을 읽지 못했습니다.")
+  const title = trimmed(input.title)
+  const description = trimmed(input.description)
+  if (title == null || description == null)
+    return fail("홈 첫 화면 내용을 읽지 못했습니다.")
+  const lines = title
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  if (lines.length === 0) return fail("제목을 입력해 주세요.")
+  if (lines.length > HOME_TITLE_MAX_LINES)
+    return fail("제목은 세 줄까지 쓸 수 있습니다.")
+  if (!description) return fail("설명을 입력해 주세요.")
+  return { ok: true, value: { title: lines.join("\n"), description } }
+}
+
+// ---------------------------------------------------------------------------
 // 치료 프로그램: 목록 통째로. 프로그램을 더하거나 빼지 않고 사진·이름·설명·"이런 분께"만 고친다
 // ---------------------------------------------------------------------------
 

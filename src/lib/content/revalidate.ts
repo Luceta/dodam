@@ -28,6 +28,7 @@ export const slugTags = {
   "clinic-info": contentTags.clinicInfo,
   "facility-gallery": contentTags.facilityGallery,
   "treatment-programs": contentTags.treatmentPrograms,
+  "home-hero": contentTags.homeHero,
   // 다음 접수 일시·마감 안내문(getIntakeCopy). 접수 열림·마감(isOpen)은 캐시하지 않아 상관없다
   "intake-settings": contentTags.intakeCopy,
 } as const satisfies Record<string, ContentTag>
@@ -39,6 +40,7 @@ export type ContentCollectionSlug = Exclude<
   | "clinic-info"
   | "facility-gallery"
   | "treatment-programs"
+  | "home-hero"
   | "intake-settings"
 >
 export type ContentGlobalSlug = Exclude<ContentSlug, ContentCollectionSlug>

@@ -12,6 +12,7 @@ export const contentTags = {
   clinicInfo: "content:clinic-info",
   facilityGallery: "content:facility-gallery",
   treatmentPrograms: "content:treatment-programs",
+  homeHero: "content:home-hero",
   intakeCopy: "content:intake-copy",
   faqs: "content:faqs",
 } as const

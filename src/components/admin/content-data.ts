@@ -5,6 +5,7 @@ import type { Payload, PayloadRequest } from "payload"
 import {
   toFacilityGallery,
   toFaq,
+  toHomeHero,
   toStaffMember,
   toTreatmentPrograms,
 } from "@/lib/content/payload-source"
@@ -18,6 +19,7 @@ import {
   type AdminDoctor,
   type AdminFacilityZone,
   type AdminFaq,
+  type AdminHomeHero,
   type AdminProgram,
 } from "./content-types"
 
@@ -181,4 +183,19 @@ export async function loadAdminFaqs(
     answer: faq.answer,
     isOpen: index === 0,
   }))
+}
+
+/** 지금 공개 화면에 보이는 문구를 그대로 보여 준다(DB 가 비었으면 코드 기본 문구, toHomeHero) */
+export async function loadAdminHomeHero(
+  payload: Payload,
+  user: User,
+): Promise<AdminHomeHero> {
+  const doc = (await payload.findGlobal({
+    slug: "home-hero",
+    depth: 0,
+    overrideAccess: false,
+    user,
+  })) as unknown as Doc
+  const hero = toHomeHero(doc)
+  return { title: hero.titleLines.join("\n"), description: hero.description }
 }
