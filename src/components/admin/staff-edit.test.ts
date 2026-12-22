@@ -11,6 +11,7 @@ import {
   dropBlankCareerLines,
   focusAfterCareerRemove,
   focusAfterPersonRemove,
+  hasCareerLines,
   newCounselor,
   newDoctor,
   nextScheduleStatus,
@@ -180,6 +181,19 @@ describe("진료 요일", () => {
 
 describe("상담진", () => {
   const start = () => toEditableCounselors([counselor(1), counselor(2)])
+
+  it('약력은 내용 있는 줄이 하나라도 있어야 있다고 본다(없으면 "약력 추가" 버튼)', () => {
+    const group = (contents: string[]) => ({
+      category: "career" as const,
+      label: "경력",
+      lines: contents.map((content, index) => ({ key: `k${index}`, content })),
+    })
+    expect(hasCareerLines({ careerGroups: [] })).toBe(false)
+    expect(hasCareerLines({ careerGroups: [group(["", "  "])] })).toBe(false)
+    expect(hasCareerLines({ careerGroups: [group([]), group(["상담"])] })).toBe(
+      true,
+    )
+  })
 
   it("약력 줄마다 서로 다른 임시 키를 붙인다", () => {
     const [first] = start()

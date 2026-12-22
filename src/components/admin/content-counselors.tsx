@@ -30,6 +30,7 @@ import {
   dropBlankCareerLines,
   focusAfterCareerRemove,
   focusAfterPersonRemove,
+  hasCareerLines,
   isNewPerson,
   newCounselor,
   removeCareerLine,
@@ -410,11 +411,12 @@ function AdminContentCounselors({
                       type="button"
                       variant="outline"
                       aria-expanded={false}
-                      aria-label={`${heading} 약력 고치기`}
+                      aria-label={`${heading} ${hasCareerLines(counselor) ? "약력 고치기" : "약력 추가"}`}
                       disabled={busy}
                       onClick={() => toggleCareers(counselor.id)}
                     >
-                      약력 고치기
+                      {/* 약력이 없으면 "약력 추가", 있으면 "약력 고치기"(사용자 요청 2026-12-22) */}
+                      {hasCareerLines(counselor) ? "약력 고치기" : "약력 추가"}
                     </Button>
                   </div>
                 )}
