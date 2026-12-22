@@ -7,6 +7,7 @@ import {
   checkFacilityPhotoInput,
   focusAfterRemove,
   placeBelow,
+  placeBelowRight,
   removeFacilityPhoto,
   toFacilityGalleryItems,
 } from "./facility-gallery-edit"
@@ -126,5 +127,29 @@ describe("placeBelow", () => {
     expect(
       placeBelow({ left: 250, right: 386 }, { left: 100, right: 386 }, 256),
     ).toEqual({ left: -150, width: 286 })
+  })
+})
+
+describe("placeBelowRight", () => {
+  const bounds = { left: 0, right: 1000 }
+
+  it("창 오른쪽 끝을 버튼 오른쪽 끝에 맞춘다", () => {
+    expect(placeBelowRight({ left: 500, right: 544 }, bounds, 288)).toEqual({
+      left: 544 - 288 - 500,
+      width: 288,
+    })
+  })
+
+  it("구역 왼쪽을 넘으면 넘는 만큼만 오른쪽으로 민다", () => {
+    expect(placeBelowRight({ left: 100, right: 144 }, bounds, 288)).toEqual({
+      left: -100,
+      width: 288,
+    })
+  })
+
+  it("구역이 창보다 좁으면 구역 폭 전체로 둔다", () => {
+    expect(
+      placeBelowRight({ left: 200, right: 244 }, { left: 16, right: 280 }, 288),
+    ).toEqual({ left: -184, width: 264 })
   })
 })

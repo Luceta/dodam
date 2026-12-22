@@ -109,3 +109,25 @@ export function placeBelow(
     width: popupWidth,
   }
 }
+
+/**
+ * 오른쪽 위 × 같은 작은 버튼 바로 아래에 둘 확인 창의 가로 자리(의료진 역서 ×).
+ * - 창 오른쪽 끝을 버튼 오른쪽 끝에 맞추고, 구역 왼쪽 끝을 넘으면 넘는 만큼만 오른쪽으로 민다.
+ * - 구역이 창보다 좁으면(좁은 화면) 구역 폭 전체로 둔다.
+ * anchor·bounds 는 같은 기준(화면)의 가로 좌표이고, left 는 버튼 왼쪽 끝 기준 이동 값이다
+ */
+export function placeBelowRight(
+  anchor: { left: number; right: number },
+  bounds: { left: number; right: number },
+  popupWidth: number,
+): BelowPlacement {
+  const boundsWidth = bounds.right - bounds.left
+  if (boundsWidth <= popupWidth) {
+    return { left: bounds.left - anchor.left, width: boundsWidth }
+  }
+  const left = Math.min(
+    Math.max(anchor.right - popupWidth, bounds.left),
+    bounds.right - popupWidth,
+  )
+  return { left: left - anchor.left, width: popupWidth }
+}

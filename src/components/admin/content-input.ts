@@ -585,6 +585,52 @@ export function parseNewBooks(input: unknown): Parsed<NewBookInput[]> {
   return { ok: true, value: items }
 }
 
+export type BookRemovalInput = {
+  /** 지울 책(books) id */
+  id: number
+  /** 그 책을 지운 원장 줄의 원장(staff-members) id */
+  doctorId: number
+}
+
+/** 의료진 화면에서 원장 줄의 역서 ×로 뺀 책. 같은 책·같은 원장이 두 번 오면 거부한다 */
+export function parseBookRemovals(input: unknown): Parsed<BookRemovalInput[]> {
+  if (!Array.isArray(input)) return fail("지운 역서를 읽지 못했습니다.")
+  const items: BookRemovalInput[] = []
+  const seen = new Set<string>()
+  for (const [index, raw] of input.entries()) {
+    if (!isRecord(raw) || !isDocId(raw.id) || !isDocId(raw.doctorId))
+      return fail(`${index + 1}번째 지운 역서를 읽지 못했습니다.`)
+    const key = `${raw.id}:${raw.doctorId}`
+    if (seen.has(key)) return fail("같은 역서를 두 번 지웠습니다.")
+    seen.add(key)
+    items.push({ id: raw.id, doctorId: raw.doctorId })
+  }
+  return { ok: true, value: items }
+}
+
+/** 원장 줄에서 역서를 지웠을 때 그 책에 할 일 */
+export type BookRemovalPlan =
+  | { kind: "delete" }
+  | { kind: "unlink"; translatorIds: number[] }
+  | { kind: "skip" }
+
+/**
+ * 저장할 때 DB 의 지금 번역자 목록을 보고 정한다(화면을 연 뒤 다른 곳에서 바뀌었을 수 있다).
+ * - 그 원장 혼자 번역한 책: 책을 지운다
+ * - 함께 번역한 책: 그 원장만 번역자에서 빼고 책은 다른 원장에게 남긴다(잠정 기본값, 사용자 확인 필요)
+ * - 이미 그 원장이 번역자가 아니면(다른 곳에서 바뀜) 아무것도 하지 않는다
+ */
+export function planBookRemoval(
+  translatorIds: readonly number[],
+  doctorId: number,
+): BookRemovalPlan {
+  if (!translatorIds.includes(doctorId)) return { kind: "skip" }
+  const rest = translatorIds.filter((id) => id !== doctorId)
+  return rest.length === 0
+    ? { kind: "delete" }
+    : { kind: "unlink", translatorIds: rest }
+}
+
 // ---------------------------------------------------------------------------
 // 자주 묻는 질문: 목록 통째로. 목록 순서가 표시 순서다
 // ---------------------------------------------------------------------------

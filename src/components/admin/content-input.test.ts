@@ -18,6 +18,8 @@ import {
   parseFaqItems,
   parseHomeHero,
   parseNewBooks,
+  parseBookRemovals,
+  planBookRemoval,
   parseProgramItems,
   planBannerSave,
   planFaqSave,
@@ -705,6 +707,24 @@ describe("parseNewBooks", () => {
     })
   })
 
+  it("역서가 이미 있는 원장 여럿의 새 책이 섞여도 보낸 순서 그대로 받는다", () => {
+    // 저장은 이 순서대로 order 맨 뒤에 하나씩 붙이고, 이미 있는 책은 건드리지 않는다(content-actions.ts saveBooks)
+    expect(
+      parseNewBooks([
+        { tempId: -1, doctorId: 3, title: "둘째 책", coverMediaId: null },
+        { tempId: -2, doctorId: 5, title: "다른 원장 책", coverMediaId: 21 },
+        { tempId: -3, doctorId: 3, title: "셋째 책", coverMediaId: null },
+      ]),
+    ).toEqual({
+      ok: true,
+      value: [
+        { tempId: -1, doctorId: 3, title: "둘째 책" },
+        { tempId: -2, doctorId: 5, title: "다른 원장 책", coverMediaId: 21 },
+        { tempId: -3, doctorId: 3, title: "셋째 책" },
+      ],
+    })
+  })
+
   it("제목이 비거나 원장·임시 id 를 읽지 못하면 거부한다", () => {
     expect(
       parseNewBooks([
@@ -722,5 +742,66 @@ describe("parseNewBooks", () => {
       ]).ok,
     ).toBe(false)
     expect(parseNewBooks("x").ok).toBe(false)
+  })
+})
+
+describe("parseBookRemovals", () => {
+  it("책 id·원장 id 짝을 받는다. 같은 책도 원장이 다르면 받는다", () => {
+    expect(
+      parseBookRemovals([
+        { id: 7, doctorId: 3 },
+        { id: 7, doctorId: 5 },
+      ]),
+    ).toEqual({
+      ok: true,
+      value: [
+        { id: 7, doctorId: 3 },
+        { id: 7, doctorId: 5 },
+      ],
+    })
+    expect(parseBookRemovals([])).toEqual({ ok: true, value: [] })
+  })
+
+  it("문서 id 가 아니거나 같은 짝이 두 번이면 거부한다", () => {
+    expect(parseBookRemovals([{ id: -1, doctorId: 3 }]).ok).toBe(false)
+    expect(parseBookRemovals([{ id: 7, doctorId: "3" }]).ok).toBe(false)
+    expect(parseBookRemovals([{ id: 7 }]).ok).toBe(false)
+    expect(
+      parseBookRemovals([
+        { id: 7, doctorId: 3 },
+        { id: 7, doctorId: 3 },
+      ]),
+    ).toEqual({ ok: false, message: "같은 역서를 두 번 지웠습니다." })
+    expect(parseBookRemovals("x").ok).toBe(false)
+  })
+})
+
+describe("planBookRemoval", () => {
+  it("그 원장 혼자 번역한 책은 지운다", () => {
+    expect(planBookRemoval([3], 3)).toEqual({ kind: "delete" })
+  })
+
+  it("함께 번역한 책은 그 원장만 번역자에서 빼고 남긴다", () => {
+    expect(planBookRemoval([3, 5], 3)).toEqual({
+      kind: "unlink",
+      translatorIds: [5],
+    })
+    expect(planBookRemoval([5, 3, 8], 3)).toEqual({
+      kind: "unlink",
+      translatorIds: [5, 8],
+    })
+  })
+
+  it("두 원장이 같은 책을 모두 빼면 앞은 번역자에서 빼고 뒤는 지운다(저장 순서대로 다시 읽음)", () => {
+    const first = planBookRemoval([3, 5], 3)
+    expect(first).toEqual({ kind: "unlink", translatorIds: [5] })
+    expect(
+      planBookRemoval(first.kind === "unlink" ? first.translatorIds : [], 5),
+    ).toEqual({ kind: "delete" })
+  })
+
+  it("이미 번역자가 아니면(다른 곳에서 바뀜) 아무것도 하지 않는다", () => {
+    expect(planBookRemoval([5], 3)).toEqual({ kind: "skip" })
+    expect(planBookRemoval([], 3)).toEqual({ kind: "skip" })
   })
 })
