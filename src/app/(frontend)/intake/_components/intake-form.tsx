@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { startTransition, useId, type FormEvent } from "react";
 
 import { Button } from "@/components/site/button";
 import { SiteCard } from "@/components/site/card";
@@ -137,6 +137,16 @@ function IntakeForm({
     draft?.residentIdFront7 ??
     values?.residentIdFront7?.replace(/\D/g, "").slice(0, 6);
   // 규칙 문구는 잠정(확인 필요 12번, 사용자 요청으로 작성 2026-11-06). 검증은 길이만 본다(validate.ts)
+  // <form action> 은 제출이 끝나면 React 가 폼을 초기화한다. 그러면 비밀번호 칸이 비고, 동의 체크는 화면에는
+  // 체크로 남지만 실제 보내는 값은 꺼져 오류를 고쳐 다시 올려도 "동의해 주세요"가 반복된다(사용자 제보 2026-12-22).
+  // 그래서 자바스크립트가 있으면 직접 보내 초기화를 막는다. action 은 자바스크립트가 없을 때를 위해 그대로 둔다
+  function submitWithoutReset(event: FormEvent<HTMLFormElement>) {
+    if (!action) return;
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    startTransition(() => action(data));
+  }
+
   const passwordHint = `내 글을 다시 보거나 고칠 때 씁니다. 회원가입은 없습니다. ${PASSWORD_MIN_LENGTH}자 이상이면 숫자·글자·기호 모두 쓸 수 있습니다.`;
 
   return (
@@ -149,6 +159,7 @@ function IntakeForm({
         aria-label={isEdit ? "초진 접수 글 수정" : "초진 접수 글쓰기"}
         className="mt-6 flex flex-col gap-6"
         action={action}
+        onSubmit={submitWithoutReset}
         noValidate
       >
         {publicId ? (
