@@ -1,7 +1,6 @@
 import type { CareerCategory, FacilityZone } from "@/lib/content/types"
 
 import {
-  clinicRooms,
   counselorCareerGroups,
   facilityZoneLabels,
   workdays,
@@ -171,7 +170,7 @@ export type DoctorInput = {
   /** 기존 원장이면 문서 id. 새 원장이면 없다 */
   id?: number
   name: string
-  /** 새 원장만. 1·2·3 중 하나 */
+  /** 새 원장만. 1 이상의 정수 */
   roomNumber?: number
   /** 새 원장만 */
   summary?: string
@@ -182,7 +181,7 @@ export type DoctorInput = {
 /**
  * 진료 요일은 월~토가 한 번씩 모두 있어야 한다. 저장은 월→토 순서로 한다.
  * 원장은 한 명 이상 남아야 한다(0명이면 의료진 화면·홈 의료진·희망 의사 선택이 모두 빈다).
- * 새 원장의 진료실은 1·2·3 중 하나다. 진료실이 겹치는지는 DB 의 기존 원장과 함께 checkDoctorRooms 가 본다
+ * 새 원장의 진료실은 1 이상의 정수다(원장 수는 정해 두지 않는다). 진료실이 겹치는지는 DB 의 기존 원장과 함께 checkDoctorRooms 가 본다
  */
 export function parseDoctors(input: unknown): Parsed<DoctorInput[]> {
   if (!Array.isArray(input) || input.length === 0)
@@ -198,10 +197,7 @@ export function parseDoctors(input: unknown): Parsed<DoctorInput[]> {
     let fields: Pick<DoctorInput, "roomNumber" | "summary"> = {}
     if (id === undefined) {
       const room = raw.roomNumber
-      if (
-        typeof room !== "number" ||
-        !(clinicRooms as readonly number[]).includes(room)
-      )
+      if (typeof room !== "number" || !Number.isInteger(room) || room < 1)
         return fail(`${at}: 진료실을 골라 주세요.`)
       const summary = trimmed(raw.summary)
       if (!summary) return fail(`${at}: 한 줄 약력을 입력해 주세요.`)

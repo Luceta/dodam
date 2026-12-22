@@ -20,12 +20,7 @@ import {
   usePendingFocus,
 } from "./content-save"
 import { ContentHeader, PersonRow } from "./content-shared"
-import {
-  clinicRooms,
-  type AdminBook,
-  type AdminDoctor,
-  type Workday,
-} from "./content-types"
+import { type AdminBook, type AdminDoctor, type Workday } from "./content-types"
 import { PersonRemoveButton } from "./person-remove"
 import { PhotoChangeButton, usePhotoChange } from "./photo-change"
 import {
@@ -35,13 +30,13 @@ import {
   focusAfterPersonRemove,
   isNewPerson,
   newDoctor,
+  nextRoomNumber,
   removePerson,
   renamePerson,
   replacePhoto,
   setDoctorFields,
   staffPhotoAlt,
   toDoctorSaveInput,
-  vacantRooms,
 } from "./staff-edit"
 
 // 2차 어드민 의료진 관리(PRD 17-1 의료진 관리, 어드민 와이어프레임 버전 8 #doctors).
@@ -122,7 +117,6 @@ function AdminContentDoctors({
   const focusLater = usePendingFocus(busy)
   // 새 원장의 임시 id(-1, -2, …). 저장하면 서버가 만든 id 로 바뀐다
   const nextNewId = useRef(0)
-  const vacant = vacantRooms(doctors)
 
   function edit(change: (current: readonly AdminDoctor[]) => AdminDoctor[]) {
     setDoctors(change)
@@ -136,7 +130,7 @@ function AdminContentDoctors({
   function addDoctor() {
     nextNewId.current -= 1
     const id = nextNewId.current
-    edit((current) => [...current, newDoctor(id, vacant[0] ?? null)])
+    edit((current) => [...current, newDoctor(id, nextRoomNumber(current))])
     // 새 줄을 화면에 보이게 하고 이름 칸에 포커스를 둔다
     focusLater(() => {
       const input = document.getElementById(fieldId(id, "name"))
@@ -252,17 +246,12 @@ function AdminContentDoctors({
         title="의료진"
         actions={
           <>
-            {/* 진료실 1·2·3이 모두 차 있으면 누를 수 없다. 원장이 바뀌면 이름·사진을 고치거나, 지운 뒤 추가한다 */}
+            {/* 원장 수는 정해 두지 않는다. 상담진처럼 언제든 추가한다(사용자 요청 2026-12-22) */}
             <Button
               ref={addButton}
               type="button"
               variant="outline"
-              disabled={busy || vacant.length === 0}
-              title={
-                vacant.length === 0
-                  ? "진료실 1·2·3에 모두 원장이 있습니다"
-                  : undefined
-              }
+              disabled={busy}
               onClick={addDoctor}
             >
               + 원장 추가
@@ -352,10 +341,6 @@ function AdminContentDoctors({
                 {isNew ? (
                   <NewDoctorFields
                     doctor={doctor}
-                    rooms={clinicRooms.filter(
-                      (room) =>
-                        room === doctor.roomNumber || vacant.includes(room),
-                    )}
                     saving={saving}
                     onChange={(fields) =>
                       edit((current) =>
@@ -562,53 +547,25 @@ function DoctorBooks({
 }
 
 /** 원장별 입력 칸 id. 새 원장은 음수 id 라 "doctor-new1-name"처럼 적는다 */
-function fieldId(id: number, field: "name" | "room" | "summary"): string {
+function fieldId(id: number, field: "name" | "summary"): string {
   return `doctor-${id < 0 ? `new${-id}` : id}-${field}`
 }
 
-// 새 원장만: 진료실(비어 있는 진료실 중 하나)과 한 줄 약력(홈·의료진 카드에 보인다)
+// 새 원장만: 진료실 번호(추가할 때 자동으로 정해져 보여 주기만 한다)와 한 줄 약력(홈·의료진 카드에 보인다)
 function NewDoctorFields({
   doctor,
-  rooms,
   saving,
   onChange,
 }: {
   doctor: AdminDoctor
-  /** 고를 수 있는 진료실: 비어 있는 진료실 + 지금 고른 진료실 */
-  rooms: readonly number[]
   saving: boolean
-  onChange: (fields: { roomNumber?: number; summary?: string }) => void
+  onChange: (fields: { summary?: string }) => void
 }) {
-  const roomName = fieldId(doctor.id, "room")
   return (
     <>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-label font-medium text-foreground">
-          진료실
-          <span aria-hidden className="ml-1 text-brand-accent-text">
-            *
-          </span>
-        </legend>
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
-          {rooms.map((room) => (
-            <label
-              key={room}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-body text-foreground"
-            >
-              <input
-                type="radio"
-                name={roomName}
-                value={room}
-                checked={doctor.roomNumber === room}
-                disabled={saving}
-                onChange={() => onChange({ roomNumber: room })}
-                className="size-5 accent-primary"
-              />
-              {room}진료실
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <p className="text-label text-muted-foreground">
+        진료실: {doctor.roomNumber}진료실 (자동으로 정해집니다)
+      </p>
       <FormField
         id={fieldId(doctor.id, "summary")}
         label="한 줄 약력"

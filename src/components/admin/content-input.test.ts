@@ -114,6 +114,9 @@ describe("parseDoctors", () => {
       photoMediaId: 9,
       weeklySchedule: week().map(({ day }) => ({ day, status: "open" })),
     })
+    // 4번째 진료실도 받는다(원장 수 제한 없음)
+    const fourth = parseDoctors([existing(1), fresh({ roomNumber: 4 })])
+    expect(fourth.ok && fourth.value[1]).toMatchObject({ roomNumber: 4 })
     // 기존 원장은 진료실·약력을 받지 않는다(보내도 무시)
     const kept = parseDoctors([existing(1, { roomNumber: 3, summary: "x" })])
     expect(kept.ok && kept.value[0]).not.toHaveProperty("roomNumber")
@@ -124,7 +127,8 @@ describe("parseDoctors", () => {
     ["이름 없음", [existing(1, { name: "  " })]],
     ["사진 없음", [existing(1, { photoMediaId: null })]],
     ["새 원장 진료실 없음", [fresh({ roomNumber: undefined })]],
-    ["새 원장 진료실 4", [fresh({ roomNumber: 4 })]],
+    ["새 원장 진료실 0", [fresh({ roomNumber: 0 })]],
+    ["새 원장 진료실 소수", [fresh({ roomNumber: 1.5 })]],
     ["새 원장 진료실 문자열", [fresh({ roomNumber: "2" })]],
     ["새 원장 약력 없음", [fresh({ summary: " " })]],
     ["id 꼴이 아님", [existing(-1)]],

@@ -1,7 +1,6 @@
 import type { StaticImage, WeeklyScheduleStatus } from "@/lib/content/types"
 
 import {
-  clinicRooms,
   counselorCareerGroups,
   NEW_DOCTOR_TITLE,
   workdayLabels,
@@ -149,14 +148,16 @@ export function cycleDoctorDay(
   )
 }
 
-/** 원장이 없는 진료실(1·2·3 중). 새 원장은 이 중 하나를 고른다 */
-export function vacantRooms(doctors: readonly AdminDoctor[]): number[] {
-  const taken = new Set(doctors.map(({ roomNumber }) => roomNumber))
-  return clinicRooms.filter((room) => !taken.has(room))
+/**
+ * 새 원장의 진료실 번호: 지금 화면의 원장 번호 중 가장 큰 값 + 1(원장 수는 정해 두지 않는다, 사용자 요청 2026-12-22).
+ * 빈 번호를 다시 쓰지 않아 지운 원장 앞으로 남은 접수 글의 희망 의사가 새 원장 이름으로 보이는 일을 줄인다
+ */
+export function nextRoomNumber(doctors: readonly AdminDoctor[]): number {
+  return Math.max(0, ...doctors.map(({ roomNumber }) => roomNumber ?? 0)) + 1
 }
 
 /**
- * "+ 원장 추가"로 만드는 빈 원장. 진료실은 비어 있는 첫 진료실을 미리 고르고(하나뿐이면 고를 일이 없다),
+ * "+ 원장 추가"로 만드는 빈 원장. 진료실 번호는 nextRoomNumber 로 정해 받고,
  * 진료 요일은 모두 "진료"로 둔다(요일 버튼은 진료 → 오전만 → 휴진 순서라 진료 요일이 많으면 누를 일이 적다)
  */
 export function newDoctor(id: number, roomNumber: number | null): AdminDoctor {

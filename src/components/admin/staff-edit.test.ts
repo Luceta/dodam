@@ -22,10 +22,10 @@ import {
   staffPhotoAlt,
   toCounselorSaveInput,
   toDoctorSaveInput,
+  nextRoomNumber,
   toEditableCounselors,
   toggleCareerOpen,
   toggleCounselingDay,
-  vacantRooms,
 } from "./staff-edit"
 
 const doctor = (id: number, photoMediaId: number | null): AdminDoctor => ({
@@ -102,9 +102,11 @@ describe("이름·추가·삭제", () => {
     expect(next[0]).toBe(doctors[0])
   })
 
-  it("빈 진료실은 1·2·3 중 원장이 없는 곳", () => {
-    expect(vacantRooms([doctor(1, 4), doctor(3, 5)])).toEqual([2])
-    expect(vacantRooms([doctor(1, 4), doctor(2, 5), doctor(3, 6)])).toEqual([])
+  it("새 원장 진료실은 가장 큰 번호 + 1(원장 수 제한 없음, 빈 번호는 다시 쓰지 않음)", () => {
+    expect(nextRoomNumber([])).toBe(1)
+    expect(nextRoomNumber([doctor(1, 4), doctor(2, 5), doctor(3, 6)])).toBe(4)
+    expect(nextRoomNumber([doctor(1, 4), doctor(3, 5)])).toBe(4)
+    expect(nextRoomNumber([doctor(1, 4), newDoctor(-1, 4)])).toBe(5)
   })
 
   it("새 원장은 진료 요일 모두 진료, 사진 없음", () => {
