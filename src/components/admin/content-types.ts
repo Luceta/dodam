@@ -72,10 +72,6 @@ export type AdminScheduleDay = {
   status: WeeklyScheduleStatus
 }
 
-// 진료실은 1·2·3 세 곳으로 고정이다(사용자 확인 2026-11-14). 원장이 바뀌어도 진료실 번호는 그대로이고,
-// 초진 접수 글의 희망 의사도 진료실 번호로 저장한다. 새 원장은 비어 있는 진료실 하나를 골라 들어간다
-export const clinicRooms = [1, 2, 3] as const
-
 /** 새로 추가하는 원장의 직함 */
 export const NEW_DOCTOR_TITLE = "원장"
 
@@ -85,7 +81,7 @@ export type AdminDoctor = {
   name: string
   /** 직함. 예: "원장" */
   title: string
-  /** 진료실 번호(1·2·3). 새로 추가할 때 비어 있는 진료실을 고르기 전에는 null */
+  /** 진료실 번호(1부터). 초진 접수 글의 희망 의사도 이 번호로 저장한다. 새 원장은 추가할 때 다음 번호를 받는다 */
   roomNumber: number | null
   /** 한 줄 약력(홈·의료진 카드에 보인다). 새로 추가할 때만 화면에서 입력한다 */
   summary: string
