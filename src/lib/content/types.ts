@@ -96,6 +96,13 @@ export type StaffMember = {
   careers: readonly StaffCareer[]
   /** 원장별 진료 요일. 값은 확인 필요 24번 */
   weeklySchedule?: readonly StaffWeeklySchedule[]
+  /**
+   * 진료실별 초진 접수 마감(원장, 사용자 결정 2026-12-22). true 면 환자 글쓰기에서 이 진료실을 고를 수 없다.
+   * 1차 코드 데이터·상담진에는 없다(없으면 마감 아님)
+   */
+  intakeClosed?: boolean
+  /** 마감 안내 문구(여러 줄). 비어 있으면 안내창은 "{n}진료실 접수가 마감되었습니다." 한 줄 */
+  intakeClosedNotice?: string
   order: number
   isVisible: boolean
   // 의료진 상세의 인사말·대표 자격은 와이어프레임에만 있고 원문이 없다.

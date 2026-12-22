@@ -1,0 +1,156 @@
+"use client";
+
+import { useRef, useState, type ChangeEvent, type MouseEvent } from "react";
+
+import { FieldError } from "@/components/site/form-field";
+import { StatusIndicator } from "@/components/site/status-indicator";
+import { cn } from "@/lib/utils";
+
+import { RoomClosedDialog } from "./room-closed-dialog";
+
+/** 희망 의사 선택지 하나. 상관없음은 room·closed 가 없다 */
+type DoctorChoiceOption = {
+  value: string;
+  /** 예: "1진료실" */
+  room?: string;
+  /** 예: "임미정 원장님", "상관없음" */
+  name: string;
+  /** 진료실별 접수 마감(사용자 결정 2026-12-22) */
+  closed?: boolean;
+  /** 마감 안내창 문구(room-closing.ts roomClosedNotice) */
+  notice?: string;
+};
+
+// 글쓰기 폼(intake-form.tsx)의 "희망하는 의사 선생님" 묶음. 마감 진료실을 막고 안내창을 띄우려고 상태가 필요해 따로 뺐다
+// (IntakeForm 은 서버 화면에서도 그려진다). 시안 dev/room-closed-preview (a) 모양:
+// - 열린 선택지: 위 줄 진료실(작고 옅게) + 아래 줄 이름
+// - 마감 선택지: 라디오만 흐리게(비활성 컨트롤은 WCAG 1.4.11 대비 예외), 이름 줄은 보조 글자색,
+//   진료실 줄 옆에 색 점 + "접수 마감"(색만으로 알리지 않는다). 흐림(opacity)으로 글자 대비를 깎지 않는다
+// 마감 라디오는 disabled 가 아니라 aria-disabled 다: disabled 면 눌러도 아무 일이 없어 안내창을 띄울 수 없다.
+// 누르거나(클릭·스페이스) 방향키로 옮겨 가면 고르지 않고(이전 선택 유지) 안내창을 연다. 안내창을 닫으면 그 라디오로 포커스가 돌아온다.
+// 수정 화면에서 이미 그 진료실로 저장된 글(keepValue)은 마감 표시는 보이되 그대로 둘 수 있다(서버 검증도 같은 규칙, validate.ts keepRoom).
+// 라디오는 지금처럼 제어하지 않는다(폼 값은 FormData 로 읽는다).
+function DoctorChoice({
+  options,
+  checkedValue,
+  keepValue,
+  closedLabel = "접수 마감",
+  error,
+  errorId,
+}: {
+  options: readonly DoctorChoiceOption[];
+  /** 처음에 고른 값. 없으면 아무것도 고르지 않은 채로 둔다(새 글 첫 화면) */
+  checkedValue?: string;
+  /** 마감이어도 고를 수 있는 값(수정 때 저장된 진료실) */
+  keepValue?: string;
+  closedLabel?: string;
+  error?: string;
+  errorId: string;
+}) {
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [notice, setNotice] = useState("");
+  // 마지막으로 고른(막히지 않은) 값. 방향키로 마감 진료실에 닿으면 이 값으로 되돌린다
+  const lastValue = useRef(checkedValue);
+  const fieldsetRef = useRef<HTMLFieldSetElement>(null);
+
+  const isBlocked = (option: DoctorChoiceOption) =>
+    option.closed === true && option.value !== keepValue;
+
+  function openNotice(option: DoctorChoiceOption) {
+    setNotice(option.notice ?? "");
+    setDialogOpen(true);
+  }
+
+  // 클릭·스페이스: 기본 동작을 막으면 브라우저가 선택을 이전 상태로 되돌리고 change 도 일어나지 않는다
+  function onClick(
+    event: MouseEvent<HTMLInputElement>,
+    option: DoctorChoiceOption,
+  ) {
+    if (!isBlocked(option)) return;
+    event.preventDefault();
+    openNotice(option);
+  }
+
+  // 방향키로 옮기면 click 없이 바로 change 가 오는 브라우저가 있다. 그때는 직접 이전 선택으로 되돌린다
+  function onChange(
+    event: ChangeEvent<HTMLInputElement>,
+    option: DoctorChoiceOption,
+  ) {
+    if (!isBlocked(option)) {
+      lastValue.current = option.value;
+      return;
+    }
+    event.currentTarget.checked = false;
+    const previous = fieldsetRef.current?.querySelector<HTMLInputElement>(
+      `input[type="radio"][value="${lastValue.current}"]`,
+    );
+    if (previous) previous.checked = true;
+    openNotice(option);
+  }
+
+  return (
+    <fieldset ref={fieldsetRef} className="flex flex-col gap-1">
+      <legend className="text-label font-medium text-foreground">
+        희망하는 의사 선생님 <span className="text-muted-foreground">선택</span>
+      </legend>
+      <div className="mt-1 grid sm:grid-cols-2 lg:grid-cols-4">
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className="flex min-h-11 items-center gap-3 py-1 text-body text-foreground"
+          >
+            <input
+              type="radio"
+              name="preferredDoctor"
+              value={option.value}
+              defaultChecked={option.value === checkedValue}
+              aria-disabled={isBlocked(option) || undefined}
+              // 서버가 거절하면(마감된 진료실 등) 오류 문구를 이 묶음의 설명으로 읽는다
+              aria-describedby={error ? errorId : undefined}
+              onClick={(event) => onClick(event, option)}
+              onChange={(event) => onChange(event, option)}
+              className={cn(
+                "size-5 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring",
+                option.closed && "opacity-50",
+              )}
+            />
+            {/* 진료실 줄(작고 옅게) 위에 이름 줄. 의료진 카드와 같은 결.
+                label 안이라 접근 가능한 이름은 "1진료실 임미정 원장님"(마감이면 "1진료실 접수 마감 임미정 원장님")으로 이어 읽힌다 */}
+            <span className="flex min-w-0 flex-col">
+              {option.room ? (
+                <span className="flex flex-wrap items-center gap-x-2 text-label text-muted-foreground">
+                  {option.room}
+                  {option.closed ? (
+                    <>
+                      {" "}
+                      <StatusIndicator
+                        tone="closed"
+                        className="text-caption font-medium text-brand-accent-text"
+                      >
+                        {closedLabel}
+                      </StatusIndicator>
+                    </>
+                  ) : null}
+                </span>
+              ) : null}
+              {/* 이름 계산에서 두 줄이 붙어 읽히지 않게 띄어쓰기를 둔다(flex 안이라 화면엔 영향 없음) */}
+              {option.room ? " " : null}
+              <span className={cn(option.closed && "text-muted-foreground")}>
+                {option.name}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {error ? <FieldError id={errorId}>{error}</FieldError> : null}
+      <RoomClosedDialog
+        open={dialogOpen}
+        notice={notice}
+        onOpenChange={setDialogOpen}
+      />
+    </fieldset>
+  );
+}
+
+export { DoctorChoice };
+export type { DoctorChoiceOption };
