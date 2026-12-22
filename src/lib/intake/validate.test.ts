@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   draftFromForm,
+  INTAKE_TITLE,
   isValidPhone,
   normalizeBirthDate,
   validateIntakeForm,
@@ -17,7 +18,6 @@ const form = (values: Record<string, string>) => {
 }
 
 const valid = {
-  title: "초진 신청합니다",
   password: "1234",
   name: "홍길동",
   residentIdFront7: "900101",
@@ -68,7 +68,6 @@ describe("validateIntakeForm", () => {
     const result = validateIntakeForm(
       form({
         ...valid,
-        title: "",
         password: "12",
         residentIdFront7: "abc",
         phone: "1",
@@ -79,8 +78,9 @@ describe("validateIntakeForm", () => {
     expect(result.ok).toBe(false)
     if (!result.ok) {
       expect(Object.keys(result.errors).sort()).toEqual(
-        ["consent", "password", "phone", "residentIdFront7", "title"].sort(),
+        ["consent", "password", "phone", "residentIdFront7"].sort(),
       )
+      expect(result.formError).toBeUndefined()
       expect(result.draft).not.toHaveProperty("password")
       expect(result.draft.name).toBe("홍길동")
     }
@@ -101,6 +101,34 @@ describe("validateIntakeForm", () => {
       expect(result.errors.memo).toBeDefined()
       expect(result.errors.preferredDoctor).toBeDefined()
     }
+  })
+
+  it("멱등 키만 틀려도 거절하고, 칸이 아닌 폼 위 안내로 알린다", () => {
+    const result = validateIntakeForm(
+      form({ ...valid, submissionKey: "x" }),
+      opts,
+    )
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.errors).toEqual({})
+      expect(result.formError).toBe("화면을 새로 고친 뒤 다시 작성해 주세요.")
+    }
+  })
+
+  it("제목은 보낸 값과 관계없이 항상 '초진 접수 신청'으로 저장한다", () => {
+    expect(INTAKE_TITLE).toBe("초진 접수 신청")
+    const withTitle = validateIntakeForm(
+      form({ ...valid, title: "가".repeat(200) }),
+      opts,
+    )
+    const without = validateIntakeForm(form(valid), opts)
+    const edit = validateIntakeForm(form({ ...valid, title: "고친 제목" }), {
+      ...opts,
+      mode: "edit",
+    })
+    expect(withTitle.ok && withTitle.input.title).toBe("초진 접수 신청")
+    expect(without.ok && without.input.title).toBe("초진 접수 신청")
+    expect(edit.ok && edit.input.title).toBe("초진 접수 신청")
   })
 
   it("접수 글은 보낸 값과 관계없이 항상 비밀글이다", () => {
@@ -135,6 +163,7 @@ describe("validateIntakeForm", () => {
 describe("draftFromForm", () => {
   it("폼에 적힌 그대로의 값을 돌려준다(저장 실패 때 폼을 다시 채운다)", () => {
     const form = new FormData()
+    // 제목은 고정이라 보내더라도 다시 채우지 않는다
     form.set("title", " 고친 제목 ")
     form.set("name", "홍길동")
     form.set("residentIdFront7", "900101-1")
@@ -143,7 +172,6 @@ describe("draftFromForm", () => {
     form.set("preferredDoctor", "2")
     form.set("isSecret", "on")
     expect(draftFromForm(form)).toEqual({
-      title: "고친 제목",
       name: "홍길동",
       residentIdFront7: "900101-1",
       phone: "010-1234-5678",

@@ -10,7 +10,11 @@ import { ButtonSpinner } from "@/components/site/loading-spinner";
 import type { IntakeCopy, StaffMember } from "@/lib/content/types";
 import type { AuthorIntakeView } from "@/lib/intake/types";
 import { PASSWORD_MIN_LENGTH } from "@/lib/intake/policy";
-import { MEMO_MAX_LENGTH, type IntakeDraft } from "@/lib/intake/validate";
+import {
+  INTAKE_TITLE,
+  MEMO_MAX_LENGTH,
+  type IntakeDraft,
+} from "@/lib/intake/validate";
 import { formatKstDateTime } from "@/lib/kst";
 import { doctorLabel } from "@/lib/intake/doctor-label";
 
@@ -19,7 +23,6 @@ type IntakeFormMode = "new" | "edit" | "closed";
 /** 칸마다의 오류 문구. 서버 검증(src/lib/intake/validate.ts)이 만든다 */
 type IntakeFormErrors = Partial<
   Record<
-    | "title"
     | "password"
     | "name"
     | "residentIdFront7"
@@ -38,7 +41,7 @@ function describedBy(id: string, hint: boolean, error?: string) {
 }
 
 // 초진 접수 글쓰기(PRD 11-1, 와이어프레임 IntakeWriteG*). 한 컴포넌트가 세 모드를 그린다.
-// - new: 항목 8개 + 취소 / 신청 글 올리기(비밀글 칸 없음, 사용자 결정 2026-12-22)
+// - new: 항목 8개 + 취소 / 신청 글 올리기(제목은 "초진 접수 신청" 고정·고칠 수 없음, 비밀글 칸 없음, 사용자 결정 2026-12-22)
 // - edit: 기존 내용을 채우고 글 비밀번호 칸 없음, 버튼은 저장(마감 중에도 가능)
 // - closed: 새 글 주소를 마감 중에 열었을 때. 항목 없이 마감 안내만
 // 제출·검사·마감 재확인은 action 으로 받은 Server Action 이 한다. action 이 없으면(검토 화면) 버튼은 type="button" 이다.
@@ -198,18 +201,17 @@ function IntakeForm({
             <FieldError id={id("form-error")}>{formError}</FieldError>
           </div>
         ) : null}
-        <FormField id={id("title")} label="제목" required error={errors.title}>
+        {/* 제목은 "초진 접수 신청"으로 고정이고 고칠 수 없다(사용자 결정 2026-12-22).
+            보여 주기만 하고 보내지 않는다. 서버도 보낸 값과 관계없이 INTAKE_TITLE 로 저장한다(validate.ts).
+            readOnly 는 커서가 들어가 고칠 수 있어 보이므로 disabled 로 둔다. 기본 반투명은 글자가 흐려져 불투명으로 되돌린다 */}
+        <FormField id={id("title")} label="제목">
           <Input
             id={id("title")}
-            name="title"
-            required
-            defaultValue={initial("title")}
-            placeholder="예: 초진 신청합니다"
-            aria-invalid={errors.title ? true : undefined}
-            aria-describedby={describedBy(id("title"), false, errors.title)}
+            value={INTAKE_TITLE}
+            disabled
+            className="disabled:text-foreground disabled:opacity-100"
           />
         </FormField>
-
         {isEdit ? null : (
           <FormField
             id={id("password")}
