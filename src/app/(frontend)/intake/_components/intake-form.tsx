@@ -38,7 +38,7 @@ function describedBy(id: string, hint: boolean, error?: string) {
 }
 
 // 초진 접수 글쓰기(PRD 11-1, 와이어프레임 IntakeWriteG*). 한 컴포넌트가 세 모드를 그린다.
-// - new: 항목 9개 + 취소 / 신청 글 올리기
+// - new: 항목 8개 + 취소 / 신청 글 올리기(비밀글 칸 없음, 사용자 결정 2026-12-22)
 // - edit: 기존 내용을 채우고 글 비밀번호 칸 없음, 버튼은 저장(마감 중에도 가능)
 // - closed: 새 글 주소를 마감 중에 열었을 때. 항목 없이 마감 안내만
 // 제출·검사·마감 재확인은 action 으로 받은 Server Action 이 한다. action 이 없으면(검토 화면) 버튼은 type="button" 이다.
@@ -198,16 +198,6 @@ function IntakeForm({
             aria-describedby={describedBy(id("title"), false, errors.title)}
           />
         </FormField>
-
-        {/* 비밀글: 작성자가 고른다(기본 체크, 사용자 결정 확인 필요 19번). 체크하지 않으면 제목·기타 특이사항만
-            누구나 보고, 이름·주민번호·전화번호는 비밀글 여부와 관계없이 비밀번호로만 보인다 */}
-        <label className="flex min-h-11 items-center gap-3 text-body text-foreground">
-          <Checkbox
-            name="isSecret"
-            defaultChecked={draft?.isSecret ?? values?.isSecret ?? true}
-          />
-          비밀글
-        </label>
 
         {isEdit ? null : (
           <FormField

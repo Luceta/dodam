@@ -103,15 +103,15 @@ describe("validateIntakeForm", () => {
     }
   })
 
-  it("비밀글은 체크했을 때만 비밀글이고, 오류 뒤에도 고른 값을 다시 채운다", () => {
-    const secret = validateIntakeForm(form({ ...valid, isSecret: "on" }), opts)
-    const open = validateIntakeForm(form(valid), opts)
-    expect(secret.ok && secret.input.isSecret).toBe(true)
-    expect(open.ok && open.input.isSecret).toBe(false)
-    const failed = validateIntakeForm(
-      form({ ...valid, isSecret: "on", title: "" }),
+  it("접수 글은 보낸 값과 관계없이 항상 비밀글이다", () => {
+    const withValue = validateIntakeForm(
+      form({ ...valid, isSecret: "on" }),
       opts,
     )
+    const without = validateIntakeForm(form(valid), opts)
+    expect(withValue.ok && withValue.input.isSecret).toBe(true)
+    expect(without.ok && without.input.isSecret).toBe(true)
+    const failed = validateIntakeForm(form({ ...valid, name: "" }), opts)
     expect(!failed.ok && failed.draft.isSecret).toBe(true)
   })
 
@@ -151,7 +151,8 @@ describe("draftFromForm", () => {
       preferredDoctor: "2",
       isSecret: true,
     })
+    // 비밀글은 고르는 칸이 없어 항상 true
     form.delete("isSecret")
-    expect(draftFromForm(form).isSecret).toBe(false)
+    expect(draftFromForm(form).isSecret).toBe(true)
   })
 })

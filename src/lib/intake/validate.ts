@@ -23,7 +23,7 @@ export type IntakeFieldErrors = Partial<Record<IntakeField, string>>
 
 export type IntakeInput = {
   title: string
-  /** 비밀글 체크. 작성자가 고른다(기본 체크). 체크하지 않아도 이름·주민번호·전화번호는 비밀번호로만 보인다 */
+  /** 비밀글 여부. 새 글·수정 모두 항상 true(사용자 결정 2026-12-22) */
   isSecret: boolean
   /** 새 글만. 수정에는 없다 */
   password?: string
@@ -83,8 +83,8 @@ export function draftFromForm(form: FormData): IntakeDraft {
     phone: text(form, "phone"),
     memo: text(form, "memo"),
     preferredDoctor: text(form, "preferredDoctor"),
-    // 체크박스는 체크했을 때만 값이 온다
-    isSecret: form.get("isSecret") !== null,
+    // 접수 글은 모두 비밀글이다(체크 칸 없음, 사용자 결정 2026-12-22)
+    isSecret: true,
   }
 }
 
@@ -106,8 +106,8 @@ export function validateIntakeForm(
   const phone = text(form, "phone")
   const doctorRaw = text(form, "preferredDoctor")
   const memo = text(form, "memo")
-  // 체크박스는 체크했을 때만 값이 온다
-  const isSecret = form.get("isSecret") !== null
+  // 접수 글은 모두 비밀글이다. 화면에 고르는 칸이 없고, 보낸 값과 관계없이 비밀글로 저장한다(사용자 결정 2026-12-22)
+  const isSecret = true
   const submissionKey = text(form, "submissionKey")
 
   if (!title) errors.title = "제목을 입력해 주세요."
