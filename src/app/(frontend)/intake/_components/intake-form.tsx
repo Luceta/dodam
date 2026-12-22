@@ -16,7 +16,7 @@ import {
   type IntakeDraft,
 } from "@/lib/intake/validate";
 import { formatKstDateTime } from "@/lib/kst";
-import { doctorLabel } from "@/lib/intake/doctor-label";
+import { doctorLabelParts } from "@/lib/intake/doctor-label";
 
 type IntakeFormMode = "new" | "edit" | "closed";
 
@@ -119,12 +119,15 @@ function IntakeForm({
 
   const isEdit = mode === "edit";
   // 희망 의사 선택지는 의료진 데이터에서 만든다(PRD 11-1). 값이 없으면 "상관없음"
-  const doctorOptions = [...doctors]
+  // 진료실 줄과 이름 줄을 나눠 받는다: 한 줄 문장이면 폭이 좁을 때 "님"만 다음 줄로 떨어진다
+  const doctorOptions: { value: string; room?: string; name: string }[] = [
+    ...doctors,
+  ]
     .filter((doctor) => doctor.roomNumber !== undefined)
     .sort((a, b) => (a.roomNumber ?? 0) - (b.roomNumber ?? 0))
     .map((doctor) => ({
       value: String(doctor.roomNumber),
-      label: doctorLabel(doctors, doctor.roomNumber),
+      ...doctorLabelParts(doctors, doctor.roomNumber),
     }));
   const selectedDoctor =
     draft?.preferredDoctor ??
@@ -300,11 +303,11 @@ function IntakeForm({
             <span className="text-muted-foreground">선택</span>
           </legend>
           <div className="mt-1 grid sm:grid-cols-2 lg:grid-cols-4">
-            {[...doctorOptions, { value: "any", label: "상관없음" }].map(
+            {[...doctorOptions, { value: "any", name: "상관없음" }].map(
               (option) => (
                 <label
                   key={option.value}
-                  className="flex min-h-11 items-center gap-3 text-body text-foreground"
+                  className="flex min-h-11 items-center gap-3 py-1 text-body text-foreground"
                 >
                   <input
                     type="radio"
@@ -316,7 +319,18 @@ function IntakeForm({
                     }
                     className="size-5 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring"
                   />
-                  {option.label}
+                  {/* 진료실 줄(작고 옅게) 위에 이름 줄. 의료진 카드와 같은 결.
+                      label 안이라 접근 가능한 이름은 "1진료실 임미정 원장님"으로 이어 읽힌다 */}
+                  <span className="flex min-w-0 flex-col">
+                    {option.room ? (
+                      <span className="text-label text-muted-foreground">
+                        {option.room}
+                      </span>
+                    ) : null}
+                    {/* 이름 계산에서 두 줄이 붙어 읽히지 않게 띄어쓰기를 둔다(flex 안이라 화면엔 영향 없음) */}
+                    {option.room ? " " : null}
+                    <span>{option.name}</span>
+                  </span>
                 </label>
               ),
             )}
