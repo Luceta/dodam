@@ -5,8 +5,8 @@ import { useId, useState, type ReactNode } from "react"
 import { Button } from "@/components/site/button"
 
 import { AdminConfirm, AdminPopup, useAnchoredPopup } from "./admin-popup"
-import { rawButtonDisabled } from "./content-save"
 import { placeBelowRight, type BelowPlacement } from "./facility-gallery-edit"
+import { RemoveButton } from "./remove-button"
 
 /** 확인 창 폭(w-72). 좁은 칸에서 자리를 잴 때 쓴다 */
 const CONFIRM_WIDTH = 288
@@ -77,7 +77,7 @@ function PersonRemoveButton({
 
   return (
     <div className={className}>
-      <button
+      <RemoveButton
         ref={(element) => {
           buttonRef.current = element
           const cleanup = registerRef?.(element)
@@ -86,7 +86,6 @@ function PersonRemoveButton({
             cleanup?.()
           }
         }}
-        type="button"
         aria-label={`${displayName} 삭제`}
         aria-haspopup={isNew ? undefined : "dialog"}
         aria-expanded={isNew ? undefined : asking}
@@ -99,15 +98,8 @@ function PersonRemoveButton({
           else if (asking) close()
           else openConfirm()
         }}
-        className={`group flex size-11 items-center justify-center rounded-full ${rawButtonDisabled}`}
-      >
-        <span
-          aria-hidden
-          className={`flex items-center justify-center rounded-full border border-input bg-card leading-none text-foreground transition-colors ${compact ? "size-5 text-label" : "size-7 text-body"} group-hover:border-brand-accent-text group-hover:text-brand-accent-text group-active:border-brand-accent-text group-active:text-brand-accent-text`}
-        >
-          ×
-        </span>
-      </button>
+        size={compact ? "sm" : "md"}
+      />
       {asking ? (
         <AdminPopup
           id={popupId}

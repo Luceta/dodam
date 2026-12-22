@@ -22,6 +22,7 @@ import { ContentHeader, PersonRow } from "./content-shared"
 import type { AdminCounselor, CounselorCareerCategory } from "./content-types"
 import { PersonRemoveButton } from "./person-remove"
 import { PhotoChangeButton, usePhotoChange } from "./photo-change"
+import { RemoveButton } from "./remove-button"
 import {
   appendCareerLine,
   applyCreatedIds,
@@ -482,19 +483,14 @@ function CareerGroupEditor({
               aria-label={`${group.label} ${index + 1}번째 줄`}
               autoComplete="off"
             />
-            <Button
+            {/* 사람 지우기와 같은 큰 동그라미 ×(공통 RemoveButton, 사용자 요청 2026-12-22) */}
+            <RemoveButton
               ref={removeButtonRef(line.key)}
-              type="button"
-              variant="outline"
-              className="size-11 px-0"
+              className="shrink-0"
               aria-label={`${group.label} ${index + 1}번째 줄 삭제`}
               disabled={busy}
               onClick={() => onRemoveLine(line.key)}
-            >
-              <span aria-hidden className="text-body leading-none">
-                ×
-              </span>
-            </Button>
+            />
           </li>
         ))}
       </ul>

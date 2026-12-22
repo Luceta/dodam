@@ -41,6 +41,7 @@ import {
   type FacilityPhotoField,
 } from "./facility-gallery-edit"
 import { mediaAccept } from "./media-upload"
+import { RemoveButton } from "./remove-button"
 import { useMediaUpload } from "./use-media-upload"
 
 // 2차 어드민 내부시설 관리(PRD F026, 어드민 와이어프레임 버전 8 #facilities).
@@ -241,26 +242,20 @@ function AdminContentFacilities({
                       {caption}
                     </p>
                     {/* 누르는 영역은 44px, 보이는 동그라미는 그 안의 28px */}
-                    <button
+                    {/* 표지 위 역서 × 와 같은 작은 동그라미(공통 RemoveButton sm) */}
+                    <RemoveButton
                       ref={(element) => {
                         if (element) removeButtons.current.set(id, element)
                         return () => {
                           removeButtons.current.delete(id)
                         }
                       }}
-                      type="button"
+                      size="sm"
                       aria-label={`${caption} 사진 삭제`}
                       disabled={busy}
                       onClick={() => removePhoto(id)}
-                      className={`group absolute top-0 right-0 flex size-11 items-center justify-center rounded-full ${rawButtonDisabled}`}
-                    >
-                      <span
-                        aria-hidden
-                        className="flex size-7 items-center justify-center rounded-full border border-input bg-card text-body leading-none text-foreground transition-colors group-hover:border-brand-accent-text group-hover:text-brand-accent-text group-active:border-brand-accent-text group-active:text-brand-accent-text"
-                      >
-                        ×
-                      </span>
-                    </button>
+                      className="absolute top-0 right-0"
+                    />
                   </li>
                 ))}
                 {/* relative: 사진 추가 입력 창이 이 타일 아래에 떠서 뜬다.
