@@ -561,11 +561,6 @@ function DoctorBooks({
                   {book.title}
                 </p>
               )}
-              {others.length > 0 ? (
-                <p className="text-caption text-muted-foreground">
-                  {others.join("·")} 원장과 함께 번역(표지가 같이 바뀝니다)
-                </p>
-              ) : null}
             </li>
           )
         })}
