@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useRef, useState, type ChangeEvent, type MouseEvent } from "react";
 
 import { FieldError } from "@/components/site/form-field";
@@ -116,21 +117,35 @@ function DoctorChoice({
             data-room-closed={isBlocked(option) || undefined}
             className="flex min-h-11 items-center gap-3 py-1 text-body text-foreground"
           >
-            <input
-              type="radio"
-              name="preferredDoctor"
-              value={option.value}
-              defaultChecked={option.value === checkedValue}
-              aria-disabled={isBlocked(option) || undefined}
-              // 서버가 거절하면(마감된 진료실 등) 오류 문구를 이 묶음의 설명으로 읽는다
-              aria-describedby={error ? errorId : undefined}
-              onClick={(event) => onClick(event, option)}
-              onChange={(event) => onChange(event, option)}
-              className={cn(
-                "size-5 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring",
-                option.closed && "opacity-50",
-              )}
-            />
+            {/* 고를 수 없는 마감 진료실은 라디오 자리에 × 동그라미를 그린다(사용자 결정 2026-12-23).
+                진짜 라디오는 같은 자리에 투명하게 남겨 키보드·화면 읽기("사용할 수 없음")와 누르면 뜨는 팝업을 그대로 둔다 */}
+            <span className="relative flex size-5 shrink-0">
+              <input
+                type="radio"
+                name="preferredDoctor"
+                value={option.value}
+                defaultChecked={option.value === checkedValue}
+                aria-disabled={isBlocked(option) || undefined}
+                // 서버가 거절하면(마감된 진료실 등) 오류 문구를 이 묶음의 설명으로 읽는다
+                aria-describedby={error ? errorId : undefined}
+                onClick={(event) => onClick(event, option)}
+                onChange={(event) => onChange(event, option)}
+                className={cn(
+                  "peer size-5 accent-primary focus-visible:ring-2 focus-visible:ring-ring",
+                  isBlocked(option)
+                    ? "absolute inset-0 m-0 opacity-0"
+                    : option.closed && "opacity-50",
+                )}
+              />
+              {isBlocked(option) ? (
+                <span
+                  aria-hidden
+                  className="pointer-events-none flex size-5 items-center justify-center rounded-full border-[1.5px] border-muted-foreground bg-muted text-muted-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+                >
+                  <X className="size-3" strokeWidth={3} />
+                </span>
+              ) : null}
+            </span>
             {/* 진료실 줄(작고 옅게) 위에 이름 줄. 의료진 카드와 같은 결.
                 label 안이라 접근 가능한 이름은 "1진료실 임미정 원장님"(마감이면 "1진료실 접수 마감 임미정 원장님")으로 이어 읽힌다 */}
             <span className="flex min-w-0 flex-col">
