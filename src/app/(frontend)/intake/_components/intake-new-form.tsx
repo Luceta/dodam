@@ -60,7 +60,9 @@ function IntakeNewForm({
             ? "신청 글을 저장하지 못했습니다. 잠시 후 다시 시도해 주시고, 계속 안 되면 031-897-5333으로 문의해 주세요."
             : state.status === "limited"
               ? "짧은 시간에 여러 번 신청하셨습니다. 잠시 후 다시 시도해 주시고, 계속 안 되면 031-897-5333으로 문의해 주세요."
-              : undefined
+              : state.status === "invalid"
+                ? state.formError
+                : undefined
         }
       />
     </div>

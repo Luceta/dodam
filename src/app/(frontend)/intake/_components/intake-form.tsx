@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { startTransition, useId, type FormEvent } from "react";
 
 import { Button } from "@/components/site/button";
 import { SiteCard } from "@/components/site/card";
@@ -10,16 +10,19 @@ import { ButtonSpinner } from "@/components/site/loading-spinner";
 import type { IntakeCopy, StaffMember } from "@/lib/content/types";
 import type { AuthorIntakeView } from "@/lib/intake/types";
 import { PASSWORD_MIN_LENGTH } from "@/lib/intake/policy";
-import { MEMO_MAX_LENGTH, type IntakeDraft } from "@/lib/intake/validate";
+import {
+  INTAKE_TITLE,
+  MEMO_MAX_LENGTH,
+  type IntakeDraft,
+} from "@/lib/intake/validate";
 import { formatKstDateTime } from "@/lib/kst";
-import { doctorLabel } from "@/lib/intake/doctor-label";
+import { doctorLabelParts } from "@/lib/intake/doctor-label";
 
 type IntakeFormMode = "new" | "edit" | "closed";
 
 /** 칸마다의 오류 문구. 서버 검증(src/lib/intake/validate.ts)이 만든다 */
 type IntakeFormErrors = Partial<
   Record<
-    | "title"
     | "password"
     | "name"
     | "residentIdFront7"
@@ -38,7 +41,7 @@ function describedBy(id: string, hint: boolean, error?: string) {
 }
 
 // 초진 접수 글쓰기(PRD 11-1, 와이어프레임 IntakeWriteG*). 한 컴포넌트가 세 모드를 그린다.
-// - new: 항목 9개 + 취소 / 신청 글 올리기
+// - new: 항목 8개 + 취소 / 신청 글 올리기(제목은 "초진 접수 신청" 고정·고칠 수 없음, 비밀글 칸 없음, 사용자 결정 2026-12-22)
 // - edit: 기존 내용을 채우고 글 비밀번호 칸 없음, 버튼은 저장(마감 중에도 가능)
 // - closed: 새 글 주소를 마감 중에 열었을 때. 항목 없이 마감 안내만
 // 제출·검사·마감 재확인은 action 으로 받은 Server Action 이 한다. action 이 없으면(검토 화면) 버튼은 type="button" 이다.
@@ -116,12 +119,15 @@ function IntakeForm({
 
   const isEdit = mode === "edit";
   // 희망 의사 선택지는 의료진 데이터에서 만든다(PRD 11-1). 값이 없으면 "상관없음"
-  const doctorOptions = [...doctors]
+  // 진료실 줄과 이름 줄을 나눠 받는다: 한 줄 문장이면 폭이 좁을 때 "님"만 다음 줄로 떨어진다
+  const doctorOptions: { value: string; room?: string; name: string }[] = [
+    ...doctors,
+  ]
     .filter((doctor) => doctor.roomNumber !== undefined)
     .sort((a, b) => (a.roomNumber ?? 0) - (b.roomNumber ?? 0))
     .map((doctor) => ({
       value: String(doctor.roomNumber),
-      label: doctorLabel(doctors, doctor.roomNumber),
+      ...doctorLabelParts(doctors, doctor.roomNumber),
     }));
   const selectedDoctor =
     draft?.preferredDoctor ??
@@ -137,6 +143,16 @@ function IntakeForm({
     draft?.residentIdFront7 ??
     values?.residentIdFront7?.replace(/\D/g, "").slice(0, 6);
   // 규칙 문구는 잠정(확인 필요 12번, 사용자 요청으로 작성 2026-11-06). 검증은 길이만 본다(validate.ts)
+  // <form action> 은 제출이 끝나면 React 가 폼을 초기화한다. 그러면 비밀번호 칸이 비고, 동의 체크는 화면에는
+  // 체크로 남지만 실제 보내는 값은 꺼져 오류를 고쳐 다시 올려도 "동의해 주세요"가 반복된다(사용자 제보 2026-12-22).
+  // 그래서 자바스크립트가 있으면 직접 보내 초기화를 막는다. action 은 자바스크립트가 없을 때를 위해 그대로 둔다
+  function submitWithoutReset(event: FormEvent<HTMLFormElement>) {
+    if (!action) return;
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    startTransition(() => action(data));
+  }
+
   const passwordHint = `내 글을 다시 보거나 고칠 때 씁니다. 회원가입은 없습니다. ${PASSWORD_MIN_LENGTH}자 이상이면 숫자·글자·기호 모두 쓸 수 있습니다.`;
 
   return (
@@ -149,6 +165,7 @@ function IntakeForm({
         aria-label={isEdit ? "초진 접수 글 수정" : "초진 접수 글쓰기"}
         className="mt-6 flex flex-col gap-6"
         action={action}
+        onSubmit={submitWithoutReset}
         noValidate
       >
         {publicId ? (
@@ -187,28 +204,17 @@ function IntakeForm({
             <FieldError id={id("form-error")}>{formError}</FieldError>
           </div>
         ) : null}
-        <FormField id={id("title")} label="제목" required error={errors.title}>
+        {/* 제목은 "초진 접수 신청"으로 고정이고 고칠 수 없다(사용자 결정 2026-12-22).
+            보여 주기만 하고 보내지 않는다. 서버도 보낸 값과 관계없이 INTAKE_TITLE 로 저장한다(validate.ts).
+            readOnly 는 커서가 들어가 고칠 수 있어 보이므로 disabled 로 둔다. 기본 반투명은 글자가 흐려져 불투명으로 되돌린다 */}
+        <FormField id={id("title")} label="제목">
           <Input
             id={id("title")}
-            name="title"
-            required
-            defaultValue={initial("title")}
-            placeholder="예: 초진 신청합니다"
-            aria-invalid={errors.title ? true : undefined}
-            aria-describedby={describedBy(id("title"), false, errors.title)}
+            value={INTAKE_TITLE}
+            disabled
+            className="disabled:text-foreground disabled:opacity-100"
           />
         </FormField>
-
-        {/* 비밀글: 작성자가 고른다(기본 체크, 사용자 결정 확인 필요 19번). 체크하지 않으면 제목·기타 특이사항만
-            누구나 보고, 이름·주민번호·전화번호는 비밀글 여부와 관계없이 비밀번호로만 보인다 */}
-        <label className="flex min-h-11 items-center gap-3 text-body text-foreground">
-          <Checkbox
-            name="isSecret"
-            defaultChecked={draft?.isSecret ?? values?.isSecret ?? true}
-          />
-          비밀글
-        </label>
-
         {isEdit ? null : (
           <FormField
             id={id("password")}
@@ -297,11 +303,11 @@ function IntakeForm({
             <span className="text-muted-foreground">선택</span>
           </legend>
           <div className="mt-1 grid sm:grid-cols-2 lg:grid-cols-4">
-            {[...doctorOptions, { value: "any", label: "상관없음" }].map(
+            {[...doctorOptions, { value: "any", name: "상관없음" }].map(
               (option) => (
                 <label
                   key={option.value}
-                  className="flex min-h-11 items-center gap-3 text-body text-foreground"
+                  className="flex min-h-11 items-center gap-3 py-1 text-body text-foreground"
                 >
                   <input
                     type="radio"
@@ -313,7 +319,18 @@ function IntakeForm({
                     }
                     className="size-5 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring"
                   />
-                  {option.label}
+                  {/* 진료실 줄(작고 옅게) 위에 이름 줄. 의료진 카드와 같은 결.
+                      label 안이라 접근 가능한 이름은 "1진료실 임미정 원장님"으로 이어 읽힌다 */}
+                  <span className="flex min-w-0 flex-col">
+                    {option.room ? (
+                      <span className="text-label text-muted-foreground">
+                        {option.room}
+                      </span>
+                    ) : null}
+                    {/* 이름 계산에서 두 줄이 붙어 읽히지 않게 띄어쓰기를 둔다(flex 안이라 화면엔 영향 없음) */}
+                    {option.room ? " " : null}
+                    <span>{option.name}</span>
+                  </span>
                 </label>
               ),
             )}
