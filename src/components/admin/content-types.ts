@@ -217,10 +217,14 @@ export type AdminHoursDay = {
 // ---------------------------------------------------------------------------
 
 export type AdminProgram = {
-  /** 번호. 예: "01" (목록 순서에서 만든다. 화면에서 바꾸지 않는다) */
-  number: string
-  /** 지금 사진(media) 문서 id. 사진이 지워져 관계가 비면 null */
+  /** 화면 안 구분 값(저장하지 않는다). 저장된 프로그램은 "saved-{자리}", 화면에서 더한 새 프로그램은 "new-{번호}".
+   * 번호(01~)는 저장하지 않고 목록 자리에서 만든다(program-edit.ts programHeading) */
+  id: string
+  /** 아직 저장하지 않은 새 프로그램이면 true(× 를 누르면 확인 없이 뺀다) */
+  isNew: boolean
+  /** 지금 사진(media) 문서 id. 사진이 지워져 관계가 비거나 사진을 아직 고르지 않은 새 프로그램이면 null */
   photoMediaId: number | null
+  /** 사진을 아직 고르지 않은 새 프로그램은 src 가 빈 값 */
   photo: StaticImage
   name: string
   description: string

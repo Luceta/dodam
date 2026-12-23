@@ -505,7 +505,7 @@ export function parseHomeHero(input: unknown): Parsed<HomeHeroInput> {
 }
 
 // ---------------------------------------------------------------------------
-// 치료 프로그램: 목록 통째로. 프로그램을 더하거나 빼지 않고 사진·이름·설명·"이런 분께"만 고친다
+// 치료 프로그램: 목록 통째로. 사진·이름·설명·"이런 분께"를 고치고 프로그램을 더하거나 뺀다(목록 순서가 번호 순서)
 // ---------------------------------------------------------------------------
 
 export type ProgramItemInput = {
@@ -517,20 +517,15 @@ export type ProgramItemInput = {
 }
 
 /**
- * 이름·설명은 treatment-programs 스키마에서 필수라 비우면 거부한다. "이런 분께"는 비워도 된다.
- * 프로그램 수는 지금 DB 와 같아야 한다(관리 화면은 프로그램을 더하거나 빼지 않는다). 수가 다르면
- * 다른 사람이 그 사이 목록을 바꾼 것이라 덮어쓰지 않고 거부한다
+ * 사진·이름·설명은 treatment-programs 스키마에서 필수라 비우면 거부한다. "이런 분께"는 비워도 된다.
+ * 프로그램 추가·삭제(사용자 승인 2026-12-23): 받은 목록이 곧 저장할 목록이다(내부시설처럼 통째로 바꾼다, 새 것은 맨 뒤).
+ * 프로그램은 하나 이상 남아야 한다(0개면 홈 치료 프로그램 구역과 /programs 가 빈다. 원장 한 명 이상 규칙과 같은 방식)
  */
-export function parseProgramItems(
-  input: unknown,
-  currentCount: number,
-): Parsed<ProgramItemInput[]> {
-  if (!Array.isArray(input) || input.length === 0)
+export function parseProgramItems(input: unknown): Parsed<ProgramItemInput[]> {
+  if (!Array.isArray(input))
     return fail("치료 프로그램 목록을 읽지 못했습니다.")
-  if (input.length !== currentCount)
-    return fail(
-      "치료 프로그램 목록이 바뀌었습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.",
-    )
+  if (input.length === 0)
+    return fail("치료 프로그램이 하나 이상 있어야 합니다.")
   const items: ProgramItemInput[] = []
   for (const [index, raw] of input.entries()) {
     const at = `${index + 1}번째 프로그램`
