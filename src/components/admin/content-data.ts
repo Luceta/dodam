@@ -27,6 +27,7 @@ import {
   type AdminProgram,
 } from "./content-types"
 import { clinicHoursWeekdays } from "./clinic-hours-input"
+import { toDoctorCareerTexts } from "./staff-edit"
 
 // 2차 콘텐츠 관리 화면의 데이터 로드(Task 024-1). 뷰(views/content-views.tsx)가 역할을 확인한 뒤 부른다.
 // - 관리 화면은 방금 저장한 값을 봐야 하므로 캐시하지 않는다("use cache" 금지). 요청마다 DB 에서 읽는다.
@@ -117,6 +118,7 @@ export async function loadAdminDoctors(
         member.weeklySchedule?.find((entry) => entry.day === day)?.status ??
         "open",
     })),
+    careers: toDoctorCareerTexts(member.careers),
   }))
 }
 

@@ -5,6 +5,8 @@ import type { AdminCounselor, AdminDoctor } from "./content-types"
 import {
   appendCareerLine,
   applyCreatedIds,
+  careerTextRows,
+  doctorCareerLines,
   counselorHeading,
   cycleDoctorDay,
   doctorHeading,
@@ -20,7 +22,12 @@ import {
   renamePerson,
   replacePhoto,
   setCareerLine,
+  setDoctorCareer,
+  setDoctorSummary,
+  splitCareerText,
   staffPhotoAlt,
+  tidyDoctorCareers,
+  toDoctorCareerTexts,
   toCounselorSaveInput,
   toDoctorSaveInput,
   nextRoomNumber,
@@ -45,6 +52,7 @@ const doctor = (id: number, photoMediaId: number | null): AdminDoctor => ({
     { day: "fri", label: "금", status: "open" },
     { day: "sat", label: "토", status: "closed" },
   ],
+  careers: { education: "", career: "", affiliation: "" },
 })
 
 const counselor = (id: number): AdminCounselor => ({
@@ -156,6 +164,7 @@ describe("진료 요일", () => {
       summary: "약력",
       photoMediaId: 0,
       weeklySchedule: fresh.days.map(({ day }) => ({ day, status: "open" })),
+      careers: [],
     })
   })
 
@@ -164,7 +173,9 @@ describe("진료 요일", () => {
       {
         id: 1,
         name: "원장1",
+        summary: "약력1",
         photoMediaId: 4,
+        careers: [],
         weeklySchedule: [
           { day: "mon", status: "open" },
           { day: "tue", status: "morningOnly" },
@@ -176,6 +187,86 @@ describe("진료 요일", () => {
       },
       expect.objectContaining({ id: 2, photoMediaId: 0 }),
     ])
+  })
+})
+
+describe("의료진 약력 세 칸", () => {
+  it("DB 약력 줄 → 세 칸: 같은 구분끼리 줄바꿈으로 잇고 수상·논문은 뺀다", () => {
+    expect(
+      toDoctorCareerTexts([
+        { category: "career", content: "경력1" },
+        { category: "education", content: "학력1" },
+        { category: "award", content: "수상" },
+        { category: "career", content: "경력2" },
+      ]),
+    ).toEqual({ education: "학력1", career: "경력1\n경력2", affiliation: "" })
+  })
+
+  it("칸 글 → 줄: 앞뒤 공백을 지우고 빈 줄(공백만 있는 줄 포함)은 버린다", () => {
+    expect(splitCareerText("  가 \n\n   \r\n나\n")).toEqual(["가", "나"])
+    expect(splitCareerText("")).toEqual([])
+  })
+
+  it("세 칸 → 저장 줄: 학력·수련 → 경력 → 학회·자격·연수 순서", () => {
+    expect(
+      doctorCareerLines({
+        affiliation: "학회",
+        career: " 경력1 \n\n경력2",
+        education: "학력",
+      }),
+    ).toEqual([
+      { category: "education", content: "학력" },
+      { category: "career", content: "경력1" },
+      { category: "career", content: "경력2" },
+      { category: "affiliation", content: "학회" },
+    ])
+  })
+
+  it("저장 값에 한 줄 약력·약력 줄을 함께 보낸다(기존 원장도)", () => {
+    const edited = setDoctorCareer(
+      setDoctorSummary([doctor(1, 4)], 1, "고친 약력"),
+      1,
+      "education",
+      "학력\n\n 수련 ",
+    )
+    expect(toDoctorSaveInput(edited)[0]).toMatchObject({
+      id: 1,
+      summary: "고친 약력",
+      careers: [
+        { category: "education", content: "학력" },
+        { category: "education", content: "수련" },
+      ],
+    })
+  })
+
+  it("고른 원장의 고른 칸만 바뀐다", () => {
+    const doctors = [doctor(1, 4), doctor(2, 5)]
+    const next = setDoctorCareer(doctors, 2, "career", "경력")
+    expect(next[0]).toBe(doctors[0])
+    expect(next[1].careers).toEqual({
+      education: "",
+      career: "경력",
+      affiliation: "",
+    })
+    expect(newDoctor(-1, 3).careers).toEqual({
+      education: "",
+      career: "",
+      affiliation: "",
+    })
+  })
+
+  it("저장 뒤 칸을 저장한 꼴로 맞춘다. 바뀔 것이 없으면 같은 객체", () => {
+    const clean = doctor(1, 4)
+    const messy = setDoctorCareer([doctor(2, 5)], 2, "career", " 가 \n\n나 ")[0]
+    const [first, second] = tidyDoctorCareers([clean, messy])
+    expect(first).toBe(clean)
+    expect(second.careers.career).toBe("가\n나")
+  })
+
+  it("칸 처음 높이: 줄 수 + 1, 최소 3줄", () => {
+    expect(careerTextRows("")).toBe(3)
+    expect(careerTextRows("a\nb")).toBe(3)
+    expect(careerTextRows("a\nb\nc\nd")).toBe(5)
   })
 })
 

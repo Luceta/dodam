@@ -5,7 +5,7 @@ import { useRef, useState } from "react"
 import { Button } from "@/components/site/button"
 import { SiteCard } from "@/components/site/card"
 import { FormField } from "@/components/site/form-field"
-import { Input } from "@/components/site/input"
+import { Input, Textarea } from "@/components/site/input"
 import { Photo } from "@/components/site/photo"
 import type { WeeklyScheduleStatus } from "@/lib/content/types"
 import { mediaFolders } from "@/lib/media-folder"
@@ -20,7 +20,13 @@ import {
   usePendingFocus,
 } from "./content-save"
 import { ContentHeader, PersonRow } from "./content-shared"
-import { type AdminBook, type AdminDoctor, type Workday } from "./content-types"
+import {
+  doctorCareerGroups,
+  type AdminBook,
+  type AdminDoctor,
+  type DoctorCareerCategory,
+  type Workday,
+} from "./content-types"
 import { PersonRemoveButton } from "./person-remove"
 import {
   PhotoChangeButton,
@@ -29,6 +35,7 @@ import {
 } from "./photo-change"
 import {
   applyCreatedIds,
+  careerTextRows,
   cycleDoctorDay,
   doctorHeading,
   focusAfterPersonRemove,
@@ -38,19 +45,24 @@ import {
   removePerson,
   renamePerson,
   replacePhoto,
-  setDoctorFields,
+  setDoctorCareer,
+  setDoctorSummary,
   staffPhotoAlt,
+  tidyDoctorCareers,
   toDoctorSaveInput,
 } from "./staff-edit"
 
 // 2차 어드민 의료진 관리(PRD 17-1 의료진 관리, 어드민 와이어프레임 버전 8 #doctors).
-// 원장마다 사진 + "사진 바꾸기", 이름, 진료 요일 월~토 버튼, 그 원장의 역서 표지(누르면 표지 바꾸기, 2026-12-22).
-// 역서 제목·직함·한 줄 약력·순서는 편집 칸이 없다(와이어프레임에 없음).
+// 원장마다 사진 + "사진 바꾸기", 이름, 한 줄 약력, 진료 요일 월~토 버튼, 약력 세 칸, 그 원장의 역서 표지(누르면 표지 바꾸기, 2026-12-22).
+// 한 줄 약력·약력은 새 원장·기존 원장 모두 같은 칸에서 고친다(사용자 승인 2026-12-23).
+// 약력은 학력·수련 / 경력 / 학회·자격·연수 세 칸에 한 줄에 하나씩 적는다. 적은 한 줄이 공개 원장 상세에 한 줄로 보이게
+// 칸은 자동 줄바꿈을 끈다(긴 줄은 옆으로 밀어 본다). 수상·논문은 칸이 없고 저장할 때 DB 값을 그대로 둔다.
+// 직함·순서와 저장된 역서의 제목은 편집 칸이 없다(와이어프레임에 없음).
 // 역서 표지(사용자 요청 2026-12-15: 의사별로 역서 사진 바꾸기)는 책 한 권에 하나라, 두 원장이 함께 번역한 책은
 // 한 줄에서 바꾸면 다른 원장 줄에도 같이 바뀐다(같은 책 id 를 함께 고친다).
-// 요일 버튼은 누를 때마다 진료 → 오전만 → 휴진으로 바뀐다(Task 024-3). 상태는 색과 함께 글자로도 적는다.
+// 요일 버튼은 누를 때마다 진료 → 오전만 → 오후만 → 휴진으로 바뀐다(Task 024-3, 오후만은 2026-12-15). 상태는 색과 함께 글자로도 적는다.
 // 이름 고치기, 오른쪽 위 × 로 지우기, "+ 원장 추가"를 둔다(사용자 결정 2026-11-14: 퇴사·교체 대비, 지우기는 완전 삭제).
-// 진료실은 1·2·3 고정이다. 기존 원장의 진료실은 바꾸지 않고, 새 원장은 비어 있는 진료실을 골라 진료실·한 줄 약력을 적는다.
+// 기존 원장의 진료실은 바꾸지 않는다. 새 원장은 추가할 때 지금 가장 큰 진료실 번호 다음 번호를 받는다(nextRoomNumber).
 // 저장된 원장 줄에는 역서가 있든 없든 역서 격자 끝에 "+ 역서 추가" 칸이 있어 제목(필수)·표지(선택)를 넣어 그 원장의 새 역서를 만든다(사용자 요청 2026-12-15, 역서가 있어도 2026-12-22).
 // 역서 ×로 뺀 책은 저장할 때 그 원장 혼자 번역했으면 지우고, 함께 번역했으면 그 원장만 번역자에서 뺀다(2026-12-22).
 // 값은 화면 상태로 들고 있다가 위쪽 "저장"을 누르면 역서(saveBooks: 바꾼 표지·뺀 역서·새 역서) → 사람 목록(saveDoctors) 순서로 저장한다.
@@ -262,7 +274,10 @@ function AdminContentDoctors({
       {
         onSuccess: ({ createdIds }) => {
           deleted.forEach((id) => deletedIds.current.delete(id))
-          setDoctors((current) => applyCreatedIds(current, createdIds))
+          // 약력 칸도 서버가 저장한 꼴(빈 줄·앞뒤 공백 없음)으로 맞춘다
+          setDoctors((current) =>
+            applyCreatedIds(tidyDoctorCareers(current), createdIds),
+          )
         },
         onSettled: () => {
           focusLater(() => saveButton.current?.focus())
@@ -370,16 +385,33 @@ function AdminContentDoctors({
                   />
                 </FormField>
                 {isNew ? (
-                  <NewDoctorFields
-                    doctor={doctor}
-                    saving={saving}
-                    onChange={(fields) =>
+                  <p className="text-label text-muted-foreground">
+                    진료실: {doctor.roomNumber}진료실 (자동으로 정해집니다)
+                  </p>
+                ) : null}
+                <FormField
+                  id={fieldId(doctor.id, "summary")}
+                  label="한 줄 약력"
+                  required
+                  hint="홈과 의료진 카드에 보입니다. 예: ○○대학교 의과대학 졸업 · ○○병원 전문의 취득"
+                >
+                  <Input
+                    id={fieldId(doctor.id, "summary")}
+                    value={doctor.summary}
+                    onChange={(event) =>
                       edit((current) =>
-                        setDoctorFields(current, doctor.id, fields),
+                        setDoctorSummary(
+                          current,
+                          doctor.id,
+                          event.target.value,
+                        ),
                       )
                     }
+                    readOnly={saving}
+                    autoComplete="off"
+                    aria-describedby={`${fieldId(doctor.id, "summary")}-hint`}
                   />
-                ) : null}
+                </FormField>
                 <div className="flex flex-col gap-2">
                   <p
                     id={daysId}
@@ -416,6 +448,16 @@ function AdminContentDoctors({
                     })}
                   </div>
                 </div>
+                <DoctorCareers
+                  doctor={doctor}
+                  headingId={headingId}
+                  saving={saving}
+                  onChange={(category, text) =>
+                    edit((current) =>
+                      setDoctorCareer(current, doctor.id, category, text),
+                    )
+                  }
+                />
                 <DoctorBooks
                   doctor={doctor}
                   books={books.filter((book) =>
@@ -583,41 +625,72 @@ function DoctorBooks({
 }
 
 /** 원장별 입력 칸 id. 새 원장은 음수 id 라 "doctor-new1-name"처럼 적는다 */
-function fieldId(id: number, field: "name" | "summary"): string {
+function fieldId(
+  id: number,
+  field: "name" | "summary" | "careers" | DoctorCareerCategory,
+): string {
   return `doctor-${id < 0 ? `new${-id}` : id}-${field}`
 }
 
-// 새 원장만: 진료실 번호(추가할 때 자동으로 정해져 보여 주기만 한다)와 한 줄 약력(홈·의료진 카드에 보인다)
-function NewDoctorFields({
+// 약력 세 칸(사용자 승인 2026-12-23). 칸 제목은 공개 원장 상세의 약력 카드 제목과 같은 글자 모양이다.
+// 자동 줄바꿈을 꺼서(wrap="off" + whitespace-pre) 적은 한 줄이 화면에서도 한 줄로 보이고, 좁은 화면에서는 옆으로 밀어 본다.
+// 처음 높이는 적은 줄 수 + 1(최소 3줄)이고 세로로 늘이고 줄일 수 있다(field-sizing-fixed: 원본의 내용 맞춤 높이를 끈다)
+function DoctorCareers({
   doctor,
+  headingId,
   saving,
   onChange,
 }: {
   doctor: AdminDoctor
+  headingId: string
   saving: boolean
-  onChange: (fields: { summary?: string }) => void
+  onChange: (category: DoctorCareerCategory, text: string) => void
 }) {
+  const labelId = fieldId(doctor.id, "careers")
+  const hintId = `${labelId}-hint`
   return (
-    <>
-      <p className="text-label text-muted-foreground">
-        진료실: {doctor.roomNumber}진료실 (자동으로 정해집니다)
-      </p>
-      <FormField
-        id={fieldId(doctor.id, "summary")}
-        label="한 줄 약력"
-        required
-        hint="홈과 의료진 카드에 보입니다. 예: ○○대학교 의과대학 졸업 · ○○병원 전문의 취득"
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <p id={labelId} className="text-label font-medium text-foreground">
+          약력
+        </p>
+        <p id={hintId} className="text-caption text-muted-foreground">
+          한 줄에 하나씩 적습니다. 적은 한 줄이 원장 상세 화면에 한 줄로 보이고,
+          비워 둔 칸은 나오지 않습니다.
+        </p>
+      </div>
+      <div
+        role="group"
+        aria-labelledby={`${headingId} ${labelId}`}
+        className="flex flex-col gap-4"
       >
-        <Input
-          id={fieldId(doctor.id, "summary")}
-          value={doctor.summary}
-          onChange={(event) => onChange({ summary: event.target.value })}
-          readOnly={saving}
-          autoComplete="off"
-          aria-describedby={`${fieldId(doctor.id, "summary")}-hint`}
-        />
-      </FormField>
-    </>
+        {doctorCareerGroups.map(({ category, label }) => {
+          const id = fieldId(doctor.id, category)
+          const text = doctor.careers[category]
+          return (
+            <div key={category} className="flex flex-col gap-2">
+              <label
+                htmlFor={id}
+                className="text-body font-semibold text-brand-accent-text"
+              >
+                {label}
+              </label>
+              <Textarea
+                id={id}
+                value={text}
+                rows={careerTextRows(text)}
+                wrap="off"
+                spellCheck={false}
+                readOnly={saving}
+                aria-describedby={hintId}
+                onChange={(event) => onChange(category, event.target.value)}
+                className="field-sizing-fixed resize-y overflow-x-auto leading-8 whitespace-pre"
+              />
+            </div>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 

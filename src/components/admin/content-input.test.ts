@@ -7,8 +7,11 @@ import { parseClinicHours } from "./clinic-hours-input"
 
 import {
   checkDoctorRooms,
+  DOCTOR_CAREER_LINE_MAX,
+  DOCTOR_CAREER_LINES_MAX,
   keptDoctorRooms,
   mergeCounselorCareers,
+  mergeDoctorCareers,
   parseBannerItems,
   parseBookCovers,
   parseCounselors,
@@ -180,8 +183,10 @@ describe("parseDoctors", () => {
   const existing = (id: number, rest: Record<string, unknown> = {}) => ({
     id,
     name: ` 원장${id} `,
+    summary: `약력${id}`,
     photoMediaId: 4,
     weeklySchedule: week(),
+    careers: [],
     ...rest,
   })
   const fresh = (rest: Record<string, unknown> = {}) => ({
@@ -190,6 +195,7 @@ describe("parseDoctors", () => {
     summary: " 약력 ",
     photoMediaId: 9,
     weeklySchedule: week(),
+    careers: [],
     ...rest,
   })
 
@@ -221,13 +227,76 @@ describe("parseDoctors", () => {
       summary: "약력",
       photoMediaId: 9,
       weeklySchedule: week().map(({ day }) => ({ day, status: "open" })),
+      careers: [],
     })
     // 4번째 진료실도 받는다(원장 수 제한 없음)
     const fourth = parseDoctors([existing(1), fresh({ roomNumber: 4 })])
     expect(fourth.ok && fourth.value[1]).toMatchObject({ roomNumber: 4 })
-    // 기존 원장은 진료실·약력을 받지 않는다(보내도 무시)
+    // 기존 원장은 진료실을 받지 않는다(보내도 무시)
     const kept = parseDoctors([existing(1, { roomNumber: 3, summary: "x" })])
     expect(kept.ok && kept.value[0]).not.toHaveProperty("roomNumber")
+  })
+
+  it("기존 원장도 한 줄 약력을 받고, 비우면 몇 번째 원장인지 알려 거부한다", () => {
+    const kept = parseDoctors([existing(1, { summary: "  고친 약력 " })])
+    expect(kept.ok && kept.value[0].summary).toBe("고친 약력")
+    expect(parseDoctors([existing(1), existing(2, { summary: " " })])).toEqual({
+      ok: false,
+      message: "2번째 원장: 한 줄 약력을 입력해 주세요.",
+    })
+    expect(parseDoctors([existing(1, { summary: undefined })]).ok).toBe(false)
+  })
+
+  it("약력 줄은 앞뒤 공백을 지우고 빈 줄은 빼며, 학력·수련 → 경력 → 학회·자격·연수 순서로 모은다", () => {
+    const result = parseDoctors([
+      existing(1, {
+        careers: [
+          { category: "affiliation", content: " 학회 " },
+          { category: "career", content: "   " },
+          { category: "education", content: "학력" },
+          { category: "career", content: "경력" },
+        ],
+      }),
+    ])
+    expect(result.ok && result.value[0].careers).toEqual([
+      { category: "education", content: "학력" },
+      { category: "career", content: "경력" },
+      { category: "affiliation", content: "학회" },
+    ])
+  })
+
+  it("약력 줄 글자 수·구분별 줄 수에 상한이 있다", () => {
+    const line = (content: string) => ({ category: "career", content })
+    const atLimit = parseDoctors([
+      existing(1, {
+        careers: Array.from({ length: DOCTOR_CAREER_LINES_MAX }, () =>
+          line("가".repeat(DOCTOR_CAREER_LINE_MAX)),
+        ),
+      }),
+    ])
+    expect(atLimit.ok).toBe(true)
+    expect(
+      parseDoctors([
+        existing(1, {
+          careers: [line("가".repeat(DOCTOR_CAREER_LINE_MAX + 1))],
+        }),
+      ]),
+    ).toEqual({
+      ok: false,
+      message: `1번째 원장: 경력 칸은 한 줄에 ${DOCTOR_CAREER_LINE_MAX}자까지 적을 수 있습니다.`,
+    })
+    expect(
+      parseDoctors([
+        existing(1, {
+          careers: Array.from({ length: DOCTOR_CAREER_LINES_MAX + 1 }, () =>
+            line("경력"),
+          ),
+        }),
+      ]),
+    ).toEqual({
+      ok: false,
+      message: `1번째 원장: 경력 칸은 ${DOCTOR_CAREER_LINES_MAX}줄까지 적을 수 있습니다.`,
+    })
   })
 
   it.each([
@@ -239,6 +308,15 @@ describe("parseDoctors", () => {
     ["새 원장 진료실 소수", [fresh({ roomNumber: 1.5 })]],
     ["새 원장 진료실 문자열", [fresh({ roomNumber: "2" })]],
     ["새 원장 약력 없음", [fresh({ summary: " " })]],
+    ["약력 목록 없음", [existing(1, { careers: undefined })]],
+    [
+      "수상·논문 줄(화면에 칸 없음)",
+      [existing(1, { careers: [{ category: "award", content: "상" }] })],
+    ],
+    [
+      "약력 줄이 문자열 아님",
+      [existing(1, { careers: [{ category: "career", content: 3 }] })],
+    ],
     ["id 꼴이 아님", [existing(-1)]],
     ["요일 빠짐", [existing(1, { weeklySchedule: week().slice(1) })]],
     [
@@ -385,6 +463,36 @@ describe("parseCounselors", () => {
         { name: "새상담", photoMediaId: 7, counselingDays: [], careers: [] },
       ]).ok,
     ).toBe(false)
+  })
+})
+
+describe("mergeDoctorCareers", () => {
+  it("세 칸은 화면 값으로 바꾸고 수상·논문 줄은 지우지 않고 뒤에 그대로 둔다", () => {
+    expect(
+      mergeDoctorCareers(
+        [
+          { category: "award", content: "수상1" },
+          { category: "education", content: "옛 학력" },
+          { category: "career", content: "옛 경력" },
+          { category: "award", content: "논문2" },
+        ],
+        [
+          { category: "affiliation", content: "학회" },
+          { category: "education", content: "새 학력" },
+        ],
+      ),
+    ).toEqual([
+      { category: "education", content: "새 학력" },
+      { category: "affiliation", content: "학회" },
+      { category: "award", content: "수상1" },
+      { category: "award", content: "논문2" },
+    ])
+  })
+
+  it("새 원장(기존 줄 없음)은 화면 값만", () => {
+    expect(
+      mergeDoctorCareers([], [{ category: "career", content: "경력" }]),
+    ).toEqual([{ category: "career", content: "경력" }])
   })
 })
 

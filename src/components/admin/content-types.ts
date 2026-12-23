@@ -82,13 +82,33 @@ export type AdminDoctor = {
   title: string
   /** 진료실 번호(1부터). 초진 접수 글의 희망 의사도 이 번호로 저장한다. 새 원장은 추가할 때 다음 번호를 받는다 */
   roomNumber: number | null
-  /** 한 줄 약력(홈·의료진 카드에 보인다). 새로 추가할 때만 화면에서 입력한다 */
+  /** 한 줄 약력(홈·의료진 카드에 보인다). 모든 원장이 화면에서 고친다(사용자 승인 2026-12-23) */
   summary: string
   /** 지금 사진(media) 문서 id. 사진이 지워졌거나 새 원장이 아직 사진을 고르지 않았으면 null */
   photoMediaId: number | null
   photo: StaticImage
   days: readonly AdminScheduleDay[]
+  /** 약력 세 칸(학력·수련, 경력, 학회·자격·연수). 칸마다 약력 줄을 "\n" 으로 이은 글 */
+  careers: DoctorCareerTexts
 }
+
+/** 의료진 화면이 고치는 약력 구분. 수상·논문(award) 줄은 칸이 없고 저장할 때 그대로 둔다(사용자 결정 2026-12-23) */
+export type DoctorCareerCategory = Extract<
+  CareerCategory,
+  "education" | "career" | "affiliation"
+>
+
+export type DoctorCareerTexts = Record<DoctorCareerCategory, string>
+
+// 칸 이름과 순서는 공개 원장 상세(doctors/_components/doctor-detail.tsx)의 약력 카드와 같다. 저장 순서도 이 순서다
+export const doctorCareerGroups = [
+  { category: "education", label: "학력·수련" },
+  { category: "career", label: "경력" },
+  { category: "affiliation", label: "학회·자격·연수" },
+] as const satisfies readonly {
+  category: DoctorCareerCategory
+  label: string
+}[]
 
 /** 의료진 화면에서 원장 줄마다 보이는 역서 한 권. 함께 번역한 원장 줄에는 같은 책이 한 번씩 보인다 */
 export type AdminBook = {
