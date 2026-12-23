@@ -1,4 +1,4 @@
-import { visibleNotices } from "@/lib/content/notices"
+import { boardPinnedNotices } from "@/lib/content/notices"
 import { getNotices } from "@/lib/content/queries"
 import type { Notice } from "@/lib/content/types"
 import { listPublicIntakes } from "@/lib/intake/requests"
@@ -38,9 +38,7 @@ export async function readIntakeBoard(
     items: list.items,
     currentPage: Math.min(page, list.totalPages),
     totalPages: list.totalPages,
-    // 게시판 위 고정 공지(구분 "초진접수", 게시일이 지난 것)
-    pinnedNotices: visibleNotices(notices, new Date(), "intake").filter(
-      (notice) => notice.isPinned,
-    ),
+    // 게시판 위 고정 줄: 일반 공지 최근 3개 → 초진접수 고정 공지(게시일이 지난 것, 2026-12-23)
+    pinnedNotices: boardPinnedNotices(notices, new Date()),
   }
 }

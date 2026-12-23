@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import { isoDateTime } from "../kst"
 import {
+  boardPinnedNotices,
   editedAtOf,
   isNoticeVisible,
   noticeShownAt,
@@ -111,5 +112,45 @@ describe("공지 작성일 표시(마지막 수정일)", () => {
         "general",
       ).map((item) => item.id),
     ).toEqual([1, 2])
+  })
+
+  it("작성일이 같은 고정 공지는 나중에 만든 글(id 가 큰 글)이 먼저다", () => {
+    const same = "2026-12-15T13:00:28.933Z"
+    expect(
+      visibleNotices(
+        [1, 3, 2].map((id) => notice(id, same, { isPinned: true })),
+        new Date("2026-12-23T00:00:00Z"),
+        "general",
+      ).map((item) => item.id),
+    ).toEqual([3, 2, 1])
+  })
+})
+
+describe("초진 접수 게시판 위 고정 줄", () => {
+  const now = new Date("2026-12-23T00:00:00Z")
+
+  it("일반 공지 최근 3개를 먼저, 그 아래 초진 접수 고정 공지", () => {
+    const notices = [
+      notice(1, "2026-09-01T00:00:00.000Z"),
+      notice(2, "2026-10-01T00:00:00.000Z"),
+      notice(3, "2026-11-01T00:00:00.000Z"),
+      notice(4, "2026-12-01T00:00:00.000Z"),
+      notice(5, "2026-08-01T00:00:00.000Z", {
+        category: "intake",
+        isPinned: true,
+      }),
+      notice(6, "2026-08-02T00:00:00.000Z", { category: "intake" }),
+    ]
+    expect(boardPinnedNotices(notices, now).map((item) => item.id)).toEqual([
+      4, 3, 2, 5,
+    ])
+  })
+
+  it("게시일이 아직 안 된 일반 공지는 빼고 센다", () => {
+    const notices = [
+      notice(1, "2026-12-01T00:00:00.000Z"),
+      notice(2, "2027-01-05T00:00:00.000Z"),
+    ]
+    expect(boardPinnedNotices(notices, now).map((item) => item.id)).toEqual([1])
   })
 })

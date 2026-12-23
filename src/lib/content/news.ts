@@ -16,6 +16,15 @@ export type NewsItem = {
 const newest = <T extends { publishedAt: string }>(items: readonly T[]) =>
   items.toSorted((a, b) => b.publishedAt.localeCompare(a.publishedAt))
 
+// 공지는 날짜가 같으면 나중에 만든 글(id 가 큰 글)을 먼저 둔다. 운영 공지 3개가 같은 게시일로 저장돼
+// 첫 칸에 오래된 글이 올라가던 문제(사용자 지적 2026-12-23)를 순서 규칙으로 막는다
+const newestNotices = <T extends { publishedAt: string; id: number }>(
+  items: readonly T[],
+) =>
+  items.toSorted(
+    (a, b) => b.publishedAt.localeCompare(a.publishedAt) || b.id - a.id,
+  )
+
 export function selectNewsItems(
   notices: readonly PublishedNotice[],
   posts: readonly BlogPost[],
@@ -28,8 +37,8 @@ export function selectNewsItems(
     .map((notice) => ({ ...notice, publishedAt: noticeShownAt(notice) }))
   // 일반 공지를 먼저, 그다음 초진 접수 공지. 같은 구분 안에서는 최신순
   const noticeQueue = [
-    ...newest(visible.filter((notice) => notice.category === "general")),
-    ...newest(visible.filter((notice) => notice.category === "intake")),
+    ...newestNotices(visible.filter((notice) => notice.category === "general")),
+    ...newestNotices(visible.filter((notice) => notice.category === "intake")),
   ].map((notice): NewsItem => ({
     kind: "공지",
     title: notice.title,

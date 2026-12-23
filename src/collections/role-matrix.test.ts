@@ -208,16 +208,19 @@ describe('역할별 왼쪽 메뉴', () => {
     '자주 묻는 질문',
   ]
 
-  it('원장: 초진접수 + 콘텐츠 메뉴 전부 + 관리자 계정', () => {
-    expect(labels('director')).toEqual(['초진접수', ...content, '관리자 계정'])
+  // 공지사항(일반 공지, 2026-12-23)은 초진접수 공지처럼 활성 계정 모두에게 보인다
+  const everyone = ['초진접수', '공지사항']
+
+  it('원장: 초진접수·공지사항 + 콘텐츠 메뉴 전부 + 관리자 계정', () => {
+    expect(labels('director')).toEqual([...everyone, ...content, '관리자 계정'])
   })
 
-  it('관리자: 초진접수 + 콘텐츠 메뉴 전부', () => {
-    expect(labels('manager')).toEqual(['초진접수', ...content])
+  it('관리자: 초진접수·공지사항 + 콘텐츠 메뉴 전부', () => {
+    expect(labels('manager')).toEqual([...everyone, ...content])
   })
 
-  it('직원: 초진접수만', () => {
-    expect(labels('staff')).toEqual(['초진접수'])
+  it('직원: 초진접수·공지사항만', () => {
+    expect(labels('staff')).toEqual(everyone)
   })
 
   it('비활성·비로그인: 메뉴 없음', () => {
