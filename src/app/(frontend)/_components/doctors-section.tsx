@@ -20,8 +20,9 @@ export async function DoctorsSection() {
             모바일처럼 가로로 밀어 넘긴다(버튼 없음, 사용자 요청 2026-12-22). 3명 이하는 예전처럼 3칸 */}
         <ul
           className={cn(
-            // 가로 스크롤바는 숨긴다(넘기기는 그대로, 사용자 요청 2026-12-22)
-            "-mx-4 mt-6 flex snap-x gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden",
+            // 가로 스크롤바는 숨긴다(넘기기는 그대로, 사용자 요청 2026-12-22).
+            // scroll-px-4 가 없으면 snap 이 첫 카드를 화면 왼쪽 끝(여백 0)에 붙인다(사용자 지적 2026-12-23)
+            "-mx-4 mt-6 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:scroll-px-0 md:px-0 [&::-webkit-scrollbar]:hidden",
             homeDoctors.length > 3
               ? "md:snap-mandatory"
               : "md:grid md:grid-cols-3 md:overflow-visible md:pb-0",
