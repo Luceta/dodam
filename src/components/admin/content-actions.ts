@@ -14,7 +14,7 @@ import {
   mergeCounselorCareers,
   parseCounselors,
   parseDoctors,
-  parseFacilityItems,
+  parseFacilityZones,
   parseFaqItems,
   parseBannerItems,
   parseBookCovers,
@@ -107,21 +107,26 @@ async function allMediaExist(
 // 내부시설
 // ---------------------------------------------------------------------------
 
-/** 내부시설 사진 목록을 통째로 저장한다. 목록 순서가 구역 안 표시 순서다 */
+/**
+ * 내부시설 시설 목록을 통째로 저장한다. 시설 순서가 탭 순서, 시설 안 사진 순서가 사진 순서다.
+ * 화면에서 지운 시설은 목록에 없으므로 그 사진 줄과 함께 빠진다(사진 media 는 남는다). 시설 이름은 다듬어 저장한다
+ */
 export async function saveFacilityGallery(
-  items: { mediaId: number; caption: string; zone: string }[],
+  zones: { name: string; photos: { mediaId: number; caption: string }[] }[],
 ): Promise<ContentSaveResult> {
   let auth: Auth | null = null
   try {
     auth = await requireScreen("facilities")
     if (!auth) return { ok: false, message: DENIED }
-    const parsed = parseFacilityItems(items)
+    const parsed = parseFacilityZones(zones)
     if (!parsed.ok) return parsed
     const { payload, user } = auth
     if (
       !(await allMediaExist(
         payload,
-        parsed.value.map(({ mediaId }) => mediaId),
+        parsed.value.flatMap(({ photos }) =>
+          photos.map(({ mediaId }) => mediaId),
+        ),
       ))
     )
       return { ok: false, message: MISSING_PHOTO }
@@ -129,10 +134,12 @@ export async function saveFacilityGallery(
     await payload.updateGlobal({
       slug: "facility-gallery",
       data: {
-        items: parsed.value.map(({ mediaId, caption, zone }) => ({
-          photo: mediaId,
-          caption,
-          zone,
+        zones: parsed.value.map(({ name, photos }) => ({
+          name,
+          photos: photos.map(({ mediaId, caption }) => ({
+            photo: mediaId,
+            caption,
+          })),
         })),
       },
       depth: 0,

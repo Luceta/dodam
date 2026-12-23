@@ -14,7 +14,8 @@ import {
   parseCounselors,
   parseDocIds,
   parseDoctors,
-  parseFacilityItems,
+  checkFacilityZoneNames,
+  parseFacilityZones,
   parseFaqItems,
   parseHomeHero,
   parseNewBooks,
@@ -29,44 +30,149 @@ import {
 const week = (status = "open") =>
   ["mon", "tue", "wed", "thu", "fri", "sat"].map((day) => ({ day, status }))
 
-describe("parseFacilityItems", () => {
-  it("캡션 공백을 지우고 순서를 지킨다. 0장도 된다", () => {
+describe("checkFacilityZoneNames", () => {
+  it("다듬은 이름으로 필수·20자 상한·중복(뒤쪽에만)을 본다", () => {
     expect(
-      parseFacilityItems([
-        { mediaId: 2, caption: " 진료실 ", zone: "clinicRoom" },
-        { mediaId: 1, caption: "대기실", zone: "reception" },
+      checkFacilityZoneNames([
+        " 진료실 ",
+        "   ",
+        "가".repeat(20),
+        "가".repeat(21),
+        "진료실",
+      ]),
+    ).toEqual([
+      undefined,
+      "시설 이름을 입력해 주세요.",
+      undefined,
+      "시설 이름은 20자까지 쓸 수 있습니다.",
+      "같은 이름의 시설이 이미 있습니다.",
+    ])
+  })
+})
+
+describe("parseFacilityZones", () => {
+  it("이름·캡션 공백을 지우고 시설·사진 순서를 지킨다. 0장 시설·빈 목록도 된다", () => {
+    expect(
+      parseFacilityZones([
+        {
+          name: " 진료실 ",
+          photos: [
+            { mediaId: 2, caption: " 진료실 " },
+            { mediaId: 1, caption: "복도" },
+          ],
+        },
+        { name: "놀이치료실", photos: [] },
       ]),
     ).toEqual({
       ok: true,
       value: [
-        { mediaId: 2, caption: "진료실", zone: "clinicRoom" },
-        { mediaId: 1, caption: "대기실", zone: "reception" },
+        {
+          name: "진료실",
+          photos: [
+            { mediaId: 2, caption: "진료실" },
+            { mediaId: 1, caption: "복도" },
+          ],
+        },
+        { name: "놀이치료실", photos: [] },
       ],
     })
-    expect(parseFacilityItems([])).toEqual({ ok: true, value: [] })
+    expect(parseFacilityZones([])).toEqual({ ok: true, value: [] })
+  })
+
+  it("캡션은 비워도 저장하고 앞뒤 공백을 다듬는다(사용자 승인 2026-12-23)", () => {
+    expect(
+      parseFacilityZones([
+        {
+          name: "진료실",
+          photos: [
+            { mediaId: 1, caption: "  " },
+            { mediaId: 2, caption: "" },
+            { mediaId: 3 },
+            { mediaId: 4, caption: null },
+            { mediaId: 5, caption: " 복도 " },
+            { mediaId: 6, caption: "가".repeat(60) },
+          ],
+        },
+      ]),
+    ).toEqual({
+      ok: true,
+      value: [
+        {
+          name: "진료실",
+          photos: [
+            { mediaId: 1, caption: "" },
+            { mediaId: 2, caption: "" },
+            { mediaId: 3, caption: "" },
+            { mediaId: 4, caption: "" },
+            { mediaId: 5, caption: "복도" },
+            { mediaId: 6, caption: "가".repeat(60) },
+          ],
+        },
+      ],
+    })
   })
 
   it.each([
-    ["목록이 아님", { items: [] }],
+    ["목록이 아님", { zones: [] }],
+    ["시설이 객체가 아님", ["진료실"]],
+    ["이름이 문자열이 아님", [{ name: 3, photos: [] }]],
+    ["사진 목록이 없음", [{ name: "진료실" }]],
     [
       "media id 가 숫자가 아님",
-      [{ mediaId: "3", caption: "a", zone: "reception" }],
+      [{ name: "진료실", photos: [{ mediaId: "3", caption: "a" }] }],
     ],
-    ["media id 가 0", [{ mediaId: 0, caption: "a", zone: "reception" }]],
-    ["모르는 구역", [{ mediaId: 3, caption: "a", zone: "roof" }]],
-    ["빈 캡션", [{ mediaId: 3, caption: "  ", zone: "reception" }]],
+    [
+      "media id 가 0",
+      [{ name: "진료실", photos: [{ mediaId: 0, caption: "a" }] }],
+    ],
+    [
+      "캡션이 60자를 넘음",
+      [{ name: "진료실", photos: [{ mediaId: 3, caption: "가".repeat(61) }] }],
+    ],
   ])("거부: %s", (_name, input) => {
-    const result = parseFacilityItems(input)
-    expect(result.ok).toBe(false)
+    expect(parseFacilityZones(input).ok).toBe(false)
   })
 
-  it("몇 번째 사진인지 알려 준다", () => {
+  it("몇 번째 시설·사진인지 알려 준다", () => {
     expect(
-      parseFacilityItems([
-        { mediaId: 1, caption: "a", zone: "reception" },
-        { mediaId: 2, caption: "", zone: "reception" },
+      parseFacilityZones([
+        { name: "대기실", photos: [] },
+        {
+          name: "진료실",
+          photos: [
+            { mediaId: 1, caption: "a" },
+            { mediaId: 2, caption: "가".repeat(61) },
+          ],
+        },
       ]),
-    ).toEqual({ ok: false, message: "2번째 사진: 캡션을 입력해 주세요." })
+    ).toEqual({
+      ok: false,
+      message: "2번째 시설의 2번째 사진: 캡션은 60자까지 쓸 수 있습니다.",
+    })
+    expect(
+      parseFacilityZones([
+        { name: "진료실", photos: [] },
+        { name: " ", photos: [] },
+      ]),
+    ).toEqual({
+      ok: false,
+      message: "2번째 시설: 시설 이름을 입력해 주세요.",
+    })
+    expect(
+      parseFacilityZones([
+        { name: "진료실", photos: [] },
+        { name: " 진료실", photos: [] },
+      ]),
+    ).toEqual({
+      ok: false,
+      message: "2번째 시설: 같은 이름의 시설이 이미 있습니다.",
+    })
+    expect(parseFacilityZones([{ name: "가".repeat(21), photos: [] }])).toEqual(
+      {
+        ok: false,
+        message: "1번째 시설: 시설 이름은 20자까지 쓸 수 있습니다.",
+      },
+    )
   })
 })
 

@@ -12,25 +12,32 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { PhotoImage } from "@/components/site/photo-image";
-import { visibleFacilityZones } from "@/lib/content/facility-zones";
+import {
+  facilityCaption,
+  facilityThumbnailLabel,
+  facilityViewerLine,
+  facilityViewerTitle,
+  visibleFacilityZones,
+} from "@/lib/content/facility-zones";
 import { PHOTO_SIZES } from "@/lib/content/photo-sizes";
-import type { FacilityGalleryItem, FacilityZone } from "@/lib/content/types";
+import type { FacilityZone } from "@/lib/content/types";
 import { cn } from "@/lib/utils";
 
-// 사진은 서버 페이지가 getFacilityGallery 로 읽어 넘긴다. 사진이 0장인 구역은 탭째 숨긴다(PRD F010)
-function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
-  const visibleZones = visibleFacilityZones(items);
-  const [selectedZone, setSelectedZone] = useState<FacilityZone>(
-    visibleZones[0].zone,
-  );
+// 시설(탭)과 사진은 서버 페이지가 getFacilityGallery 로 읽어 넘긴다. 탭 이름·순서는 관리자가 정한 그대로다(사용자 승인 2026-12-23).
+// 사진이 0장인 시설은 탭째 숨긴다(PRD F010). 시설 이름은 자유 글이라 탭 id 는 보이는 탭 순번으로 만든다.
+// 캡션은 비워도 된다(사용자 승인 2026-12-23). 캡션 줄은 캡션이 있을 때만 그리고, 문구 규칙은 facility-zones.ts 에 있다
+function FacilityGallery({ zones }: { zones: readonly FacilityZone[] }) {
+  const visibleZones = visibleFacilityZones(zones);
+  const [selectedIndex, setSelectedIndex] = useState(0);
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const selected = visibleZones.find(({ zone }) => zone === selectedZone)!;
-  const photos = items.filter((item) => item.zone === selectedZone);
+  const selected = visibleZones[selectedIndex] ?? visibleZones[0];
+  const photos = selected?.photos ?? [];
   const photo = photos[selectedPhotoIndex];
+  const caption = photo ? facilityCaption(photo.caption) : undefined;
 
-  function selectZone(zone: FacilityZone) {
-    setSelectedZone(zone);
+  function selectZone(index: number) {
+    setSelectedIndex(index);
     setSelectedPhotoIndex(0);
   }
 
@@ -69,11 +76,11 @@ function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
     if (nextIndex === undefined) return;
 
     event.preventDefault();
-    selectZone(visibleZones[nextIndex].zone);
+    selectZone(nextIndex);
     tabRefs.current[nextIndex]?.focus();
   }
 
-  if (!photo) return null;
+  if (!selected || !photo) return null;
 
   return (
     <>
@@ -82,21 +89,21 @@ function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
         aria-label="구역"
         className="-mx-4 mt-8 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0"
       >
-        {visibleZones.map(({ zone, label }, index) => {
-          const isSelected = zone === selectedZone;
+        {visibleZones.map(({ name }, index) => {
+          const isSelected = index === selectedIndex;
           return (
             <button
-              key={zone}
+              key={`${index}-${name}`}
               ref={(element) => {
                 tabRefs.current[index] = element;
               }}
-              id={`facility-tab-${zone}`}
+              id={`facility-tab-${index}`}
               type="button"
               role="tab"
               aria-selected={isSelected}
               aria-controls="facility-panel"
               tabIndex={isSelected ? 0 : -1}
-              onClick={() => selectZone(zone)}
+              onClick={() => selectZone(index)}
               onKeyDown={(event) => handleTabKeyDown(event, index)}
               className={cn(
                 "inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-label font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring",
@@ -105,7 +112,7 @@ function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
                   : "border-border bg-card text-foreground hover:border-main-hover hover:bg-main-hover hover:text-primary-foreground active:border-main-hover active:bg-main-hover active:text-primary-foreground",
               )}
             >
-              {label}
+              {name}
             </button>
           );
         })}
@@ -114,7 +121,7 @@ function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
       <section
         id="facility-panel"
         role="tabpanel"
-        aria-labelledby={`facility-tab-${selectedZone}`}
+        aria-labelledby={`facility-tab-${selectedIndex}`}
         tabIndex={0}
         className="mt-4 flex flex-col"
       >
@@ -145,7 +152,7 @@ function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
             className="inset-0 top-0 left-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col items-center justify-center gap-3 rounded-none bg-photo-viewer/90 p-0 text-photo-viewer-foreground ring-0 sm:max-w-none"
           >
             <DialogTitle className="sr-only">
-              {selected.label} 사진 크게 보기: {photo.caption}
+              {facilityViewerTitle(selected.name, photo.caption)}
             </DialogTitle>
             <DialogClose
               render={
@@ -167,7 +174,11 @@ function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
               />
             </div>
             <p className="px-4 text-center text-label" aria-live="polite">
-              {photo.caption} · {selectedPhotoIndex + 1} / {photos.length}
+              {facilityViewerLine(
+                photo.caption,
+                selectedPhotoIndex,
+                photos.length,
+              )}
             </p>
             {photos.length > 1 ? (
               <>
@@ -194,19 +205,17 @@ function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
 
         <div className="mt-3 flex items-center justify-between gap-4">
           <h2 className="text-body-lg font-semibold text-foreground">
-            {selected.label}
+            {selected.name}
           </h2>
           <p className="shrink-0 text-label text-muted-foreground">
             {selectedPhotoIndex + 1} / {photos.length}
           </p>
         </div>
-        {photo.caption !== "병원 입구" ? (
-          <p className="mt-1 text-label text-muted-foreground">
-            {photo.caption}
-          </p>
+        {caption ? (
+          <p className="mt-1 text-label text-muted-foreground">{caption}</p>
         ) : null}
         <ul
-          aria-label={`${selected.label} 사진 선택`}
+          aria-label={`${selected.name} 사진 선택`}
           className="mt-3 flex gap-2 overflow-x-auto pb-2"
         >
           {photos.map((item, index) => {
@@ -215,7 +224,11 @@ function FacilityGallery({ items }: { items: readonly FacilityGalleryItem[] }) {
               <li key={item.photo.src} className="shrink-0">
                 <button
                   type="button"
-                  aria-label={`사진 ${index + 1}: ${item.caption}`}
+                  aria-label={facilityThumbnailLabel(
+                    selected.name,
+                    item.caption,
+                    index,
+                  )}
                   aria-pressed={isSelected}
                   onClick={() => setSelectedPhotoIndex(index)}
                   className={cn(

@@ -465,7 +465,7 @@ function DoctorBooks({
   doctors: readonly AdminDoctor[]
   busy: boolean
   saving: boolean
-  covers: ReturnType<typeof usePhotoChange>
+  covers: ReturnType<typeof usePhotoChange<number>>
   problem: { id: number; message: string } | null
   onAdd: () => void
   onTitle: (id: number, title: string) => void
