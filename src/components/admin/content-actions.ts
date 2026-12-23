@@ -12,6 +12,7 @@ import {
   checkDoctorRooms,
   keptDoctorRooms,
   mergeCounselorCareers,
+  mergeDoctorCareers,
   parseCounselors,
   parseDoctors,
   parseFacilityItems,
@@ -202,9 +203,11 @@ async function nextStaffOrder(
 }
 
 /**
- * 원장 목록을 통째로 저장한다(이름·사진·진료 요일). 지금 DB 의 원장과 대조해
+ * 원장 목록을 통째로 저장한다(이름·한 줄 약력·사진·진료 요일·약력). 지금 DB 의 원장과 대조해
  * 화면에서 × 로 뺀 원장(deletedIds)은 지우고(완전 삭제, 사용자 결정 2026-11-14), id 없는 줄은 새 원장으로 만든다.
- * 진료실은 1·2·3 고정이라 기존 원장의 진료실은 바꾸지 않고, 새 원장은 비어 있는 진료실에 넣는다.
+ * 기존 원장의 진료실은 바꾸지 않고, 새 원장은 비어 있는 진료실에 넣는다.
+ * 약력은 화면의 세 칸(학력·수련, 경력, 학회·자격·연수)으로 바꾸고, 칸이 없는 수상·논문 줄은 DB 값 그대로 둔다.
+ * 고치는 칸만 update 에 넣어 진료실 접수 마감·노출·순서 같은 다른 칸은 그대로 남는다.
  * 원장의 표시 순서는 진료실 번호와 같다(지우고 새로 넣어도 같은 자리에 보인다).
  * 지운 원장의 번역서 연결은 함께 빠진다(books 관계 ON DELETE CASCADE). 사진 media 문서는 지우지 않는다
  */
@@ -259,13 +262,16 @@ export async function saveDoctors(
           await payload.delete({ collection: "staff-members", id, ...options })
         }
         for (const doctor of updates) {
+          const existing = current.get(doctor.id)?.careers ?? []
           await payload.update({
             collection: "staff-members",
             id: doctor.id,
             data: {
               name: doctor.name,
+              summary: doctor.summary,
               photo: doctor.photoMediaId,
               weeklySchedule: doctor.weeklySchedule,
+              careers: mergeDoctorCareers(existing, doctor.careers),
             },
             ...options,
           })
@@ -281,8 +287,8 @@ export async function saveDoctors(
               title: NEW_DOCTOR_TITLE,
               roomNumber: room,
               photo: doctor.photoMediaId,
-              summary: doctor.summary ?? "",
-              careers: [],
+              summary: doctor.summary,
+              careers: mergeDoctorCareers([], doctor.careers),
               weeklySchedule: doctor.weeklySchedule,
               order: room,
               isVisible: true,

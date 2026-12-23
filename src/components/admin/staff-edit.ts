@@ -2,6 +2,7 @@ import type { StaticImage, WeeklyScheduleStatus } from "@/lib/content/types"
 
 import {
   counselorCareerGroups,
+  doctorCareerGroups,
   NEW_DOCTOR_TITLE,
   workdayLabels,
   type AdminCounselingDay,
@@ -9,6 +10,8 @@ import {
   type AdminDoctor,
   type AdminScheduleDay,
   type CounselorCareerCategory,
+  type DoctorCareerCategory,
+  type DoctorCareerTexts,
   type Workday,
 } from "./content-types"
 
@@ -174,18 +177,92 @@ export function newDoctor(id: number, roomNumber: number | null): AdminDoctor {
       label,
       status: "open",
     })),
+    careers: emptyDoctorCareers(),
   }
 }
 
-/** 새 원장의 진료실·한 줄 약력을 고친다(기존 원장은 이 칸이 화면에 없다) */
-export function setDoctorFields(
+/** 한 줄 약력을 고친다(새 원장·기존 원장 모두 같은 칸, 사용자 승인 2026-12-23) */
+export function setDoctorSummary(
   doctors: readonly AdminDoctor[],
   id: number,
-  fields: Partial<Pick<AdminDoctor, "roomNumber" | "summary">>,
+  summary: string,
 ): AdminDoctor[] {
   return doctors.map((doctor) =>
-    doctor.id === id ? { ...doctor, ...fields } : doctor,
+    doctor.id === id ? { ...doctor, summary } : doctor,
   )
+}
+
+// ---------------------------------------------------------------------------
+// 의료진: 약력 세 칸(학력·수련, 경력, 학회·자격·연수)
+// 칸 하나에 약력 줄을 한 줄에 하나씩 적는다. 적은 한 줄이 공개 원장 상세에 한 줄로 보인다(사용자 승인 2026-12-23).
+// 수상·논문(award)은 칸이 없다. 저장할 때 서버가 DB 의 수상·논문 줄을 그대로 뒤에 붙인다(mergeDoctorCareers)
+// ---------------------------------------------------------------------------
+
+function emptyDoctorCareers(): DoctorCareerTexts {
+  return { education: "", career: "", affiliation: "" }
+}
+
+/** DB 약력 줄 → 화면의 세 칸. 같은 구분의 줄을 순서대로 "\n" 으로 잇는다(수상·논문 줄은 칸이 없어 뺀다) */
+export function toDoctorCareerTexts(
+  careers: readonly { category: string; content: string }[],
+): DoctorCareerTexts {
+  const texts = emptyDoctorCareers()
+  for (const { category } of doctorCareerGroups) {
+    texts[category] = careers
+      .filter((career) => career.category === category)
+      .map((career) => career.content)
+      .join("\n")
+  }
+  return texts
+}
+
+/** 칸 글 → 약력 줄. 줄마다 앞뒤 공백을 지우고, 빈 줄은 버린다 */
+export function splitCareerText(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
+/** 세 칸 → 저장할 약력 줄. 학력·수련 → 경력 → 학회·자격·연수 순서 */
+export function doctorCareerLines(
+  texts: DoctorCareerTexts,
+): { category: DoctorCareerCategory; content: string }[] {
+  return doctorCareerGroups.flatMap(({ category }) =>
+    splitCareerText(texts[category]).map((content) => ({ category, content })),
+  )
+}
+
+/** 약력 칸 하나를 고친다 */
+export function setDoctorCareer(
+  doctors: readonly AdminDoctor[],
+  id: number,
+  category: DoctorCareerCategory,
+  text: string,
+): AdminDoctor[] {
+  return doctors.map((doctor) =>
+    doctor.id === id
+      ? { ...doctor, careers: { ...doctor.careers, [category]: text } }
+      : doctor,
+  )
+}
+
+/** 저장이 끝난 뒤 화면 칸도 서버가 저장한 꼴(빈 줄·앞뒤 공백 없음)로 맞춘다. 바뀔 것이 없는 원장은 같은 객체 */
+export function tidyDoctorCareers(
+  doctors: readonly AdminDoctor[],
+): AdminDoctor[] {
+  return doctors.map((doctor) => {
+    const tidy = toDoctorCareerTexts(doctorCareerLines(doctor.careers))
+    const changed = doctorCareerGroups.some(
+      ({ category }) => tidy[category] !== doctor.careers[category],
+    )
+    return changed ? { ...doctor, careers: tidy } : doctor
+  })
+}
+
+/** 약력 칸의 처음 높이(줄 수). 적은 줄 수 + 1, 최소 3줄. 그 뒤로는 직원이 세로로 늘이고 줄인다 */
+export function careerTextRows(text: string): number {
+  return Math.max(3, text.split(/\r?\n/).length + 1)
 }
 
 export type DoctorSaveRow = {
@@ -194,10 +271,11 @@ export type DoctorSaveRow = {
   name: string
   /** 새 원장만 보낸다 */
   roomNumber?: number
-  /** 새 원장만 보낸다 */
-  summary?: string
+  summary: string
   photoMediaId: number
   weeklySchedule: { day: Workday; status: WeeklyScheduleStatus }[]
+  /** 세 칸의 약력 줄(수상·논문 빼고). 서버가 DB 의 수상·논문 줄을 뒤에 붙여 저장한다 */
+  careers: { category: DoctorCareerCategory; content: string }[]
 }
 
 /**
@@ -211,15 +289,13 @@ export function toDoctorSaveInput(
   return doctors.map((doctor) => {
     const common = {
       name: doctor.name,
+      summary: doctor.summary,
       photoMediaId: doctor.photoMediaId ?? 0,
       weeklySchedule: doctor.days.map(({ day, status }) => ({ day, status })),
+      careers: doctorCareerLines(doctor.careers),
     }
     return isNewPerson(doctor)
-      ? {
-          ...common,
-          roomNumber: doctor.roomNumber ?? 0,
-          summary: doctor.summary,
-        }
+      ? { ...common, roomNumber: doctor.roomNumber ?? 0 }
       : { id: doctor.id, ...common }
   })
 }
