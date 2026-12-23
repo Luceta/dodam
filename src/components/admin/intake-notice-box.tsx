@@ -25,6 +25,7 @@ import { deleteIntakeNotice, saveIntakeNotice } from "./intake-notice-actions"
 import {
   parseNoticeInput,
   type AdminIntakeNotice,
+  type NoticeCategory,
   type NoticeField,
 } from "./intake-notice-input"
 
@@ -34,19 +35,40 @@ import {
 // 쓰기 창은 상자 머리 줄 아래에, 고치기·삭제 확인 창은 그 공지 줄 아래에 붙는다.
 // 올리거나 지우면 화면을 다시 읽어 목록을 새로 받는다. 초진 접수 게시판 위쪽 공지에는 저장 훅이 반영한다.
 // 열 때 첫 칸(확인 창은 취소)으로 포커스를 옮기고 닫으면 연 버튼으로 돌려놓는다.
+// 공지사항 화면(/admin/notices)의 일반 공지도 이 상자를 쓴다(category "general", 사용자 요청 2026-12-23). 구분마다 다른 건 아래 문구뿐이다.
 const EDITOR_ID = "intake-notice-editor"
 const EDITOR_TITLE_ID = "intake-notice-editor-title"
 const DELETE_ID = "intake-notice-delete"
 const DELETE_TITLE_ID = "intake-notice-delete-title"
+
+const copyByCategory: Record<
+  NoticeCategory,
+  { heading: string; place: string; deleteDescription: string }
+> = {
+  intake: {
+    heading: "초진접수 공지",
+    place: "초진접수",
+    deleteDescription: "초진 접수 게시판 위쪽에서도 사라집니다.",
+  },
+  general: {
+    heading: "올린 공지",
+    place: "공지사항",
+    deleteDescription:
+      '홈 "도담 소식"과 초진 접수 게시판 위쪽에서도 사라집니다.',
+  },
+}
 
 type Editor = { id?: number; title: string; body: string }
 type FormError = { message: string; field?: NoticeField }
 
 function IntakeNoticeBox({
   notices,
+  category = "intake",
 }: {
   notices: readonly AdminIntakeNotice[]
+  category?: NoticeCategory
 }) {
+  const copy = copyByCategory[category]
   const router = useRouter()
   const [editor, setEditor] = useState<Editor | null>(null)
   const [formError, setFormError] = useState<FormError | null>(null)
@@ -106,10 +128,12 @@ function IntakeNoticeBox({
       return
     }
     startTransition(async () => {
-      const result = await saveIntakeNotice(parsed.value).catch(() => ({
-        ok: false as const,
-        message: "저장하지 못했습니다. 다시 시도해 주세요.",
-      }))
+      const result = await saveIntakeNotice(parsed.value, category).catch(
+        () => ({
+          ok: false as const,
+          message: "저장하지 못했습니다. 다시 시도해 주세요.",
+        }),
+      )
       if (!result.ok) {
         setFormError({ message: result.message })
         return
@@ -139,10 +163,12 @@ function IntakeNoticeBox({
     if (!deleting || pending) return
     const target = deleting
     startTransition(async () => {
-      const result = await deleteIntakeNotice(target.id).catch(() => ({
-        ok: false as const,
-        message: "지우지 못했습니다. 다시 시도해 주세요.",
-      }))
+      const result = await deleteIntakeNotice(target.id, category).catch(
+        () => ({
+          ok: false as const,
+          message: "지우지 못했습니다. 다시 시도해 주세요.",
+        }),
+      )
       setDeleting(null)
       if (!result.ok) setListError(result.message)
       focusLater(restoreFocus)
@@ -169,8 +195,8 @@ function IntakeNoticeBox({
               className="text-body font-bold text-foreground"
             >
               {current.id === undefined
-                ? "초진접수 › 공지 쓰기"
-                : "초진접수 › 공지 고치기"}
+                ? `${copy.place} › 공지 쓰기`
+                : `${copy.place} › 공지 고치기`}
             </h2>
             <div className="flex flex-wrap items-center gap-2">
               {pending ? (
@@ -259,7 +285,7 @@ function IntakeNoticeBox({
           id="intake-notices-title"
           className="text-body font-bold text-foreground"
         >
-          초진접수 공지
+          {copy.heading}
         </h2>
         <Button
           ref={writeRef}
@@ -357,7 +383,7 @@ function IntakeNoticeBox({
                     <AdminConfirm
                       titleId={DELETE_TITLE_ID}
                       title="이 공지를 지울까요?"
-                      description="초진 접수 게시판 위쪽에서도 사라집니다."
+                      description={copy.deleteDescription}
                       actions={
                         <>
                           <Button

@@ -27,7 +27,14 @@ function DateText({ value }: { value: Notice["publishedAt"] }) {
   return <time dateTime={date}>{date.replaceAll("-", ".")}</time>;
 }
 
-function NoticeBadge({ className }: { className?: string }) {
+// 말머리: 일반 공지는 "공지", 초진접수 공지는 "초진 접수"(게시판 위에 둘이 함께 보인다, 사용자 결정 2026-12-23)
+function NoticeBadge({
+  category,
+  className,
+}: {
+  category: Notice["category"];
+  className?: string;
+}) {
   return (
     <span
       className={cn(
@@ -35,12 +42,12 @@ function NoticeBadge({ className }: { className?: string }) {
         className,
       )}
     >
-      공지
+      {category === "general" ? "공지" : "초진 접수"}
     </span>
   );
 }
 
-// 접수 게시판(PRD 11-1): 고정 공지(구분 "초진접수") → 글 목록 → 페이지 번호 + 글쓰기.
+// 접수 게시판(PRD 11-1): 고정 공지(일반 공지 최근 3개 + 구분 "초진접수", lib/content/notices.ts boardPinnedNotices) → 글 목록 → 페이지 번호 + 글쓰기.
 // PC 는 표(상태·제목·작성자·작성일), 모바일은 카드 두 줄(제목 / 상태·작성자·작성일).
 // 마감 중에도 목록과 기존 글은 그대로 보이고 열 수 있다. 공지는 공지 화면으로 가고,
 // 비밀글은 페이지를 옮기지 않고 비밀번호 팝업을 연다(onOpenItem, fresh-intake-board.tsx. 사용자 결정 2026-11-14).
@@ -100,14 +107,17 @@ function IntakeBoard({
                 className="flex flex-wrap items-center gap-x-3 bg-secondary text-foreground md:table-row"
               >
                 <ListCell className="hidden md:table-cell">
-                  <NoticeBadge />
+                  <NoticeBadge category={notice.category} />
                 </ListCell>
                 <ListCell className="w-full md:w-auto">
                   <Link
                     href={`/notices/${notice.id}`}
                     className="flex min-h-11 items-center gap-2 font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <NoticeBadge className="md:hidden" />
+                    <NoticeBadge
+                      category={notice.category}
+                      className="md:hidden"
+                    />
                     {notice.title}
                   </Link>
                 </ListCell>
