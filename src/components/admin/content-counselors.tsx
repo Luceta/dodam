@@ -22,6 +22,7 @@ import { ContentHeader, PersonRow } from "./content-shared"
 import type { AdminCounselor, CounselorCareerCategory } from "./content-types"
 import { PersonRemoveButton } from "./person-remove"
 import { PhotoChangeButton, usePhotoChange } from "./photo-change"
+import { RemoveButton } from "./remove-button"
 import {
   appendCareerLine,
   applyCreatedIds,
@@ -29,6 +30,7 @@ import {
   dropBlankCareerLines,
   focusAfterCareerRemove,
   focusAfterPersonRemove,
+  hasCareerLines,
   isNewPerson,
   newCounselor,
   removeCareerLine,
@@ -409,11 +411,12 @@ function AdminContentCounselors({
                       type="button"
                       variant="outline"
                       aria-expanded={false}
-                      aria-label={`${heading} 약력 고치기`}
+                      aria-label={`${heading} ${hasCareerLines(counselor) ? "약력 고치기" : "약력 추가"}`}
                       disabled={busy}
                       onClick={() => toggleCareers(counselor.id)}
                     >
-                      약력 고치기
+                      {/* 약력이 없으면 "약력 추가", 있으면 "약력 고치기"(사용자 요청 2026-12-22) */}
+                      {hasCareerLines(counselor) ? "약력 고치기" : "약력 추가"}
                     </Button>
                   </div>
                 )}
@@ -482,19 +485,14 @@ function CareerGroupEditor({
               aria-label={`${group.label} ${index + 1}번째 줄`}
               autoComplete="off"
             />
-            <Button
+            {/* 사람 지우기와 같은 큰 동그라미 ×(공통 RemoveButton, 사용자 요청 2026-12-22) */}
+            <RemoveButton
               ref={removeButtonRef(line.key)}
-              type="button"
-              variant="outline"
-              className="size-11 px-0"
+              className="shrink-0"
               aria-label={`${group.label} ${index + 1}번째 줄 삭제`}
               disabled={busy}
               onClick={() => onRemoveLine(line.key)}
-            >
-              <span aria-hidden className="text-body leading-none">
-                ×
-              </span>
-            </Button>
+            />
           </li>
         ))}
       </ul>

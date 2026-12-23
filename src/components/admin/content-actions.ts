@@ -18,10 +18,12 @@ import {
   parseFaqItems,
   parseBannerItems,
   parseBookCovers,
+  parseBookRemovals,
   parseNewBooks,
   parseHomeHero,
   parseProgramItems,
   planBannerSave,
+  planBookRemoval,
   planFaqSave,
   parseDocIds,
   planStaffSave,
@@ -692,7 +694,7 @@ export async function saveBanners(
 }
 
 // ---------------------------------------------------------------------------
-// 역서(표지 바꾸기·새 역서)
+// 역서(표지 바꾸기·새 역서·지우기)
 // ---------------------------------------------------------------------------
 
 /** 역서 저장 결과. 성공하면 새 역서의 화면 임시 id 와 만든 책 id 를 짝지어 돌려준다 */
@@ -702,7 +704,9 @@ export type BookSaveResult =
 
 /**
  * 의료진 화면의 역서를 저장한다. 이미 있는 책은 표지(media)만 바꾸고, "+ 역서 추가"로 만든 책은 그 원장을
- * 번역자로 해서 만든다(출간 상태 "출간", 순서는 맨 뒤). 권한은 의료진 화면과 같다(books 수정 = 원장·관리자).
+ * 번역자로 해서 만든다(출간 상태 "출간", 순서는 맨 뒤). 원장 줄의 역서 ×로 뺀 책은 그 원장 혼자 번역했으면 지우고,
+ * 함께 번역했으면 그 원장만 번역자에서 뺀다(planBookRemoval, DB 의 지금 번역자 목록 기준).
+ * 권한은 의료진 화면과 같다(books 수정·삭제 = 원장·관리자). 캐시 만료는 books 의 저장·삭제 훅이 한다.
  * 한 트랜잭션으로 고치고, 옛 표지 media 문서는 지우지 않는다(다른 화면과 같다)
  */
 export async function saveBooks(
@@ -713,6 +717,7 @@ export async function saveBooks(
     title: string
     coverMediaId: number | null
   }[],
+  removes: { id: number; doctorId: number }[] = [],
 ): Promise<BookSaveResult> {
   let auth: Auth | null = null
   try {
@@ -722,6 +727,8 @@ export async function saveBooks(
     if (!parsedCovers.ok) return parsedCovers
     const parsedCreates = parseNewBooks(creates)
     if (!parsedCreates.ok) return parsedCreates
+    const parsedRemoves = parseBookRemovals(removes)
+    if (!parsedRemoves.ok) return parsedRemoves
     const { payload, user } = auth
     return await withTransaction<BookSaveResult>(
       auth.payload,
@@ -742,6 +749,37 @@ export async function saveBooks(
             data: { cover: coverMediaId },
             ...options,
           })
+        }
+        // 지우기는 책마다 DB 의 지금 번역자 목록을 다시 읽어 정한다. 두 원장이 같은 책을 모두 지우면
+        // 앞의 것이 번역자에서 빼고, 뒤의 것이 남은 한 명이라 책을 지운다
+        for (const { id, doctorId } of parsedRemoves.value) {
+          const found = await payload.find({
+            collection: "books",
+            where: { id: { equals: id } },
+            limit: 1,
+            depth: 0,
+            select: { translators: true },
+            req,
+          })
+          const doc = found.docs[0]
+          // 다른 곳에서 이미 지운 책은 바라던 결과라 넘어간다
+          if (!doc) continue
+          const translatorIds = (
+            Array.isArray(doc.translators) ? doc.translators : []
+          ).map((translator) =>
+            typeof translator === "number" ? translator : Number(translator.id),
+          )
+          const plan = planBookRemoval(translatorIds, doctorId)
+          if (plan.kind === "delete") {
+            await payload.delete({ collection: "books", id, ...options })
+          } else if (plan.kind === "unlink") {
+            await payload.update({
+              collection: "books",
+              id,
+              data: { translators: plan.translatorIds },
+              ...options,
+            })
+          }
         }
         if (parsedCreates.value.length === 0) return { ok: true, created: [] }
         // 새 책의 번역자는 원장이어야 한다(그 사이 지워졌거나 상담진 id 면 거부)

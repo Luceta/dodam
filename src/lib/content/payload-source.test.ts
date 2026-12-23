@@ -132,6 +132,37 @@ describe("toStaffMember", () => {
   it("필수 칸이 비면 던진다", () => {
     expect(() => toStaffMember({ ...staffDoc, name: null })).toThrow(/name/)
   })
+
+  it("진료실 접수 마감 값이 없으면(마이그레이션 전 행) 마감 아님·문구 없음이다", () => {
+    const doctor = toStaffMember({ ...staffDoc, kind: "doctor", roomNumber: 1 })
+    expect(doctor.intakeClosed).toBe(false)
+    expect(doctor.intakeClosedNotice).toBe(undefined)
+  })
+
+  it("원장의 접수 마감·마감 안내 문구를 읽는다(빈 문구는 없는 것으로)", () => {
+    const base = { ...staffDoc, kind: "doctor", roomNumber: 1 }
+    expect(
+      toStaffMember({
+        ...base,
+        intakeClosed: true,
+        intakeClosedNotice:
+          "  1 진료실 접수가 마감되었습니다.\n2월 접수를 부탁드립니다. ",
+      }),
+    ).toMatchObject({
+      intakeClosed: true,
+      intakeClosedNotice:
+        "1 진료실 접수가 마감되었습니다.\n2월 접수를 부탁드립니다.",
+    })
+    expect(
+      toStaffMember({ ...base, intakeClosed: false, intakeClosedNotice: " " })
+        .intakeClosedNotice,
+    ).toBe(undefined)
+  })
+
+  it("상담진에는 접수 마감 값이 없다", () => {
+    const counselor = toStaffMember({ ...staffDoc, intakeClosed: true })
+    expect(counselor.intakeClosed).toBe(undefined)
+  })
 })
 
 describe("toBook", () => {

@@ -9,6 +9,9 @@ export const MEMO_MAX_LENGTH = 500
 /** 접수 글 제목. 환자가 쓰지 않고 새 글·수정 모두 이 문구로 저장한다(사용자 결정 2026-12-22) */
 export const INTAKE_TITLE = "초진 접수 신청"
 const NAME_MAX_LENGTH = 40
+/** 마감된 진료실을 골라 보냈을 때(마감 직전에 열어 둔 화면 등). 문구는 잠정(사용자 확인 필요) */
+export const ROOM_CLOSED_ERROR =
+  "선택한 진료실은 접수가 마감되었습니다. 다른 선생님을 골라 주세요."
 
 export type IntakeField =
   | "password"
@@ -93,6 +96,10 @@ export function validateIntakeForm(
   options: {
     mode: "new" | "edit"
     doctorRooms: readonly number[]
+    /** 접수 마감된 진료실 번호(room-closing.ts closedRoomNumbers). 이 번호는 받지 않는다 */
+    closedRooms?: readonly number[]
+    /** 수정 때 이미 저장된 진료실. 그 사이 마감됐어도 그대로 두는 것은 받는다 */
+    keepRoom?: number
     consentVersion: number
   },
 ):
@@ -136,8 +143,12 @@ export function validateIntakeForm(
   let preferredDoctor: number | undefined
   if (doctorRaw && doctorRaw !== "any") {
     const room = Number(doctorRaw)
-    if (options.doctorRooms.includes(room)) preferredDoctor = room
-    else errors.preferredDoctor = "희망하는 의사 선생님을 다시 선택해 주세요."
+    if (!options.doctorRooms.includes(room))
+      errors.preferredDoctor = "희망하는 의사 선생님을 다시 선택해 주세요."
+    // 마감된 진료실은 새로 고를 수 없다(사용자 결정 2026-12-22). 수정 때 원래 고른 진료실을 그대로 두는 것만 받는다
+    else if (options.closedRooms?.includes(room) && room !== options.keepRoom)
+      errors.preferredDoctor = ROOM_CLOSED_ERROR
+    else preferredDoctor = room
   }
 
   if (memo.length > MEMO_MAX_LENGTH)

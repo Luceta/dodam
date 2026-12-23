@@ -25,11 +25,13 @@ import { IntakeNoticeBox } from "./intake-notice-box"
 import type { AdminIntakeNotice } from "./intake-notice-input"
 import { IntakeSchedule } from "./intake-schedule"
 import { IntakeSwitch } from "./intake-switch"
+import { RoomClosingBox } from "./room-closing-box"
+import type { AdminRoomClosing } from "./room-closing-input"
 
 // 어드민 초진접수 화면(PRD 17-2 초진접수 조회, 어드민 와이어프레임 버전 8 #intake). 관리자 첫 화면(/admin)이다.
 // Payload 커스텀 뷰(views/intake-list-view.tsx)가 로그인·isActive 를 확인한 뒤 그린다. 활성 직원이면 역할과 상관없이 쓴다.
 // 위쪽에 접수 상태(색 점 + 글자)와 접수 마감하기·열기, 그 아래 다음 초진 접수 일시·마감 안내문 고치기(사용자 결정 2026-11-14),
-// 초진접수 공지 상자, 접수 글 표(마스킹 값만, 360px 카드형)를 둔다.
+// 진료실별 접수 마감 상자(room-closing-box.tsx, 사용자 결정 2026-12-22), 초진접수 공지 상자, 접수 글 표(마스킹 값만, 360px 카드형)를 둔다.
 // 접수 글 표는 와이어프레임 5열에 처리 상태 열을 앞에 더한다(작성자 수정 표시는 두지 않는다, 사용자 확정 2026-11-14).
 // 같은 전화번호 글이 2건 이상이면 제목 옆에 "중복 n건"을 두고, 누르면 그 번호의 글만 본다(사용자 요청 2026-11-16, 열은 늘리지 않는다).
 // 접수 글 표 위에 기간·처리 상태·희망 의사 필터와 전화번호·생년월일 찾기를 둔다(intake-filters.tsx, PRD 17-2 2차).
@@ -54,6 +56,7 @@ function AdminContentIntake({
   isOpen,
   schedule,
   notices,
+  rooms,
   items,
   doctors,
   currentPage,
@@ -75,6 +78,8 @@ function AdminContentIntake({
   }
   /** 구분이 초진접수인 공지, 최근 게시일 순 */
   notices: readonly AdminIntakeNotice[]
+  /** 진료실 번호가 있는 원장별 접수 마감·마감 안내 문구, 진료실 번호 순 */
+  rooms: readonly AdminRoomClosing[]
   /** 최신 접수가 위로 오게 정렬해 넘긴다 */
   items: readonly AdminIntakeListItem[]
   doctors: readonly StaffMember[]
@@ -102,6 +107,8 @@ function AdminContentIntake({
         <IntakeSwitch isOpen={isOpen} />
       </div>
       <IntakeSchedule {...schedule} />
+
+      <RoomClosingBox rooms={rooms} />
 
       <IntakeNoticeBox notices={notices} />
 

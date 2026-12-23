@@ -237,6 +237,15 @@ export type EditableCareerGroup = {
   lines: readonly EditableCareerLine[]
 }
 
+/** 내용이 있는 약력 줄이 하나라도 있으면 true. 없으면 펼치는 버튼을 "약력 추가"로 보인다(사용자 요청 2026-12-22) */
+export function hasCareerLines(counselor: {
+  careerGroups: readonly EditableCareerGroup[]
+}): boolean {
+  return counselor.careerGroups.some((group) =>
+    group.lines.some((line) => line.content.trim() !== ""),
+  )
+}
+
 export type EditableCounselor = Omit<
   AdminCounselor,
   "careerGroups" | "isCareerOpen"

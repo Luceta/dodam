@@ -11,6 +11,7 @@ import {
 } from "@/lib/intake/access";
 import { clientIp } from "@/lib/intake/client-ip";
 import { createIntakeRequest } from "@/lib/intake/requests";
+import { closedRoomNumbers } from "@/lib/intake/room-closing";
 import { getIntakeIsOpen } from "@/lib/intake/settings";
 import { allowSubmit } from "@/lib/intake/submit-limit";
 import {
@@ -56,6 +57,9 @@ export async function submitNewIntake(
     doctorRooms: doctors.flatMap((doctor) =>
       doctor.roomNumber === undefined ? [] : [doctor.roomNumber],
     ),
+    // 진료실별 접수 마감(사용자 결정 2026-12-22). 화면은 마감 진료실을 고르지 못하게 하지만,
+    // 마감 직전에 열어 둔 화면이나 직접 만든 요청도 여기서 거절한다
+    closedRooms: closedRoomNumbers(doctors),
     consentVersion: copy.consentVersion,
   });
   if (!result.ok) {

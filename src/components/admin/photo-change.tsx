@@ -1,9 +1,19 @@
-import { useEffect, useId, useRef, useState, useTransition } from "react"
+import { Camera } from "lucide-react"
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+  type RefObject,
+} from "react"
 
 import { Button } from "@/components/site/button"
 import { FieldError } from "@/components/site/form-field"
 import { LoadingSpinner } from "@/components/site/loading-spinner"
 
+import { rawButtonDisabled } from "./content-save"
 import { checkMediaFile, mediaAccept, type UploadedMedia } from "./media-upload"
 import { useMediaUpload } from "./use-media-upload"
 
@@ -77,6 +87,96 @@ function PhotoChangeButton({
   /** 올리기를 시작했으면 true */
   onPick: (file: File) => boolean
 }) {
+  const { buttonRef, inputRef, errorId, open, picked } = useFilePicker(
+    disabled,
+    onPick,
+  )
+  return (
+    <>
+      <Button
+        ref={buttonRef}
+        type="button"
+        variant="outline"
+        className="px-2"
+        aria-label={`${displayName} ${label}`}
+        aria-describedby={error ? errorId : undefined}
+        disabled={disabled}
+        onClick={open}
+      >
+        {label}
+      </Button>
+      <PickerStatus
+        inputRef={inputRef}
+        errorId={errorId}
+        onPicked={picked}
+        displayName={displayName}
+        uploading={uploading}
+        error={error}
+      />
+    </>
+  )
+}
+
+// 표지(사진) 자체를 누르는 버튼(의료진 역서, 사용자 요청 2026-12-22: 카드 아래 "표지 바꾸기" 버튼 대신).
+// 누르면 PhotoChangeButton 과 같이 숨긴 파일 칸을 연다. 마우스를 올리거나 키보드로 포커스하면
+// 표지 아래쪽에 흰 띠(카드 면 + 러스트 글자, 대비 4.51)로 label 을 보여 준다. 마우스가 없는 휴대폰·태블릿에서는 늘 보인다.
+// 반투명 덮개는 쓰지 않는다(사진 위 글자 대비를 보장할 수 없다)
+function PhotoChangeCover({
+  displayName,
+  label,
+  disabled,
+  uploading,
+  error,
+  onPick,
+  children,
+}: {
+  displayName: string
+  label: string
+  disabled: boolean
+  uploading: boolean
+  error: string | null
+  onPick: (file: File) => boolean
+  /** 표지 사진이나 빈 표지 자리. 버튼 폭을 채운다 */
+  children: ReactNode
+}) {
+  const { buttonRef, inputRef, errorId, open, picked } = useFilePicker(
+    disabled,
+    onPick,
+  )
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label={`${displayName} ${label}`}
+        aria-describedby={error ? errorId : undefined}
+        disabled={disabled}
+        onClick={open}
+        className={`group relative block w-full rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card focus-visible:outline-none ${rawButtonDisabled}`}
+      >
+        {children}
+        <span
+          aria-hidden
+          className="absolute inset-x-px bottom-px flex min-h-11 items-center justify-center gap-1 rounded-b-lg border-t border-border bg-card px-1 text-label font-bold text-brand-accent-text opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-active:opacity-100 pointer-coarse:opacity-100"
+        >
+          <Camera aria-hidden strokeWidth={1.5} className="size-5 shrink-0" />
+          {label}
+        </span>
+      </button>
+      <PickerStatus
+        inputRef={inputRef}
+        errorId={errorId}
+        onPicked={picked}
+        displayName={displayName}
+        uploading={uploading}
+        error={error}
+      />
+    </>
+  )
+}
+
+/** 숨긴 파일 칸을 여는 버튼의 공통 상태 */
+function useFilePicker(disabled: boolean, onPick: (file: File) => boolean) {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const errorId = useId()
@@ -89,21 +189,36 @@ function PhotoChangeButton({
     buttonRef.current?.focus()
   }, [disabled])
 
+  return {
+    buttonRef,
+    inputRef,
+    errorId,
+    open: () => inputRef.current?.click(),
+    picked: (file: File) => {
+      returnFocus.current = onPick(file)
+    },
+  }
+}
+
+// 숨긴 파일 칸 + 올리는 중 표시 + 오류 문구
+function PickerStatus({
+  inputRef,
+  errorId,
+  onPicked,
+  displayName,
+  uploading,
+  error,
+}: {
+  inputRef: RefObject<HTMLInputElement | null>
+  errorId: string
+  onPicked: (file: File) => void
+  displayName: string
+  uploading: boolean
+  error: string | null
+}) {
   return (
     <>
-      <Button
-        ref={buttonRef}
-        type="button"
-        variant="outline"
-        className="px-2"
-        aria-label={`${displayName} ${label}`}
-        aria-describedby={error ? errorId : undefined}
-        disabled={disabled}
-        onClick={() => inputRef.current?.click()}
-      >
-        {label}
-      </Button>
-      {/* 파일 칸은 보이지 않게 두고 위 버튼으로 연다. 같은 파일을 다시 골라도 change 가 오도록 값을 비운다 */}
+      {/* 파일 칸은 보이지 않게 두고 버튼으로 연다. 같은 파일을 다시 골라도 change 가 오도록 값을 비운다 */}
       <input
         ref={inputRef}
         type="file"
@@ -115,7 +230,7 @@ function PhotoChangeButton({
           const file = event.currentTarget.files?.[0]
           event.currentTarget.value = ""
           if (!file) return
-          returnFocus.current = onPick(file)
+          onPicked(file)
         }}
       />
       {uploading ? (
@@ -130,4 +245,4 @@ function PhotoChangeButton({
   )
 }
 
-export { PhotoChangeButton, usePhotoChange }
+export { PhotoChangeButton, PhotoChangeCover, usePhotoChange }
