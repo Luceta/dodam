@@ -28,6 +28,8 @@ function DateText({ value }: { value: Notice["publishedAt"] }) {
 }
 
 // 말머리: 일반 공지는 "공지", 초진접수 공지는 "초진 접수"(게시판 위에 둘이 함께 보인다, 사용자 결정 2026-12-23)
+// 둘이 한눈에 갈리게 일반 공지는 러스트(brand-accent-text, 대비 4.51), 초진접수 공지는 초록(primary) 테두리·글자로 둔다.
+// 바탕은 둘 다 흰색(card)이다. 러스트를 바탕에 칠하면 글자 대비가 모자란다(사용자 승인 시안 2026-12-23)
 function NoticeBadge({
   category,
   className,
@@ -38,7 +40,10 @@ function NoticeBadge({
   return (
     <span
       className={cn(
-        "shrink-0 rounded-sm border border-input bg-card px-2 text-caption font-medium text-foreground",
+        "shrink-0 rounded-sm border bg-card px-2 text-caption font-bold",
+        category === "general"
+          ? "border-brand-accent-text text-brand-accent-text"
+          : "border-primary text-primary",
         className,
       )}
     >
