@@ -15,7 +15,6 @@ import type { StaffMember } from "@/lib/content/types"
 
 import {
   counselorCareerGroups,
-  facilityZoneLabels,
   workdayLabels,
   type AdminBanner,
   type AdminBook,
@@ -28,6 +27,7 @@ import {
   type AdminProgram,
 } from "./content-types"
 import { clinicHoursWeekdays } from "./clinic-hours-input"
+import { toDoctorCareerTexts } from "./staff-edit"
 
 // 2차 콘텐츠 관리 화면의 데이터 로드(Task 024-1). 뷰(views/content-views.tsx)가 역할을 확인한 뒤 부른다.
 // - 관리 화면은 방금 저장한 값을 봐야 하므로 캐시하지 않는다("use cache" 금지). 요청마다 DB 에서 읽는다.
@@ -58,24 +58,23 @@ export async function loadAdminFacilityZones(
     user,
   })) as unknown as Doc
   // 값 검사는 공개 화면 변환에 맡기고(빈 칸이면 던진다), 줄 id·media id 는 원본 줄에서 꺼낸다
-  const { items } = toFacilityGallery(doc)
-  const rawItems = (doc.items ?? []) as Doc[]
-  const photos = items.map((item, index) => ({
-    zone: item.zone,
-    photo: {
-      id: String(rawItems[index]?.id ?? index),
-      mediaId: relationIdOrNull(rawItems[index]?.photo),
-      photo: item.photo,
-      caption: item.caption,
-    },
-  }))
-  return facilityZoneLabels.map(({ zone, label }) => ({
-    zone,
-    label,
-    photos: photos
-      .filter((entry) => entry.zone === zone)
-      .map((entry) => entry.photo),
-  }))
+  const { zones } = toFacilityGallery(doc)
+  const rawZones = (doc.zones ?? []) as Doc[]
+  return zones.map((zone, zoneIndex) => {
+    const rawZone = rawZones[zoneIndex]
+    const rawPhotos = (rawZone?.photos ?? []) as Doc[]
+    return {
+      id: String(rawZone?.id ?? `zone-${zoneIndex}`),
+      name: zone.name,
+      isNew: false,
+      photos: zone.photos.map((item, index) => ({
+        id: String(rawPhotos[index]?.id ?? `${zoneIndex}-${index}`),
+        mediaId: relationIdOrNull(rawPhotos[index]?.photo),
+        photo: item.photo,
+        caption: item.caption,
+      })),
+    }
+  })
 }
 
 async function readStaffDocs(
@@ -119,6 +118,7 @@ export async function loadAdminDoctors(
         member.weeklySchedule?.find((entry) => entry.day === day)?.status ??
         "open",
     })),
+    careers: toDoctorCareerTexts(member.careers),
   }))
 }
 
@@ -162,7 +162,8 @@ export async function loadAdminPrograms(
   // 값 검사는 공개 화면 변환에 맡기고(빈 칸이면 던진다), media id 는 원본 줄에서 꺼낸다
   const rawItems = (doc.items ?? []) as Doc[]
   return toTreatmentPrograms(doc).map((program, index) => ({
-    number: program.number,
+    id: `saved-${index}`,
+    isNew: false,
     photoMediaId: relationIdOrNull(rawItems[index]?.photo),
     photo: program.image,
     name: program.name,

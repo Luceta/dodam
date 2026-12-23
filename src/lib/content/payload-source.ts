@@ -24,7 +24,6 @@ import type {
   ClinicHoursDay,
   ClinicInfo,
   FacilityGallery,
-  FacilityZone,
   Faq,
   HomeHero,
   IntakeCopy,
@@ -121,13 +120,6 @@ function relationId(value: unknown, where: string): number {
 }
 
 const weekdays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const
-const zones = [
-  "reception",
-  "clinicRoom",
-  "testingRoom",
-  "therapyRoom",
-  "counselingRoom",
-] as const satisfies readonly FacilityZone[]
 const careerCategories = [
   "education",
   "career",
@@ -201,6 +193,12 @@ export function toStaffMember(doc: Doc): StaffMember {
     })),
     // 1차 상담진은 진료 요일이 없다(undefined). DB 는 빈 목록이라 맞춘다
     weeklySchedule: weeklySchedule.length > 0 ? weeklySchedule : undefined,
+    // 진료실별 접수 마감(원장만). 값이 없으면(마이그레이션 전 행 등) 마감 아님. 빈 문구는 없는 것으로 본다
+    intakeClosed: kind === "doctor" ? doc.intakeClosed === true : undefined,
+    intakeClosedNotice:
+      kind === "doctor"
+        ? optStr(doc, "intakeClosedNotice", where)?.trim() || undefined
+        : undefined,
     order: num(doc, "order", where),
     isVisible: bool(doc, "isVisible", where),
   }
@@ -394,10 +392,13 @@ export function toFacilityGallery(doc: Doc): FacilityGallery {
   assertSaved(doc, "facility-gallery")
   const where = "facility-gallery"
   return {
-    items: rows(doc, "items", where).map((row) => ({
-      photo: toStaticImage(row.photo, where),
-      caption: str(row, "caption", where),
-      zone: oneOf(row, "zone", where, zones),
+    zones: rows(doc, "zones", where).map((zone) => ({
+      name: str(zone, "name", where),
+      photos: rows(zone, "photos", where).map((row) => ({
+        photo: toStaticImage(row.photo, where),
+        // 캡션은 필수가 아니다(비면 DB 에 NULL). 화면에서는 빈 문자열로 다룬다
+        caption: optStr(row, "caption", where)?.trim() ?? "",
+      })),
     })),
   }
 }

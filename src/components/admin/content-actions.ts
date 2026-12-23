@@ -12,16 +12,19 @@ import {
   checkDoctorRooms,
   keptDoctorRooms,
   mergeCounselorCareers,
+  mergeDoctorCareers,
   parseCounselors,
   parseDoctors,
-  parseFacilityItems,
+  parseFacilityZones,
   parseFaqItems,
   parseBannerItems,
   parseBookCovers,
+  parseBookRemovals,
   parseNewBooks,
   parseHomeHero,
   parseProgramItems,
   planBannerSave,
+  planBookRemoval,
   planFaqSave,
   parseDocIds,
   planStaffSave,
@@ -105,21 +108,26 @@ async function allMediaExist(
 // 내부시설
 // ---------------------------------------------------------------------------
 
-/** 내부시설 사진 목록을 통째로 저장한다. 목록 순서가 구역 안 표시 순서다 */
+/**
+ * 내부시설 시설 목록을 통째로 저장한다. 시설 순서가 탭 순서, 시설 안 사진 순서가 사진 순서다.
+ * 화면에서 지운 시설은 목록에 없으므로 그 사진 줄과 함께 빠진다(사진 media 는 남는다). 시설 이름은 다듬어 저장한다
+ */
 export async function saveFacilityGallery(
-  items: { mediaId: number; caption: string; zone: string }[],
+  zones: { name: string; photos: { mediaId: number; caption: string }[] }[],
 ): Promise<ContentSaveResult> {
   let auth: Auth | null = null
   try {
     auth = await requireScreen("facilities")
     if (!auth) return { ok: false, message: DENIED }
-    const parsed = parseFacilityItems(items)
+    const parsed = parseFacilityZones(zones)
     if (!parsed.ok) return parsed
     const { payload, user } = auth
     if (
       !(await allMediaExist(
         payload,
-        parsed.value.map(({ mediaId }) => mediaId),
+        parsed.value.flatMap(({ photos }) =>
+          photos.map(({ mediaId }) => mediaId),
+        ),
       ))
     )
       return { ok: false, message: MISSING_PHOTO }
@@ -127,10 +135,12 @@ export async function saveFacilityGallery(
     await payload.updateGlobal({
       slug: "facility-gallery",
       data: {
-        items: parsed.value.map(({ mediaId, caption, zone }) => ({
-          photo: mediaId,
-          caption,
-          zone,
+        zones: parsed.value.map(({ name, photos }) => ({
+          name,
+          photos: photos.map(({ mediaId, caption }) => ({
+            photo: mediaId,
+            caption,
+          })),
         })),
       },
       depth: 0,
@@ -200,9 +210,11 @@ async function nextStaffOrder(
 }
 
 /**
- * 원장 목록을 통째로 저장한다(이름·사진·진료 요일). 지금 DB 의 원장과 대조해
+ * 원장 목록을 통째로 저장한다(이름·한 줄 약력·사진·진료 요일·약력). 지금 DB 의 원장과 대조해
  * 화면에서 × 로 뺀 원장(deletedIds)은 지우고(완전 삭제, 사용자 결정 2026-11-14), id 없는 줄은 새 원장으로 만든다.
- * 진료실은 1·2·3 고정이라 기존 원장의 진료실은 바꾸지 않고, 새 원장은 비어 있는 진료실에 넣는다.
+ * 기존 원장의 진료실은 바꾸지 않고, 새 원장은 비어 있는 진료실에 넣는다.
+ * 약력은 화면의 세 칸(학력·수련, 경력, 학회·자격·연수)으로 바꾸고, 칸이 없는 수상·논문 줄은 DB 값 그대로 둔다.
+ * 고치는 칸만 update 에 넣어 진료실 접수 마감·노출·순서 같은 다른 칸은 그대로 남는다.
  * 원장의 표시 순서는 진료실 번호와 같다(지우고 새로 넣어도 같은 자리에 보인다).
  * 지운 원장의 번역서 연결은 함께 빠진다(books 관계 ON DELETE CASCADE). 사진 media 문서는 지우지 않는다
  */
@@ -257,13 +269,16 @@ export async function saveDoctors(
           await payload.delete({ collection: "staff-members", id, ...options })
         }
         for (const doctor of updates) {
+          const existing = current.get(doctor.id)?.careers ?? []
           await payload.update({
             collection: "staff-members",
             id: doctor.id,
             data: {
               name: doctor.name,
+              summary: doctor.summary,
               photo: doctor.photoMediaId,
               weeklySchedule: doctor.weeklySchedule,
+              careers: mergeDoctorCareers(existing, doctor.careers),
             },
             ...options,
           })
@@ -279,8 +294,8 @@ export async function saveDoctors(
               title: NEW_DOCTOR_TITLE,
               roomNumber: room,
               photo: doctor.photoMediaId,
-              summary: doctor.summary ?? "",
-              careers: [],
+              summary: doctor.summary,
+              careers: mergeDoctorCareers([], doctor.careers),
               weeklySchedule: doctor.weeklySchedule,
               order: room,
               isVisible: true,
@@ -392,8 +407,8 @@ export async function saveCounselors(
 
 /**
  * 치료 프로그램 목록을 통째로 저장한다(사진·이름·설명·"이런 분께"). 목록 순서가 번호(01~) 순서다.
- * 프로그램 수는 지금 DB 와 같아야 한다(더하거나 빼지 않는다, parseProgramItems).
- * 옛 사진 media 문서는 지우지 않는다(의료진 사진 바꾸기와 같다)
+ * 프로그램 추가·삭제(사용자 승인 2026-12-23): 받은 목록으로 바꾼다(내부시설 saveFacilityGallery 와 같다).
+ * 하나 이상 있어야 한다(parseProgramItems). 뺀 프로그램의 사진 media 문서와 옛 사진은 지우지 않는다(의료진 사진 바꾸기와 같다)
  */
 export async function saveTreatmentPrograms(
   programs: {
@@ -407,48 +422,35 @@ export async function saveTreatmentPrograms(
   try {
     auth = await requireScreen("programs")
     if (!auth) return { ok: false, message: DENIED }
+    const parsed = parseProgramItems(programs)
+    if (!parsed.ok) return parsed
     const { payload, user } = auth
-    return await withTransaction(
-      auth.payload,
-      async (req) => {
-        // 같은 트랜잭션에서 지금 프로그램 수를 읽어 대조한다
-        const current = (await payload.findGlobal({
-          slug: "treatment-programs",
-          depth: 0,
-          req,
-        })) as { items?: unknown[] | null }
-        const parsed = parseProgramItems(programs, current.items?.length ?? 0)
-        if (!parsed.ok) return parsed
-        if (
-          !(await allMediaExist(
-            payload,
-            parsed.value.map(({ photoMediaId }) => photoMediaId),
-            req,
-          ))
-        )
-          return { ok: false, message: MISSING_PHOTO }
-        await payload.updateGlobal({
-          slug: "treatment-programs",
-          data: {
-            items: parsed.value.map(
-              ({ photoMediaId, name, description, target }) => ({
-                photo: photoMediaId,
-                name,
-                description,
-                // 비운 "이런 분께"는 빈 값(null)으로 저장한다
-                target: target ?? null,
-              }),
-            ),
-          },
-          depth: 0,
-          overrideAccess: false,
-          user,
-          req,
-        })
-        return { ok: true }
-      },
-      { user: auth.user },
+    if (
+      !(await allMediaExist(
+        payload,
+        parsed.value.map(({ photoMediaId }) => photoMediaId),
+      ))
     )
+      return { ok: false, message: MISSING_PHOTO }
+    // Global 한 건 저장이라 Payload 가 스스로 트랜잭션 하나로 처리한다
+    await payload.updateGlobal({
+      slug: "treatment-programs",
+      data: {
+        items: parsed.value.map(
+          ({ photoMediaId, name, description, target }) => ({
+            photo: photoMediaId,
+            name,
+            description,
+            // 비운 "이런 분께"는 빈 값(null)으로 저장한다
+            target: target ?? null,
+          }),
+        ),
+      },
+      depth: 0,
+      overrideAccess: false,
+      user,
+    })
+    return { ok: true }
   } catch (error) {
     logActionError(auth?.payload, "치료 프로그램 저장", error)
     return { ok: false, message: FAILED }
@@ -692,7 +694,7 @@ export async function saveBanners(
 }
 
 // ---------------------------------------------------------------------------
-// 역서(표지 바꾸기·새 역서)
+// 역서(표지 바꾸기·새 역서·지우기)
 // ---------------------------------------------------------------------------
 
 /** 역서 저장 결과. 성공하면 새 역서의 화면 임시 id 와 만든 책 id 를 짝지어 돌려준다 */
@@ -702,7 +704,9 @@ export type BookSaveResult =
 
 /**
  * 의료진 화면의 역서를 저장한다. 이미 있는 책은 표지(media)만 바꾸고, "+ 역서 추가"로 만든 책은 그 원장을
- * 번역자로 해서 만든다(출간 상태 "출간", 순서는 맨 뒤). 권한은 의료진 화면과 같다(books 수정 = 원장·관리자).
+ * 번역자로 해서 만든다(출간 상태 "출간", 순서는 맨 뒤). 원장 줄의 역서 ×로 뺀 책은 그 원장 혼자 번역했으면 지우고,
+ * 함께 번역했으면 그 원장만 번역자에서 뺀다(planBookRemoval, DB 의 지금 번역자 목록 기준).
+ * 권한은 의료진 화면과 같다(books 수정·삭제 = 원장·관리자). 캐시 만료는 books 의 저장·삭제 훅이 한다.
  * 한 트랜잭션으로 고치고, 옛 표지 media 문서는 지우지 않는다(다른 화면과 같다)
  */
 export async function saveBooks(
@@ -713,6 +717,7 @@ export async function saveBooks(
     title: string
     coverMediaId: number | null
   }[],
+  removes: { id: number; doctorId: number }[] = [],
 ): Promise<BookSaveResult> {
   let auth: Auth | null = null
   try {
@@ -722,6 +727,8 @@ export async function saveBooks(
     if (!parsedCovers.ok) return parsedCovers
     const parsedCreates = parseNewBooks(creates)
     if (!parsedCreates.ok) return parsedCreates
+    const parsedRemoves = parseBookRemovals(removes)
+    if (!parsedRemoves.ok) return parsedRemoves
     const { payload, user } = auth
     return await withTransaction<BookSaveResult>(
       auth.payload,
@@ -742,6 +749,37 @@ export async function saveBooks(
             data: { cover: coverMediaId },
             ...options,
           })
+        }
+        // 지우기는 책마다 DB 의 지금 번역자 목록을 다시 읽어 정한다. 두 원장이 같은 책을 모두 지우면
+        // 앞의 것이 번역자에서 빼고, 뒤의 것이 남은 한 명이라 책을 지운다
+        for (const { id, doctorId } of parsedRemoves.value) {
+          const found = await payload.find({
+            collection: "books",
+            where: { id: { equals: id } },
+            limit: 1,
+            depth: 0,
+            select: { translators: true },
+            req,
+          })
+          const doc = found.docs[0]
+          // 다른 곳에서 이미 지운 책은 바라던 결과라 넘어간다
+          if (!doc) continue
+          const translatorIds = (
+            Array.isArray(doc.translators) ? doc.translators : []
+          ).map((translator) =>
+            typeof translator === "number" ? translator : Number(translator.id),
+          )
+          const plan = planBookRemoval(translatorIds, doctorId)
+          if (plan.kind === "delete") {
+            await payload.delete({ collection: "books", id, ...options })
+          } else if (plan.kind === "unlink") {
+            await payload.update({
+              collection: "books",
+              id,
+              data: { translators: plan.translatorIds },
+              ...options,
+            })
+          }
         }
         if (parsedCreates.value.length === 0) return { ok: true, created: [] }
         // 새 책의 번역자는 원장이어야 한다(그 사이 지워졌거나 상담진 id 면 거부)

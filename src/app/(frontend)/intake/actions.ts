@@ -16,8 +16,10 @@ import { clientIp } from "@/lib/intake/client-ip";
 import {
   deleteOwnIntakeRequest,
   getAuthorView,
+  getStoredPreferredDoctor,
   updateIntakeRequest,
 } from "@/lib/intake/requests";
+import { closedRoomNumbers } from "@/lib/intake/room-closing";
 import { getIntakeIsOpen } from "@/lib/intake/settings";
 import type { AuthorIntakeView } from "@/lib/intake/types";
 import {
@@ -143,12 +145,20 @@ async function saveIntakeEditUnsafe(form: FormData): Promise<EditResult> {
   ) {
     return { status: "expired" };
   }
-  const [doctors, copy] = await Promise.all([getDoctors(), getIntakeCopy()]);
+  const [doctors, copy, storedRoom] = await Promise.all([
+    getDoctors(),
+    getIntakeCopy(),
+    getStoredPreferredDoctor(publicId),
+  ]);
   const result = validateIntakeForm(form, {
     mode: "edit",
     doctorRooms: doctors.flatMap((doctor) =>
       doctor.roomNumber === undefined ? [] : [doctor.roomNumber],
     ),
+    // 진료실별 접수 마감(사용자 결정 2026-12-22): 마감된 진료실로 새로 바꾸는 것은 막고,
+    // 이미 그 진료실로 저장된 글을 그대로 두고 다른 칸만 고치는 것은 받는다
+    closedRooms: closedRoomNumbers(doctors),
+    keepRoom: storedRoom,
     consentVersion: copy.consentVersion,
   });
   if (!result.ok) {

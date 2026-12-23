@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest"
 
 import {
   draftFromForm,
+  INTAKE_TITLE,
   isValidPhone,
+  ROOM_CLOSED_ERROR,
   normalizeBirthDate,
   validateIntakeForm,
 } from "./validate"
@@ -17,7 +19,6 @@ const form = (values: Record<string, string>) => {
 }
 
 const valid = {
-  title: "초진 신청합니다",
   password: "1234",
   name: "홍길동",
   residentIdFront7: "900101",
@@ -68,7 +69,6 @@ describe("validateIntakeForm", () => {
     const result = validateIntakeForm(
       form({
         ...valid,
-        title: "",
         password: "12",
         residentIdFront7: "abc",
         phone: "1",
@@ -79,8 +79,9 @@ describe("validateIntakeForm", () => {
     expect(result.ok).toBe(false)
     if (!result.ok) {
       expect(Object.keys(result.errors).sort()).toEqual(
-        ["consent", "password", "phone", "residentIdFront7", "title"].sort(),
+        ["consent", "password", "phone", "residentIdFront7"].sort(),
       )
+      expect(result.formError).toBeUndefined()
       expect(result.draft).not.toHaveProperty("password")
       expect(result.draft.name).toBe("홍길동")
     }
@@ -103,15 +104,43 @@ describe("validateIntakeForm", () => {
     }
   })
 
-  it("비밀글은 체크했을 때만 비밀글이고, 오류 뒤에도 고른 값을 다시 채운다", () => {
-    const secret = validateIntakeForm(form({ ...valid, isSecret: "on" }), opts)
-    const open = validateIntakeForm(form(valid), opts)
-    expect(secret.ok && secret.input.isSecret).toBe(true)
-    expect(open.ok && open.input.isSecret).toBe(false)
-    const failed = validateIntakeForm(
-      form({ ...valid, isSecret: "on", title: "" }),
+  it("멱등 키만 틀려도 거절하고, 칸이 아닌 폼 위 안내로 알린다", () => {
+    const result = validateIntakeForm(
+      form({ ...valid, submissionKey: "x" }),
       opts,
     )
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.errors).toEqual({})
+      expect(result.formError).toBe("화면을 새로 고친 뒤 다시 작성해 주세요.")
+    }
+  })
+
+  it("제목은 보낸 값과 관계없이 항상 '초진 접수 신청'으로 저장한다", () => {
+    expect(INTAKE_TITLE).toBe("초진 접수 신청")
+    const withTitle = validateIntakeForm(
+      form({ ...valid, title: "가".repeat(200) }),
+      opts,
+    )
+    const without = validateIntakeForm(form(valid), opts)
+    const edit = validateIntakeForm(form({ ...valid, title: "고친 제목" }), {
+      ...opts,
+      mode: "edit",
+    })
+    expect(withTitle.ok && withTitle.input.title).toBe("초진 접수 신청")
+    expect(without.ok && without.input.title).toBe("초진 접수 신청")
+    expect(edit.ok && edit.input.title).toBe("초진 접수 신청")
+  })
+
+  it("접수 글은 보낸 값과 관계없이 항상 비밀글이다", () => {
+    const withValue = validateIntakeForm(
+      form({ ...valid, isSecret: "on" }),
+      opts,
+    )
+    const without = validateIntakeForm(form(valid), opts)
+    expect(withValue.ok && withValue.input.isSecret).toBe(true)
+    expect(without.ok && without.input.isSecret).toBe(true)
+    const failed = validateIntakeForm(form({ ...valid, name: "" }), opts)
     expect(!failed.ok && failed.draft.isSecret).toBe(true)
   })
 
@@ -135,6 +164,7 @@ describe("validateIntakeForm", () => {
 describe("draftFromForm", () => {
   it("폼에 적힌 그대로의 값을 돌려준다(저장 실패 때 폼을 다시 채운다)", () => {
     const form = new FormData()
+    // 제목은 고정이라 보내더라도 다시 채우지 않는다
     form.set("title", " 고친 제목 ")
     form.set("name", "홍길동")
     form.set("residentIdFront7", "900101-1")
@@ -143,7 +173,6 @@ describe("draftFromForm", () => {
     form.set("preferredDoctor", "2")
     form.set("isSecret", "on")
     expect(draftFromForm(form)).toEqual({
-      title: "고친 제목",
       name: "홍길동",
       residentIdFront7: "900101-1",
       phone: "010-1234-5678",
@@ -151,7 +180,61 @@ describe("draftFromForm", () => {
       preferredDoctor: "2",
       isSecret: true,
     })
+    // 비밀글은 고르는 칸이 없어 항상 true
     form.delete("isSecret")
-    expect(draftFromForm(form).isSecret).toBe(false)
+    expect(draftFromForm(form).isSecret).toBe(true)
+  })
+})
+
+describe("진료실별 접수 마감(사용자 결정 2026-12-22)", () => {
+  const opts = {
+    mode: "new" as const,
+    doctorRooms: [1, 2, 3],
+    closedRooms: [1],
+    consentVersion: 1,
+  }
+
+  it("새 글에서 마감된 진료실을 고르면 희망 의사 칸 오류로 거절하고 입력은 다시 채운다", () => {
+    const result = validateIntakeForm(
+      form({ ...valid, preferredDoctor: "1" }),
+      opts,
+    )
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.errors).toEqual({ preferredDoctor: ROOM_CLOSED_ERROR })
+    expect(result.draft.name).toBe("홍길동")
+  })
+
+  it("열린 진료실·상관없음은 그대로 받는다", () => {
+    expect(validateIntakeForm(form(valid), opts).ok).toBe(true)
+    expect(
+      validateIntakeForm(form({ ...valid, preferredDoctor: "any" }), opts).ok,
+    ).toBe(true)
+  })
+
+  it("마감 목록을 넘기지 않으면(기본값) 모든 진료실을 받는다", () => {
+    const result = validateIntakeForm(
+      form({ ...valid, preferredDoctor: "1" }),
+      {
+        mode: "new",
+        doctorRooms: [1, 2, 3],
+        consentVersion: 1,
+      },
+    )
+    expect(result.ok && result.input.preferredDoctor).toBe(1)
+  })
+
+  it("수정에서 이미 그 진료실로 저장된 글은 그대로 둘 수 있고, 다른 글이 마감 진료실로 바꾸는 것은 막는다", () => {
+    const edit = { ...opts, mode: "edit" as const }
+    const kept = validateIntakeForm(form({ ...valid, preferredDoctor: "1" }), {
+      ...edit,
+      keepRoom: 1,
+    })
+    expect(kept.ok && kept.input.preferredDoctor).toBe(1)
+    const moved = validateIntakeForm(form({ ...valid, preferredDoctor: "1" }), {
+      ...edit,
+      keepRoom: 2,
+    })
+    expect(!moved.ok && moved.errors.preferredDoctor).toBe(ROOM_CLOSED_ERROR)
   })
 })

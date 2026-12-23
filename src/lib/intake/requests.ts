@@ -192,6 +192,19 @@ export async function getLockedView(
   }
 }
 
+/**
+ * 저장된 희망 의사(진료실 번호)만. 수정 저장 검증이 "그 사이 마감된 진료실을 그대로 두는 것"을 받으려고 쓴다
+ * (진료실별 접수 마감, 사용자 결정 2026-12-22). 복호화하지 않는다. 글이 없거나 상관없음이면 undefined
+ */
+export async function getStoredPreferredDoctor(
+  publicId: PublicId,
+): Promise<number | undefined> {
+  const { doc } = await findDoc(publicId)
+  return typeof doc?.preferredDoctor === "number"
+    ? doc.preferredDoctor
+    : undefined
+}
+
 /** 2단계(비밀번호 확인 뒤): 복호화한 본인 글. 비밀번호 확인·수정 저장 Server Action 결과에만 담는다 */
 export async function getAuthorView(
   publicId: PublicId,

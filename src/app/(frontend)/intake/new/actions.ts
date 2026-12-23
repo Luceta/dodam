@@ -11,6 +11,7 @@ import {
 } from "@/lib/intake/access";
 import { clientIp } from "@/lib/intake/client-ip";
 import { createIntakeRequest } from "@/lib/intake/requests";
+import { closedRoomNumbers } from "@/lib/intake/room-closing";
 import { getIntakeIsOpen } from "@/lib/intake/settings";
 import { allowSubmit } from "@/lib/intake/submit-limit";
 import {
@@ -30,7 +31,13 @@ const HONEYPOT_FIELD = "intake_hp";
 
 export type NewIntakeState =
   | { status: "idle" }
-  | { status: "invalid"; errors: IntakeFieldErrors; draft: IntakeDraft }
+  | {
+      status: "invalid";
+      errors: IntakeFieldErrors;
+      /** 칸이 아닌 오류(멱등 키가 틀림 등). 폼 위에 보인다 */
+      formError?: string;
+      draft: IntakeDraft;
+    }
   | { status: "closed" }
   | { status: "limited"; draft: IntakeDraft }
   | { status: "failed"; draft: IntakeDraft };
@@ -50,13 +57,21 @@ export async function submitNewIntake(
     doctorRooms: doctors.flatMap((doctor) =>
       doctor.roomNumber === undefined ? [] : [doctor.roomNumber],
     ),
+    // 진료실별 접수 마감(사용자 결정 2026-12-22). 화면은 마감 진료실을 고르지 못하게 하지만,
+    // 마감 직전에 열어 둔 화면이나 직접 만든 요청도 여기서 거절한다
+    closedRooms: closedRoomNumbers(doctors),
     consentVersion: copy.consentVersion,
   });
   if (!result.ok) {
-    return { status: "invalid", errors: result.errors, draft: result.draft };
+    return {
+      status: "invalid",
+      errors: result.errors,
+      formError: result.formError,
+      draft: result.draft,
+    };
   }
 
-  const { title, name, residentIdFront7, phone, memo, isSecret } = result.input;
+  const { name, residentIdFront7, phone, memo, isSecret } = result.input;
   const payload = await getIntakePayload();
   const now = new Date();
   // 지난 시도 횟수 행 정리(보존 시간은 policy.ts). 제출마다 한 문장이라 따로 예약 작업이 없다
@@ -66,7 +81,7 @@ export async function submitNewIntake(
   ) {
     return {
       status: "limited",
-      draft: { title, name, residentIdFront7, phone, memo, isSecret },
+      draft: { name, residentIdFront7, phone, memo, isSecret },
     };
   }
 
@@ -80,7 +95,7 @@ export async function submitNewIntake(
     logActionError(payload, "접수 글 저장", error);
     return {
       status: "failed",
-      draft: { title, name, residentIdFront7, phone, memo, isSecret },
+      draft: { name, residentIdFront7, phone, memo, isSecret },
     };
   }
   // 성공(또는 같은 제출이 이미 저장됨)이면 목록으로 간다. 브라우저가 기억한 게시판이 먼저 뜨고,

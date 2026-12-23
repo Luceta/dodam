@@ -227,7 +227,7 @@ export default async function Page() {
           copy={intakeCopy}
           doctors={doctorMembers}
           errors={{
-            title: "제목을 입력해 주세요.",
+            name: "이름을 입력해 주세요.",
             residentIdFront7: "생년월일 6자리를 900101 형식으로 입력해 주세요.",
             consent: "개인정보 수집·이용에 동의해 주세요.",
           }}

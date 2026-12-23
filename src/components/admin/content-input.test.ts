@@ -7,17 +7,23 @@ import { parseClinicHours } from "./clinic-hours-input"
 
 import {
   checkDoctorRooms,
+  DOCTOR_CAREER_LINE_MAX,
+  DOCTOR_CAREER_LINES_MAX,
   keptDoctorRooms,
   mergeCounselorCareers,
+  mergeDoctorCareers,
   parseBannerItems,
   parseBookCovers,
   parseCounselors,
   parseDocIds,
   parseDoctors,
-  parseFacilityItems,
+  checkFacilityZoneNames,
+  parseFacilityZones,
   parseFaqItems,
   parseHomeHero,
   parseNewBooks,
+  parseBookRemovals,
+  planBookRemoval,
   parseProgramItems,
   planBannerSave,
   planFaqSave,
@@ -27,44 +33,149 @@ import {
 const week = (status = "open") =>
   ["mon", "tue", "wed", "thu", "fri", "sat"].map((day) => ({ day, status }))
 
-describe("parseFacilityItems", () => {
-  it("캡션 공백을 지우고 순서를 지킨다. 0장도 된다", () => {
+describe("checkFacilityZoneNames", () => {
+  it("다듬은 이름으로 필수·20자 상한·중복(뒤쪽에만)을 본다", () => {
     expect(
-      parseFacilityItems([
-        { mediaId: 2, caption: " 진료실 ", zone: "clinicRoom" },
-        { mediaId: 1, caption: "대기실", zone: "reception" },
+      checkFacilityZoneNames([
+        " 진료실 ",
+        "   ",
+        "가".repeat(20),
+        "가".repeat(21),
+        "진료실",
+      ]),
+    ).toEqual([
+      undefined,
+      "시설 이름을 입력해 주세요.",
+      undefined,
+      "시설 이름은 20자까지 쓸 수 있습니다.",
+      "같은 이름의 시설이 이미 있습니다.",
+    ])
+  })
+})
+
+describe("parseFacilityZones", () => {
+  it("이름·캡션 공백을 지우고 시설·사진 순서를 지킨다. 0장 시설·빈 목록도 된다", () => {
+    expect(
+      parseFacilityZones([
+        {
+          name: " 진료실 ",
+          photos: [
+            { mediaId: 2, caption: " 진료실 " },
+            { mediaId: 1, caption: "복도" },
+          ],
+        },
+        { name: "놀이치료실", photos: [] },
       ]),
     ).toEqual({
       ok: true,
       value: [
-        { mediaId: 2, caption: "진료실", zone: "clinicRoom" },
-        { mediaId: 1, caption: "대기실", zone: "reception" },
+        {
+          name: "진료실",
+          photos: [
+            { mediaId: 2, caption: "진료실" },
+            { mediaId: 1, caption: "복도" },
+          ],
+        },
+        { name: "놀이치료실", photos: [] },
       ],
     })
-    expect(parseFacilityItems([])).toEqual({ ok: true, value: [] })
+    expect(parseFacilityZones([])).toEqual({ ok: true, value: [] })
+  })
+
+  it("캡션은 비워도 저장하고 앞뒤 공백을 다듬는다(사용자 승인 2026-12-23)", () => {
+    expect(
+      parseFacilityZones([
+        {
+          name: "진료실",
+          photos: [
+            { mediaId: 1, caption: "  " },
+            { mediaId: 2, caption: "" },
+            { mediaId: 3 },
+            { mediaId: 4, caption: null },
+            { mediaId: 5, caption: " 복도 " },
+            { mediaId: 6, caption: "가".repeat(60) },
+          ],
+        },
+      ]),
+    ).toEqual({
+      ok: true,
+      value: [
+        {
+          name: "진료실",
+          photos: [
+            { mediaId: 1, caption: "" },
+            { mediaId: 2, caption: "" },
+            { mediaId: 3, caption: "" },
+            { mediaId: 4, caption: "" },
+            { mediaId: 5, caption: "복도" },
+            { mediaId: 6, caption: "가".repeat(60) },
+          ],
+        },
+      ],
+    })
   })
 
   it.each([
-    ["목록이 아님", { items: [] }],
+    ["목록이 아님", { zones: [] }],
+    ["시설이 객체가 아님", ["진료실"]],
+    ["이름이 문자열이 아님", [{ name: 3, photos: [] }]],
+    ["사진 목록이 없음", [{ name: "진료실" }]],
     [
       "media id 가 숫자가 아님",
-      [{ mediaId: "3", caption: "a", zone: "reception" }],
+      [{ name: "진료실", photos: [{ mediaId: "3", caption: "a" }] }],
     ],
-    ["media id 가 0", [{ mediaId: 0, caption: "a", zone: "reception" }]],
-    ["모르는 구역", [{ mediaId: 3, caption: "a", zone: "roof" }]],
-    ["빈 캡션", [{ mediaId: 3, caption: "  ", zone: "reception" }]],
+    [
+      "media id 가 0",
+      [{ name: "진료실", photos: [{ mediaId: 0, caption: "a" }] }],
+    ],
+    [
+      "캡션이 60자를 넘음",
+      [{ name: "진료실", photos: [{ mediaId: 3, caption: "가".repeat(61) }] }],
+    ],
   ])("거부: %s", (_name, input) => {
-    const result = parseFacilityItems(input)
-    expect(result.ok).toBe(false)
+    expect(parseFacilityZones(input).ok).toBe(false)
   })
 
-  it("몇 번째 사진인지 알려 준다", () => {
+  it("몇 번째 시설·사진인지 알려 준다", () => {
     expect(
-      parseFacilityItems([
-        { mediaId: 1, caption: "a", zone: "reception" },
-        { mediaId: 2, caption: "", zone: "reception" },
+      parseFacilityZones([
+        { name: "대기실", photos: [] },
+        {
+          name: "진료실",
+          photos: [
+            { mediaId: 1, caption: "a" },
+            { mediaId: 2, caption: "가".repeat(61) },
+          ],
+        },
       ]),
-    ).toEqual({ ok: false, message: "2번째 사진: 캡션을 입력해 주세요." })
+    ).toEqual({
+      ok: false,
+      message: "2번째 시설의 2번째 사진: 캡션은 60자까지 쓸 수 있습니다.",
+    })
+    expect(
+      parseFacilityZones([
+        { name: "진료실", photos: [] },
+        { name: " ", photos: [] },
+      ]),
+    ).toEqual({
+      ok: false,
+      message: "2번째 시설: 시설 이름을 입력해 주세요.",
+    })
+    expect(
+      parseFacilityZones([
+        { name: "진료실", photos: [] },
+        { name: " 진료실", photos: [] },
+      ]),
+    ).toEqual({
+      ok: false,
+      message: "2번째 시설: 같은 이름의 시설이 이미 있습니다.",
+    })
+    expect(parseFacilityZones([{ name: "가".repeat(21), photos: [] }])).toEqual(
+      {
+        ok: false,
+        message: "1번째 시설: 시설 이름은 20자까지 쓸 수 있습니다.",
+      },
+    )
   })
 })
 
@@ -72,8 +183,10 @@ describe("parseDoctors", () => {
   const existing = (id: number, rest: Record<string, unknown> = {}) => ({
     id,
     name: ` 원장${id} `,
+    summary: `약력${id}`,
     photoMediaId: 4,
     weeklySchedule: week(),
+    careers: [],
     ...rest,
   })
   const fresh = (rest: Record<string, unknown> = {}) => ({
@@ -82,6 +195,7 @@ describe("parseDoctors", () => {
     summary: " 약력 ",
     photoMediaId: 9,
     weeklySchedule: week(),
+    careers: [],
     ...rest,
   })
 
@@ -113,10 +227,76 @@ describe("parseDoctors", () => {
       summary: "약력",
       photoMediaId: 9,
       weeklySchedule: week().map(({ day }) => ({ day, status: "open" })),
+      careers: [],
     })
-    // 기존 원장은 진료실·약력을 받지 않는다(보내도 무시)
+    // 4번째 진료실도 받는다(원장 수 제한 없음)
+    const fourth = parseDoctors([existing(1), fresh({ roomNumber: 4 })])
+    expect(fourth.ok && fourth.value[1]).toMatchObject({ roomNumber: 4 })
+    // 기존 원장은 진료실을 받지 않는다(보내도 무시)
     const kept = parseDoctors([existing(1, { roomNumber: 3, summary: "x" })])
     expect(kept.ok && kept.value[0]).not.toHaveProperty("roomNumber")
+  })
+
+  it("기존 원장도 한 줄 약력을 받고, 비우면 몇 번째 원장인지 알려 거부한다", () => {
+    const kept = parseDoctors([existing(1, { summary: "  고친 약력 " })])
+    expect(kept.ok && kept.value[0].summary).toBe("고친 약력")
+    expect(parseDoctors([existing(1), existing(2, { summary: " " })])).toEqual({
+      ok: false,
+      message: "2번째 원장: 한 줄 약력을 입력해 주세요.",
+    })
+    expect(parseDoctors([existing(1, { summary: undefined })]).ok).toBe(false)
+  })
+
+  it("약력 줄은 앞뒤 공백을 지우고 빈 줄은 빼며, 학력·수련 → 경력 → 학회·자격·연수 순서로 모은다", () => {
+    const result = parseDoctors([
+      existing(1, {
+        careers: [
+          { category: "affiliation", content: " 학회 " },
+          { category: "career", content: "   " },
+          { category: "education", content: "학력" },
+          { category: "career", content: "경력" },
+        ],
+      }),
+    ])
+    expect(result.ok && result.value[0].careers).toEqual([
+      { category: "education", content: "학력" },
+      { category: "career", content: "경력" },
+      { category: "affiliation", content: "학회" },
+    ])
+  })
+
+  it("약력 줄 글자 수·구분별 줄 수에 상한이 있다", () => {
+    const line = (content: string) => ({ category: "career", content })
+    const atLimit = parseDoctors([
+      existing(1, {
+        careers: Array.from({ length: DOCTOR_CAREER_LINES_MAX }, () =>
+          line("가".repeat(DOCTOR_CAREER_LINE_MAX)),
+        ),
+      }),
+    ])
+    expect(atLimit.ok).toBe(true)
+    expect(
+      parseDoctors([
+        existing(1, {
+          careers: [line("가".repeat(DOCTOR_CAREER_LINE_MAX + 1))],
+        }),
+      ]),
+    ).toEqual({
+      ok: false,
+      message: `1번째 원장: 경력 칸은 한 줄에 ${DOCTOR_CAREER_LINE_MAX}자까지 적을 수 있습니다.`,
+    })
+    expect(
+      parseDoctors([
+        existing(1, {
+          careers: Array.from({ length: DOCTOR_CAREER_LINES_MAX + 1 }, () =>
+            line("경력"),
+          ),
+        }),
+      ]),
+    ).toEqual({
+      ok: false,
+      message: `1번째 원장: 경력 칸은 ${DOCTOR_CAREER_LINES_MAX}줄까지 적을 수 있습니다.`,
+    })
   })
 
   it.each([
@@ -124,9 +304,19 @@ describe("parseDoctors", () => {
     ["이름 없음", [existing(1, { name: "  " })]],
     ["사진 없음", [existing(1, { photoMediaId: null })]],
     ["새 원장 진료실 없음", [fresh({ roomNumber: undefined })]],
-    ["새 원장 진료실 4", [fresh({ roomNumber: 4 })]],
+    ["새 원장 진료실 0", [fresh({ roomNumber: 0 })]],
+    ["새 원장 진료실 소수", [fresh({ roomNumber: 1.5 })]],
     ["새 원장 진료실 문자열", [fresh({ roomNumber: "2" })]],
     ["새 원장 약력 없음", [fresh({ summary: " " })]],
+    ["약력 목록 없음", [existing(1, { careers: undefined })]],
+    [
+      "수상·논문 줄(화면에 칸 없음)",
+      [existing(1, { careers: [{ category: "award", content: "상" }] })],
+    ],
+    [
+      "약력 줄이 문자열 아님",
+      [existing(1, { careers: [{ category: "career", content: 3 }] })],
+    ],
     ["id 꼴이 아님", [existing(-1)]],
     ["요일 빠짐", [existing(1, { weeklySchedule: week().slice(1) })]],
     [
@@ -276,6 +466,36 @@ describe("parseCounselors", () => {
   })
 })
 
+describe("mergeDoctorCareers", () => {
+  it("세 칸은 화면 값으로 바꾸고 수상·논문 줄은 지우지 않고 뒤에 그대로 둔다", () => {
+    expect(
+      mergeDoctorCareers(
+        [
+          { category: "award", content: "수상1" },
+          { category: "education", content: "옛 학력" },
+          { category: "career", content: "옛 경력" },
+          { category: "award", content: "논문2" },
+        ],
+        [
+          { category: "affiliation", content: "학회" },
+          { category: "education", content: "새 학력" },
+        ],
+      ),
+    ).toEqual([
+      { category: "education", content: "새 학력" },
+      { category: "affiliation", content: "학회" },
+      { category: "award", content: "수상1" },
+      { category: "award", content: "논문2" },
+    ])
+  })
+
+  it("새 원장(기존 줄 없음)은 화면 값만", () => {
+    expect(
+      mergeDoctorCareers([], [{ category: "career", content: "경력" }]),
+    ).toEqual([{ category: "career", content: "경력" }])
+  })
+})
+
 describe("mergeCounselorCareers", () => {
   it("자격·경력은 화면 값으로 바꾸고 다른 구분 줄은 그대로 둔다", () => {
     expect(
@@ -310,13 +530,10 @@ describe("parseProgramItems", () => {
 
   it("공백을 지우고, 비운 이런 분께는 빼고 받는다", () => {
     expect(
-      parseProgramItems(
-        [
-          program({ name: " rTMS ", description: " 자기장 치료 " }),
-          program({ photoMediaId: 5, target: "  " }),
-        ],
-        2,
-      ),
+      parseProgramItems([
+        program({ name: " rTMS ", description: " 자기장 치료 " }),
+        program({ photoMediaId: 5, target: "  " }),
+      ]),
     ).toEqual({
       ok: true,
       value: [
@@ -332,30 +549,32 @@ describe("parseProgramItems", () => {
   })
 
   it("이름·설명이 비거나 사진이 없으면 몇 번째인지 알려 준다", () => {
-    expect(parseProgramItems([program(), program({ name: " " })], 2)).toEqual({
+    expect(parseProgramItems([program(), program({ name: " " })])).toEqual({
       ok: false,
       message: "2번째 프로그램: 이름을 입력해 주세요.",
     })
-    expect(parseProgramItems([program({ description: "" })], 1)).toEqual({
+    expect(parseProgramItems([program({ description: "" })])).toEqual({
       ok: false,
       message: "1번째 프로그램: 설명을 입력해 주세요.",
     })
-    expect(parseProgramItems([program({ photoMediaId: 0 })], 1)).toEqual({
+    expect(parseProgramItems([program({ photoMediaId: 0 })])).toEqual({
       ok: false,
       message: "1번째 프로그램: 사진을 골라 주세요.",
     })
   })
 
-  it("지금 프로그램 수와 다르면(더하기·빼기) 거부한다", () => {
-    const result = parseProgramItems([program()], 4)
-    expect(result.ok).toBe(false)
-    expect(!result.ok && result.message).toContain("새로 고친 뒤")
-    expect(parseProgramItems([], 0).ok).toBe(false)
+  it("프로그램 수는 바뀌어도 받고(더하기·빼기), 하나도 없으면 거부한다", () => {
+    const result = parseProgramItems([program(), program(), program()])
+    expect(result.ok && result.value).toHaveLength(3)
+    expect(parseProgramItems([])).toEqual({
+      ok: false,
+      message: "치료 프로그램이 하나 이상 있어야 합니다.",
+    })
   })
 
   it("타입이 다른 값은 읽지 못한 것으로 본다", () => {
-    expect(parseProgramItems("x", 1).ok).toBe(false)
-    expect(parseProgramItems([program({ target: 3 })], 1)).toEqual({
+    expect(parseProgramItems("x").ok).toBe(false)
+    expect(parseProgramItems([program({ target: 3 })])).toEqual({
       ok: false,
       message: "1번째 프로그램을 읽지 못했습니다.",
     })
@@ -701,6 +920,24 @@ describe("parseNewBooks", () => {
     })
   })
 
+  it("역서가 이미 있는 원장 여럿의 새 책이 섞여도 보낸 순서 그대로 받는다", () => {
+    // 저장은 이 순서대로 order 맨 뒤에 하나씩 붙이고, 이미 있는 책은 건드리지 않는다(content-actions.ts saveBooks)
+    expect(
+      parseNewBooks([
+        { tempId: -1, doctorId: 3, title: "둘째 책", coverMediaId: null },
+        { tempId: -2, doctorId: 5, title: "다른 원장 책", coverMediaId: 21 },
+        { tempId: -3, doctorId: 3, title: "셋째 책", coverMediaId: null },
+      ]),
+    ).toEqual({
+      ok: true,
+      value: [
+        { tempId: -1, doctorId: 3, title: "둘째 책" },
+        { tempId: -2, doctorId: 5, title: "다른 원장 책", coverMediaId: 21 },
+        { tempId: -3, doctorId: 3, title: "셋째 책" },
+      ],
+    })
+  })
+
   it("제목이 비거나 원장·임시 id 를 읽지 못하면 거부한다", () => {
     expect(
       parseNewBooks([
@@ -718,5 +955,66 @@ describe("parseNewBooks", () => {
       ]).ok,
     ).toBe(false)
     expect(parseNewBooks("x").ok).toBe(false)
+  })
+})
+
+describe("parseBookRemovals", () => {
+  it("책 id·원장 id 짝을 받는다. 같은 책도 원장이 다르면 받는다", () => {
+    expect(
+      parseBookRemovals([
+        { id: 7, doctorId: 3 },
+        { id: 7, doctorId: 5 },
+      ]),
+    ).toEqual({
+      ok: true,
+      value: [
+        { id: 7, doctorId: 3 },
+        { id: 7, doctorId: 5 },
+      ],
+    })
+    expect(parseBookRemovals([])).toEqual({ ok: true, value: [] })
+  })
+
+  it("문서 id 가 아니거나 같은 짝이 두 번이면 거부한다", () => {
+    expect(parseBookRemovals([{ id: -1, doctorId: 3 }]).ok).toBe(false)
+    expect(parseBookRemovals([{ id: 7, doctorId: "3" }]).ok).toBe(false)
+    expect(parseBookRemovals([{ id: 7 }]).ok).toBe(false)
+    expect(
+      parseBookRemovals([
+        { id: 7, doctorId: 3 },
+        { id: 7, doctorId: 3 },
+      ]),
+    ).toEqual({ ok: false, message: "같은 역서를 두 번 지웠습니다." })
+    expect(parseBookRemovals("x").ok).toBe(false)
+  })
+})
+
+describe("planBookRemoval", () => {
+  it("그 원장 혼자 번역한 책은 지운다", () => {
+    expect(planBookRemoval([3], 3)).toEqual({ kind: "delete" })
+  })
+
+  it("함께 번역한 책은 그 원장만 번역자에서 빼고 남긴다", () => {
+    expect(planBookRemoval([3, 5], 3)).toEqual({
+      kind: "unlink",
+      translatorIds: [5],
+    })
+    expect(planBookRemoval([5, 3, 8], 3)).toEqual({
+      kind: "unlink",
+      translatorIds: [5, 8],
+    })
+  })
+
+  it("두 원장이 같은 책을 모두 빼면 앞은 번역자에서 빼고 뒤는 지운다(저장 순서대로 다시 읽음)", () => {
+    const first = planBookRemoval([3, 5], 3)
+    expect(first).toEqual({ kind: "unlink", translatorIds: [5] })
+    expect(
+      planBookRemoval(first.kind === "unlink" ? first.translatorIds : [], 5),
+    ).toEqual({ kind: "delete" })
+  })
+
+  it("이미 번역자가 아니면(다른 곳에서 바뀜) 아무것도 하지 않는다", () => {
+    expect(planBookRemoval([5], 3)).toEqual({ kind: "skip" })
+    expect(planBookRemoval([], 3)).toEqual({ kind: "skip" })
   })
 })

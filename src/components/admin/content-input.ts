@@ -1,11 +1,13 @@
-import type { CareerCategory, FacilityZone } from "@/lib/content/types"
+import type { CareerCategory } from "@/lib/content/types"
 
 import {
-  clinicRooms,
   counselorCareerGroups,
-  facilityZoneLabels,
+  doctorCareerGroups,
+  FACILITY_CAPTION_MAX,
+  FACILITY_NAME_MAX,
   workdays,
   type CounselorCareerCategory,
+  type DoctorCareerCategory,
   type Workday,
 } from "./content-types"
 
@@ -40,9 +42,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value != null && typeof value === "object" && !Array.isArray(value)
 }
 
-const zoneValues: readonly FacilityZone[] = facilityZoneLabels.map(
-  ({ zone }) => zone,
-)
 const scheduleStatuses = [
   "open",
   "morningOnly",
@@ -52,6 +51,8 @@ const scheduleStatuses = [
 type ScheduleStatus = (typeof scheduleStatuses)[number]
 const counselorCategories: readonly CounselorCareerCategory[] =
   counselorCareerGroups.map(({ category }) => category)
+const doctorCategories: readonly DoctorCareerCategory[] =
+  doctorCareerGroups.map(({ category }) => category)
 
 const includes = <T extends string>(values: readonly T[], value: unknown) =>
   (values as readonly unknown[]).includes(value)
@@ -67,39 +68,79 @@ function duplicateId(ids: readonly number[]): number | undefined {
 }
 
 // ---------------------------------------------------------------------------
-// 내부시설: 사진 목록 통째로. 목록 순서가 공개 화면의 구역 안 순서다
+// 내부시설: 시설 목록 통째로. 시설 순서가 공개 화면의 탭 순서, 시설 안 사진 순서가 사진 순서다
+// (사용자 승인 2026-12-23: 시설 추가·삭제·이름 고치기. 순서 바꾸기는 없다)
 // ---------------------------------------------------------------------------
 
-export type FacilityItemInput = {
+export type FacilityPhotoInput = {
   mediaId: number
   caption: string
-  zone: FacilityZone
+}
+
+export type FacilityZoneInput = {
+  name: string
+  photos: FacilityPhotoInput[]
+}
+
+export const facilityNameRequiredMessage = "시설 이름을 입력해 주세요."
+export const facilityNameTooLongMessage = `시설 이름은 ${FACILITY_NAME_MAX}자까지 쓸 수 있습니다.`
+export const facilityCaptionTooLongMessage = `캡션은 ${FACILITY_CAPTION_MAX}자까지 쓸 수 있습니다.`
+export const facilityNameDuplicateMessage = "같은 이름의 시설이 이미 있습니다."
+
+/**
+ * 시설 이름 검사. 이름 목록(다듬기 전)을 받아 같은 자리에 문제 문구(없으면 undefined)를 돌려준다.
+ * 관리 화면(저장 전 칸 아래 오류)과 저장 Server Action 이 같이 쓴다.
+ * - 앞뒤 공백을 지운 값으로 본다. 비면 안 된다(Global 스키마에서 필수)
+ * - FACILITY_NAME_MAX 자까지(공개 화면 탭 한 줄)
+ * - 같은 이름은 두 번 둘 수 없다(공개 화면에 같은 탭이 둘 생겨 헷갈린다). 뒤에 나온 시설에 문구를 단다
+ */
+export function checkFacilityZoneNames(
+  names: readonly string[],
+): (string | undefined)[] {
+  const trimmedNames = names.map((name) => name.trim())
+  return trimmedNames.map((name, index) => {
+    if (!name) return facilityNameRequiredMessage
+    if (name.length > FACILITY_NAME_MAX) return facilityNameTooLongMessage
+    if (trimmedNames.indexOf(name) < index) return facilityNameDuplicateMessage
+    return undefined
+  })
 }
 
 /**
- * 캡션은 facility-gallery 스키마에서 필수라 비우면 거부한다(사진 추가 입력 창도 캡션을 필수로 받는다, Task 024-2).
- * 사진 장수 제한은 없다(사용자 확정 2026-11-14). 0장도 된다(그 구역은 공개 화면에서 숨겨진다)
+ * 시설 이름은 checkFacilityZoneNames 로 보고 다듬은 값을 저장한다. 시설 수 제한은 없고 0개도 된다(공개 화면이 갤러리를 그리지 않는다).
+ * 캡션은 필수가 아니다(사용자 승인 2026-12-23). 앞뒤 공백을 다듬고, FACILITY_CAPTION_MAX 자를 넘으면 거부한다(화면 칸은 그만큼만 받는다).
+ * 사진 장수 제한은 없다(사용자 확정 2026-11-14). 0장도 된다(그 시설은 공개 화면에서 숨겨진다)
  */
-export function parseFacilityItems(
+export function parseFacilityZones(
   input: unknown,
-): Parsed<FacilityItemInput[]> {
-  if (!Array.isArray(input)) return fail("사진 목록을 읽지 못했습니다.")
-  const items: FacilityItemInput[] = []
+): Parsed<FacilityZoneInput[]> {
+  if (!Array.isArray(input)) return fail("시설 목록을 읽지 못했습니다.")
+  const zones: FacilityZoneInput[] = []
   for (const [index, raw] of input.entries()) {
-    const at = `${index + 1}번째 사진`
+    const at = `${index + 1}번째 시설`
     if (!isRecord(raw)) return fail(`${at}을 읽지 못했습니다.`)
-    if (!isDocId(raw.mediaId)) return fail(`${at}: 사진을 다시 골라 주세요.`)
-    if (!includes(zoneValues, raw.zone))
-      return fail(`${at}: 구역을 알 수 없습니다.`)
-    const caption = trimmed(raw.caption)
-    if (!caption) return fail(`${at}: 캡션을 입력해 주세요.`)
-    items.push({
-      mediaId: raw.mediaId,
-      caption,
-      zone: raw.zone as FacilityZone,
-    })
+    if (typeof raw.name !== "string")
+      return fail(`${at}: ${facilityNameRequiredMessage}`)
+    if (!Array.isArray(raw.photos))
+      return fail(`${at}: 사진 목록을 읽지 못했습니다.`)
+    const photos: FacilityPhotoInput[] = []
+    for (const [photoIndex, photo] of raw.photos.entries()) {
+      const photoAt = `${at}의 ${photoIndex + 1}번째 사진`
+      if (!isRecord(photo)) return fail(`${photoAt}을 읽지 못했습니다.`)
+      if (!isDocId(photo.mediaId))
+        return fail(`${photoAt}: 사진을 다시 골라 주세요.`)
+      // 캡션은 비워도 된다. 글자가 아닌 값(없음 포함)도 빈 캡션으로 본다
+      const caption = trimmed(photo.caption) ?? ""
+      if (caption.length > FACILITY_CAPTION_MAX)
+        return fail(`${photoAt}: ${facilityCaptionTooLongMessage}`)
+      photos.push({ mediaId: photo.mediaId, caption })
+    }
+    zones.push({ name: raw.name.trim(), photos })
   }
-  return { ok: true, value: items }
+  const problems = checkFacilityZoneNames(zones.map(({ name }) => name))
+  const bad = problems.findIndex(Boolean)
+  if (bad !== -1) return fail(`${bad + 1}번째 시설: ${problems[bad]}`)
+  return { ok: true, value: zones }
 }
 
 // ---------------------------------------------------------------------------
@@ -164,25 +205,33 @@ export function planStaffSave<T extends { id?: number }>(
 }
 
 // ---------------------------------------------------------------------------
-// 의료진: 원장별 이름·사진·진료 요일(월~토 하나씩). 새 원장은 진료실·한 줄 약력도
+// 의료진: 원장별 이름·한 줄 약력·사진·진료 요일(월~토 하나씩)·약력 세 칸. 새 원장은 진료실도
 // ---------------------------------------------------------------------------
+
+/** 약력 줄 한 줄의 최대 글자 수(잠정, 문서 근거 없음. 2026-12-23) */
+export const DOCTOR_CAREER_LINE_MAX = 200
+/** 약력 칸(구분) 하나의 최대 줄 수(잠정, 문서 근거 없음. 2026-12-23) */
+export const DOCTOR_CAREER_LINES_MAX = 30
 
 export type DoctorInput = {
   /** 기존 원장이면 문서 id. 새 원장이면 없다 */
   id?: number
   name: string
-  /** 새 원장만. 1·2·3 중 하나 */
+  /** 새 원장만. 1 이상의 정수 */
   roomNumber?: number
-  /** 새 원장만 */
-  summary?: string
+  summary: string
   photoMediaId: number
   weeklySchedule: { day: Workday; status: ScheduleStatus }[]
+  /** 학력·수련 → 경력 → 학회·자격·연수 순서. 수상·논문은 받지 않는다(저장할 때 DB 값을 그대로 둔다) */
+  careers: { category: DoctorCareerCategory; content: string }[]
 }
 
 /**
  * 진료 요일은 월~토가 한 번씩 모두 있어야 한다. 저장은 월→토 순서로 한다.
  * 원장은 한 명 이상 남아야 한다(0명이면 의료진 화면·홈 의료진·희망 의사 선택이 모두 빈다).
- * 새 원장의 진료실은 1·2·3 중 하나다. 진료실이 겹치는지는 DB 의 기존 원장과 함께 checkDoctorRooms 가 본다
+ * 한 줄 약력은 모든 원장이 필수다(스키마 필수, 기존 원장도 화면에서 고친다. 사용자 승인 2026-12-23).
+ * 약력 줄은 앞뒤 공백을 지우고 빈 줄은 뺀 뒤 구분 순서대로 모은다. 한 줄 글자 수·구분별 줄 수에 상한을 둔다.
+ * 새 원장의 진료실은 1 이상의 정수다(원장 수는 정해 두지 않는다). 진료실이 겹치는지는 DB 의 기존 원장과 함께 checkDoctorRooms 가 본다
  */
 export function parseDoctors(input: unknown): Parsed<DoctorInput[]> {
   if (!Array.isArray(input) || input.length === 0)
@@ -195,18 +244,15 @@ export function parseDoctors(input: unknown): Parsed<DoctorInput[]> {
     if (id === null) return fail(`${at} 정보를 읽지 못했습니다.`)
     const name = trimmed(raw.name)
     if (!name) return fail(`${at}: 이름을 입력해 주세요.`)
-    let fields: Pick<DoctorInput, "roomNumber" | "summary"> = {}
+    let roomNumber: number | undefined
     if (id === undefined) {
       const room = raw.roomNumber
-      if (
-        typeof room !== "number" ||
-        !(clinicRooms as readonly number[]).includes(room)
-      )
+      if (typeof room !== "number" || !Number.isInteger(room) || room < 1)
         return fail(`${at}: 진료실을 골라 주세요.`)
-      const summary = trimmed(raw.summary)
-      if (!summary) return fail(`${at}: 한 줄 약력을 입력해 주세요.`)
-      fields = { roomNumber: room, summary }
+      roomNumber = room
     }
+    const summary = trimmed(raw.summary)
+    if (!summary) return fail(`${at}: 한 줄 약력을 입력해 주세요.`)
     if (!isDocId(raw.photoMediaId)) return fail(`${at}: 사진을 골라 주세요.`)
     if (!Array.isArray(raw.weeklySchedule))
       return fail(`${at}: 진료 요일을 읽지 못했습니다.`)
@@ -225,15 +271,19 @@ export function parseDoctors(input: unknown): Parsed<DoctorInput[]> {
     }
     if (statusByDay.size !== workdays.length)
       return fail(`${at}: 월~토 진료 요일을 모두 정해 주세요.`)
+    const careers = parseDoctorCareers(raw.careers, at)
+    if (!careers.ok) return careers
     doctors.push({
       ...(id === undefined ? {} : { id }),
       name,
-      ...fields,
+      ...(roomNumber === undefined ? {} : { roomNumber }),
+      summary,
       photoMediaId: raw.photoMediaId,
       weeklySchedule: workdays.map((day) => ({
         day,
         status: statusByDay.get(day)!,
       })),
+      careers: careers.value,
     })
   }
   const duplicate = duplicateId(
@@ -241,6 +291,72 @@ export function parseDoctors(input: unknown): Parsed<DoctorInput[]> {
   )
   if (duplicate !== undefined) return fail("같은 원장이 두 번 있습니다.")
   return { ok: true, value: doctors }
+}
+
+function parseDoctorCareers(
+  input: unknown,
+  at: string,
+): Parsed<DoctorInput["careers"]> {
+  if (!Array.isArray(input)) return fail(`${at}: 약력을 읽지 못했습니다.`)
+  const careers: DoctorInput["careers"] = []
+  for (const career of input) {
+    if (!isRecord(career) || !includes(doctorCategories, career.category))
+      return fail(`${at}: 약력 구분이 올바르지 않습니다.`)
+    const content = trimmed(career.content)
+    if (content === null) return fail(`${at}: 약력 줄을 읽지 못했습니다.`)
+    if (content === "") continue
+    careers.push({
+      category: career.category as DoctorCareerCategory,
+      content,
+    })
+  }
+  for (const { category, label } of doctorCareerGroups) {
+    const lines = careers.filter((career) => career.category === category)
+    if (lines.length > DOCTOR_CAREER_LINES_MAX)
+      return fail(
+        `${at}: ${label} 칸은 ${DOCTOR_CAREER_LINES_MAX}줄까지 적을 수 있습니다.`,
+      )
+    if (lines.some(({ content }) => content.length > DOCTOR_CAREER_LINE_MAX))
+      return fail(
+        `${at}: ${label} 칸은 한 줄에 ${DOCTOR_CAREER_LINE_MAX}자까지 적을 수 있습니다.`,
+      )
+  }
+  // 화면이 보낸 순서와 상관없이 구분 순서(학력·수련 → 경력 → 학회·자격·연수)로 모은다
+  return {
+    ok: true,
+    value: doctorCategories.flatMap((category) =>
+      careers.filter((career) => career.category === category),
+    ),
+  }
+}
+
+/**
+ * 저장할 원장 약력 목록. 화면의 세 칸(학력·수련, 경력, 학회·자격·연수)은 화면 값으로 바꾸고,
+ * 화면에 칸이 없는 수상·논문 줄은 DB 값 그대로 뒤에 둔다(지우지 않는다. 사용자 결정 2026-12-23)
+ */
+export function mergeDoctorCareers(
+  existing: readonly { category: CareerCategory; content: string }[],
+  edited: readonly { category: DoctorCareerCategory; content: string }[],
+): { category: CareerCategory; content: string }[] {
+  return mergeEditedCareers(doctorCategories, existing, edited)
+}
+
+/** 화면이 고치는 구분은 화면 값(구분 순서대로), 나머지 구분 줄은 원래 값 그대로 뒤에 둔다 */
+function mergeEditedCareers<T extends CareerCategory>(
+  categories: readonly T[],
+  existing: readonly { category: CareerCategory; content: string }[],
+  edited: readonly { category: T; content: string }[],
+): { category: CareerCategory; content: string }[] {
+  const ordered = categories.flatMap((category) =>
+    edited.filter((career) => career.category === category),
+  )
+  const kept = existing.filter(
+    (career) => !includes(categories, career.category),
+  )
+  return [
+    ...ordered.map(({ category, content }) => ({ category, content })),
+    ...kept.map(({ category, content }) => ({ category, content })),
+  ]
 }
 
 /**
@@ -259,7 +375,7 @@ export function keptDoctorRooms(
 
 /**
  * 저장 뒤 진료실이 겹치지 않는지. 기존 원장의 진료실은 DB 값(화면에서 바꾸지 않는다), 새 원장은 고른 값이다.
- * 진료실은 1·2·3 고정이라 한 진료실에 원장은 한 명이다(초진 접수 희망 의사가 진료실 번호로 저장된다)
+ * 한 진료실에 원장은 한 명이다(초진 접수 희망 의사가 진료실 번호로 저장된다)
  */
 export function checkDoctorRooms(
   keptRooms: readonly (number | null)[],
@@ -355,16 +471,7 @@ export function mergeCounselorCareers(
   existing: readonly { category: CareerCategory; content: string }[],
   edited: readonly { category: CounselorCareerCategory; content: string }[],
 ): { category: CareerCategory; content: string }[] {
-  const ordered = counselorCategories.flatMap((category) =>
-    edited.filter((career) => career.category === category),
-  )
-  const kept = existing.filter(
-    (career) => !includes(counselorCategories, career.category),
-  )
-  return [
-    ...ordered,
-    ...kept.map(({ category, content }) => ({ category, content })),
-  ]
+  return mergeEditedCareers(counselorCategories, existing, edited)
 }
 
 // ---------------------------------------------------------------------------
@@ -398,7 +505,7 @@ export function parseHomeHero(input: unknown): Parsed<HomeHeroInput> {
 }
 
 // ---------------------------------------------------------------------------
-// 치료 프로그램: 목록 통째로. 프로그램을 더하거나 빼지 않고 사진·이름·설명·"이런 분께"만 고친다
+// 치료 프로그램: 목록 통째로. 사진·이름·설명·"이런 분께"를 고치고 프로그램을 더하거나 뺀다(목록 순서가 번호 순서)
 // ---------------------------------------------------------------------------
 
 export type ProgramItemInput = {
@@ -410,20 +517,15 @@ export type ProgramItemInput = {
 }
 
 /**
- * 이름·설명은 treatment-programs 스키마에서 필수라 비우면 거부한다. "이런 분께"는 비워도 된다.
- * 프로그램 수는 지금 DB 와 같아야 한다(관리 화면은 프로그램을 더하거나 빼지 않는다). 수가 다르면
- * 다른 사람이 그 사이 목록을 바꾼 것이라 덮어쓰지 않고 거부한다
+ * 사진·이름·설명은 treatment-programs 스키마에서 필수라 비우면 거부한다. "이런 분께"는 비워도 된다.
+ * 프로그램 추가·삭제(사용자 승인 2026-12-23): 받은 목록이 곧 저장할 목록이다(내부시설처럼 통째로 바꾼다, 새 것은 맨 뒤).
+ * 프로그램은 하나 이상 남아야 한다(0개면 홈 치료 프로그램 구역과 /programs 가 빈다. 원장 한 명 이상 규칙과 같은 방식)
  */
-export function parseProgramItems(
-  input: unknown,
-  currentCount: number,
-): Parsed<ProgramItemInput[]> {
-  if (!Array.isArray(input) || input.length === 0)
+export function parseProgramItems(input: unknown): Parsed<ProgramItemInput[]> {
+  if (!Array.isArray(input))
     return fail("치료 프로그램 목록을 읽지 못했습니다.")
-  if (input.length !== currentCount)
-    return fail(
-      "치료 프로그램 목록이 바뀌었습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.",
-    )
+  if (input.length === 0)
+    return fail("치료 프로그램이 하나 이상 있어야 합니다.")
   const items: ProgramItemInput[] = []
   for (const [index, raw] of input.entries()) {
     const at = `${index + 1}번째 프로그램`
@@ -587,6 +689,52 @@ export function parseNewBooks(input: unknown): Parsed<NewBookInput[]> {
     })
   }
   return { ok: true, value: items }
+}
+
+export type BookRemovalInput = {
+  /** 지울 책(books) id */
+  id: number
+  /** 그 책을 지운 원장 줄의 원장(staff-members) id */
+  doctorId: number
+}
+
+/** 의료진 화면에서 원장 줄의 역서 ×로 뺀 책. 같은 책·같은 원장이 두 번 오면 거부한다 */
+export function parseBookRemovals(input: unknown): Parsed<BookRemovalInput[]> {
+  if (!Array.isArray(input)) return fail("지운 역서를 읽지 못했습니다.")
+  const items: BookRemovalInput[] = []
+  const seen = new Set<string>()
+  for (const [index, raw] of input.entries()) {
+    if (!isRecord(raw) || !isDocId(raw.id) || !isDocId(raw.doctorId))
+      return fail(`${index + 1}번째 지운 역서를 읽지 못했습니다.`)
+    const key = `${raw.id}:${raw.doctorId}`
+    if (seen.has(key)) return fail("같은 역서를 두 번 지웠습니다.")
+    seen.add(key)
+    items.push({ id: raw.id, doctorId: raw.doctorId })
+  }
+  return { ok: true, value: items }
+}
+
+/** 원장 줄에서 역서를 지웠을 때 그 책에 할 일 */
+export type BookRemovalPlan =
+  | { kind: "delete" }
+  | { kind: "unlink"; translatorIds: number[] }
+  | { kind: "skip" }
+
+/**
+ * 저장할 때 DB 의 지금 번역자 목록을 보고 정한다(화면을 연 뒤 다른 곳에서 바뀌었을 수 있다).
+ * - 그 원장 혼자 번역한 책: 책을 지운다
+ * - 함께 번역한 책: 그 원장만 번역자에서 빼고 책은 다른 원장에게 남긴다(잠정 기본값, 사용자 확인 필요)
+ * - 이미 그 원장이 번역자가 아니면(다른 곳에서 바뀜) 아무것도 하지 않는다
+ */
+export function planBookRemoval(
+  translatorIds: readonly number[],
+  doctorId: number,
+): BookRemovalPlan {
+  if (!translatorIds.includes(doctorId)) return { kind: "skip" }
+  const rest = translatorIds.filter((id) => id !== doctorId)
+  return rest.length === 0
+    ? { kind: "delete" }
+    : { kind: "unlink", translatorIds: rest }
 }
 
 // ---------------------------------------------------------------------------

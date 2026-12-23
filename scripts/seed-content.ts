@@ -30,11 +30,7 @@ import { popups } from "../src/lib/content/data/popups";
 import { programs } from "../src/lib/content/data/programs";
 import { staffMembers } from "../src/lib/content/data/staff-members";
 import type { StaticImage, Weekday } from "../src/lib/content/types";
-import {
-  facilityFolder,
-  mediaFolders,
-  staffFolder,
-} from "../src/lib/media-folder";
+import { mediaFolders, staffFolder } from "../src/lib/media-folder";
 
 // Local API 호출마다 새 객체를 넘긴다. 같은 객체를 다시 쓰면 저장소 플러그인(plugin-cloud-storage afterChange)이
 // 업로드 뒤 붙였다 떼는 skipCloudStorage 가 이 객체에 남는다(안쪽 update 가 req.context 를 새 객체로 바꿔
@@ -467,16 +463,19 @@ async function main() {
   }));
 
   await seedGlobal(payload, "facility-gallery", async () => {
-    const items = [];
-    // 목록 순서가 표시 순서라 순서대로 올린다
-    for (const item of facilityGallery.items) {
-      items.push({
-        photo: await seedMedia(payload, item.photo, facilityFolder(item.zone)),
-        caption: item.caption,
-        zone: item.zone,
-      });
+    const zones = [];
+    // 목록 순서가 표시 순서라 시설 순서 → 시설 안 사진 순서대로 올린다
+    for (const zone of facilityGallery.zones) {
+      const photos = [];
+      for (const item of zone.photos) {
+        photos.push({
+          photo: await seedMedia(payload, item.photo, mediaFolders.facilities),
+          caption: item.caption,
+        });
+      }
+      zones.push({ name: zone.name, photos });
     }
-    return { items };
+    return { zones };
   });
 
   // 치료 프로그램 4종(원문 순서). 번호는 저장하지 않고 공개 화면이 순서에서 만든다

@@ -102,6 +102,20 @@ export const StaffMembers: CollectionConfig = {
       type: 'checkbox',
       defaultValue: false,
     },
+    {
+      // 진료실별 초진 접수 마감(원장, 사용자 결정 2026-12-22). 켜면 환자 글쓰기에서 이 진료실을 고를 수 없고
+      // 누르면 아래 문구가 안내창에 뜬다. 관리자 초진접수 화면(/admin)에서 바꾼다. 전체 접수 마감(intake-settings)이 우선이다
+      name: 'intakeClosed',
+      label: '접수 마감',
+      type: 'checkbox',
+      defaultValue: false,
+    },
+    {
+      // 마감 안내 문구(여러 줄). 열린 진료실에도 미리 써 둘 수 있다. 비우면 "{n}진료실 접수가 마감되었습니다." 한 줄
+      name: 'intakeClosedNotice',
+      label: '마감 안내 문구',
+      type: 'textarea',
+    },
     { name: 'order', label: '표시 순서', type: 'number', required: true },
     {
       name: 'isVisible',

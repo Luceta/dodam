@@ -96,6 +96,13 @@ export type StaffMember = {
   careers: readonly StaffCareer[]
   /** 원장별 진료 요일. 값은 확인 필요 24번 */
   weeklySchedule?: readonly StaffWeeklySchedule[]
+  /**
+   * 진료실별 초진 접수 마감(원장, 사용자 결정 2026-12-22). true 면 환자 글쓰기에서 이 진료실을 고를 수 없다.
+   * 1차 코드 데이터·상담진에는 없다(없으면 마감 아님)
+   */
+  intakeClosed?: boolean
+  /** 마감 안내 문구(여러 줄). 비어 있으면 안내창은 "{n}진료실 접수가 마감되었습니다." 한 줄 */
+  intakeClosedNotice?: string
   order: number
   isVisible: boolean
   // 의료진 상세의 인사말·대표 자격은 와이어프레임에만 있고 원문이 없다.
@@ -256,22 +263,23 @@ export type ClinicInfo = {
 // facility-gallery (내부시설 사진, 2차 Global) — F010
 // ---------------------------------------------------------------------------
 
-export type FacilityZone =
-  | "reception" // 접수·대기실
-  | "clinicRoom" // 진료실
-  | "testingRoom" // 검사실
-  | "therapyRoom" // 치료실
-  | "counselingRoom" // 상담실
-
-export type FacilityGalleryItem = {
+export type FacilityPhoto = {
   photo: StaticImage
+  /** 사진 아래 한 줄 설명. 비워도 된다(빈 문자열이면 공개 화면이 캡션 줄을 그리지 않는다) */
   caption: string
-  zone: FacilityZone
+}
+
+/** 시설 하나(공개 화면의 탭 하나). 이름·순서는 관리자가 정한다(사용자 승인 2026-12-23) */
+export type FacilityZone = {
+  /** 탭 이름. 예: "진료실" */
+  name: string
+  /** 목록 순서가 표시 순서다 */
+  photos: readonly FacilityPhoto[]
 }
 
 export type FacilityGallery = {
-  /** 목록 순서가 표시 순서다. 사진이 0장인 구역은 탭째 숨긴다 */
-  items: readonly FacilityGalleryItem[]
+  /** 목록 순서가 탭 순서다. 사진이 0장인 시설은 탭째 숨긴다 */
+  zones: readonly FacilityZone[]
 }
 
 // ---------------------------------------------------------------------------
