@@ -20,6 +20,9 @@ import { AdminContentFaq } from "@/components/admin/content-faq"
 import { AdminContentHome } from "@/components/admin/content-home"
 import { AdminContentHours } from "@/components/admin/content-hours"
 import { AdminContentPrograms } from "@/components/admin/content-programs"
+import { ContentHeader } from "@/components/admin/content-shared"
+import { IntakeNoticeBox } from "@/components/admin/intake-notice-box"
+import { loadAdminIntakeNotices } from "@/components/admin/intake-notice-data"
 import {
   canUseContentScreen,
   type ContentScreen,
@@ -39,6 +42,28 @@ function requireContentScreen(
   const auth = requireActiveStaff(props)
   if (!canUseContentScreen(auth.user, screen)) redirect("/admin")
   return auth
+}
+
+// /admin/notices: 일반 공지 쓰기·고치기·삭제(사용자 요청 2026-12-23). 초진접수 공지와 같은 상자를 구분만 바꿔 쓴다.
+// 공지는 초진접수 공지처럼 활성 직원이면 역할과 상관없이 쓸 수 있다(Notices 접근 규칙 activeStaffOnly). 저장 버튼은 없고 상자 안에서 바로 올린다
+export async function ContentNoticesView(props: AdminViewServerProps) {
+  const { payload, user } = requireActiveStaff(props)
+  const notices = await loadAdminIntakeNotices(payload, user, "general")
+  return (
+    <StaffViewTemplate props={props}>
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-2">
+          <ContentHeader title="공지사항" save={null} />
+          <p className="text-label text-muted-foreground">
+            홈 &quot;도담 소식&quot; 첫 칸(가장 최근 1개)과 초진 접수 게시판
+            위쪽(최근 3개)에 보입니다. 초진 접수 안내는 초진접수 화면의 공지에
+            쓰세요.
+          </p>
+        </div>
+        <IntakeNoticeBox notices={notices} category="general" />
+      </div>
+    </StaffViewTemplate>
+  )
 }
 
 // /admin/home: 역할은 content-roles.ts 표를 따른다(아래 화면도 같다)

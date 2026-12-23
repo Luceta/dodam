@@ -73,6 +73,21 @@ describe("selectNewsItems", () => {
     expect(items[0].title).toBe("공지 2")
   })
 
+  it("게시일이 같으면 나중에 만든 공지(id 가 큰 글)를 쓴다", () => {
+    // 운영 공지 3개가 같은 게시일로 저장돼 오래된 글이 첫 칸에 올라가던 경우(2026-12-23)
+    const same = "2026-10-15T13:00:28.933Z"
+    const items = selectNewsItems(
+      [
+        notice(1, same, "intake"),
+        notice(3, same, "intake"),
+        notice(2, same, "intake"),
+      ],
+      posts,
+      now,
+    )
+    expect(items[0].title).toBe("공지 3")
+  })
+
   it("게시일이 아직 안 된 공지는 쓰지 않는다", () => {
     const items = selectNewsItems(
       [notice(1, "2026-12-01T00:00:00.000Z")],

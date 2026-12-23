@@ -6,6 +6,16 @@ import { isDocId } from "./content-input"
 // 초진접수 공지(F021, 어드민 와이어프레임 #intake·#notices)의 화면 값과 입력 검사. 순수 함수만 둔다.
 // 쓰기 창의 칸은 와이어프레임대로 제목·내용 둘뿐이다. 화면(미리 검사)과 저장 Server Action(다시 검사)이 같은 함수를 쓴다.
 
+/**
+ * 공지 구분. 초진접수 화면의 공지 상자는 "intake", 공지사항 화면(/admin/notices)은 "general" 이다(사용자 요청 2026-12-23).
+ * 일반 공지는 홈 "도담 소식" 첫 칸에 먼저 올라가고(lib/content/news.ts), 초진 접수 게시판에는 나오지 않는다
+ */
+export type NoticeCategory = "intake" | "general"
+
+export function isNoticeCategory(value: unknown): value is NoticeCategory {
+  return value === "intake" || value === "general"
+}
+
 /** 공지 상자 한 줄. body 는 고치기 창에 채울 평문, dateLabel 은 noticeDateLabel 이 만든 날짜 문구다 */
 export type AdminIntakeNotice = {
   id: number

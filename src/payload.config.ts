@@ -60,6 +60,11 @@ export default buildConfig({
           path: '/staff',
         },
         // 2차 어드민 화면(ROADMAP Task 020·024): 홈 첫 화면(홈 사진 포함)·진료시간·내부시설·의료진·상담진·치료 프로그램·자주 묻는 질문. 각 뷰가 역할을 확인한다(content-roles.ts)
+        // 일반 공지(사용자 요청 2026-12-23). 초진접수 공지와 같이 활성 직원 모두 쓸 수 있다
+        contentNotices: {
+          Component: '/components/admin/views/content-views#ContentNoticesView',
+          path: '/notices',
+        },
         contentHome: {
           Component: '/components/admin/views/content-views#ContentHomeView',
           path: '/home',

@@ -42,11 +42,14 @@ export function isNoticeVisible(notice: Notice, now: Date): boolean {
   return toKstDate(notice.publishedAt) <= toKstDate(now)
 }
 
-/** 고정 공지 먼저, 나머지는 화면 작성일(고쳤으면 수정일) 최신순 */
+/** 고정 공지 먼저, 나머지는 화면 작성일(고쳤으면 수정일) 최신순. 날짜가 같으면 나중에 만든 글(id 가 큰 글)이 먼저다(2026-12-23) */
 export function sortNotices<T extends Notice>(notices: readonly T[]): T[] {
   return [...notices].sort((a, b) => {
     if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1
-    return noticeShownAt(b).localeCompare(noticeShownAt(a))
+    return (
+      noticeShownAt(b).localeCompare(noticeShownAt(a)) ||
+      Number(b.id) - Number(a.id)
+    )
   })
 }
 
@@ -61,4 +64,26 @@ export function visibleNotices(
       (notice) => notice.category === category && isNoticeVisible(notice, now),
     ),
   )
+}
+
+/** 초진 접수 게시판 위에 보일 일반 공지 개수(사용자 결정 2026-12-23). 더 오래된 일반 공지는 상세 화면의 이전·다음 글로 본다 */
+export const BOARD_GENERAL_NOTICE_LIMIT = 3
+
+/**
+ * 초진 접수 게시판 위 고정 줄(1안, 사용자 결정 2026-12-23): 일반 공지 최근 3개를 먼저, 그 아래 초진 접수 고정 공지.
+ * 일반 공지는 관리자 공지사항 화면에서 쓰고 고정 칸이 없어 고정 여부와 상관없이 보인다
+ */
+export function boardPinnedNotices(
+  notices: readonly PublishedNotice[],
+  now: Date,
+): PublishedNotice[] {
+  return [
+    ...visibleNotices(notices, now, "general").slice(
+      0,
+      BOARD_GENERAL_NOTICE_LIMIT,
+    ),
+    ...visibleNotices(notices, now, "intake").filter(
+      (notice) => notice.isPinned,
+    ),
+  ]
 }

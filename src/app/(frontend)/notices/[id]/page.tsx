@@ -75,13 +75,9 @@ export default async function Page({ params }: PageProps<"/notices/[id]">) {
   const next = sorted[index + 1];
   // 작성일: 고친 공지는 마지막 수정일(noticeShownAt)
   const date = toKstDate(noticeShownAt(notice));
-  const category = notice.category;
-  // 초진접수 공지는 초진 접수 게시판에서 들어오므로 위치 표시·목록 버튼도 그쪽으로 돌려보낸다.
-  // 공지사항 목록 페이지는 없으므로 일반 공지는 홈으로 돌려보낸다
-  const list =
-    category === "intake"
-      ? { label: "초진 접수", href: "/intake" }
-      : { label: "홈", href: "/" };
+  // 공지는 초진 접수 게시판 위에 모여 있으므로(일반 공지도 최근 3개, 사용자 결정 2026-12-23) 위치 표시·목록 버튼은 구분과 상관없이 그쪽으로 돌려보낸다.
+  // 공지사항 목록 페이지는 따로 두지 않는다
+  const list = { label: "초진 접수", href: "/intake" };
 
   return (
     <main
