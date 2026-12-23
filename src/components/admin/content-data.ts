@@ -15,7 +15,6 @@ import type { StaffMember } from "@/lib/content/types"
 
 import {
   counselorCareerGroups,
-  facilityZoneLabels,
   workdayLabels,
   type AdminBanner,
   type AdminBook,
@@ -59,24 +58,23 @@ export async function loadAdminFacilityZones(
     user,
   })) as unknown as Doc
   // 값 검사는 공개 화면 변환에 맡기고(빈 칸이면 던진다), 줄 id·media id 는 원본 줄에서 꺼낸다
-  const { items } = toFacilityGallery(doc)
-  const rawItems = (doc.items ?? []) as Doc[]
-  const photos = items.map((item, index) => ({
-    zone: item.zone,
-    photo: {
-      id: String(rawItems[index]?.id ?? index),
-      mediaId: relationIdOrNull(rawItems[index]?.photo),
-      photo: item.photo,
-      caption: item.caption,
-    },
-  }))
-  return facilityZoneLabels.map(({ zone, label }) => ({
-    zone,
-    label,
-    photos: photos
-      .filter((entry) => entry.zone === zone)
-      .map((entry) => entry.photo),
-  }))
+  const { zones } = toFacilityGallery(doc)
+  const rawZones = (doc.zones ?? []) as Doc[]
+  return zones.map((zone, zoneIndex) => {
+    const rawZone = rawZones[zoneIndex]
+    const rawPhotos = (rawZone?.photos ?? []) as Doc[]
+    return {
+      id: String(rawZone?.id ?? `zone-${zoneIndex}`),
+      name: zone.name,
+      isNew: false,
+      photos: zone.photos.map((item, index) => ({
+        id: String(rawPhotos[index]?.id ?? `${zoneIndex}-${index}`),
+        mediaId: relationIdOrNull(rawPhotos[index]?.photo),
+        photo: item.photo,
+        caption: item.caption,
+      })),
+    }
+  })
 }
 
 async function readStaffDocs(

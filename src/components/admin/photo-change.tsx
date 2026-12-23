@@ -23,17 +23,18 @@ import { useMediaUpload } from "./use-media-upload"
 // - 옛 사진 media 문서는 지우지 않는다(내부시설 ×와 같다. 다른 곳에서 쓸 수 있고 지우면 되돌릴 수 없다).
 
 /** 사람별 사진 올리기 상태. 한 번에 한 장만 올린다(올리는 동안 화면의 다른 버튼도 비활성).
- * folder 는 bucket 안 폴더(media-folder.ts. 의료진 doctors, 상담진 counselors, 치료 프로그램 programs) */
-function usePhotoChange(
+ * folder 는 bucket 안 폴더(media-folder.ts. 의료진 doctors, 상담진 counselors, 치료 프로그램 programs, 내부시설 facilities).
+ * 구분 값은 보통 문서 id(숫자)이고, 내부시설 "+ 추가"는 시설 줄 id(문자열)로 부른다 */
+function usePhotoChange<Key extends number | string = number>(
   folder: string,
-  onUploaded: (personId: number, media: UploadedMedia) => void,
+  onUploaded: (personId: Key, media: UploadedMedia) => void,
 ) {
   const upload = useMediaUpload()
   const [uploading, startUpload] = useTransition()
-  const [uploadingId, setUploadingId] = useState<number | null>(null)
-  const [errors, setErrors] = useState<Record<number, string>>({})
+  const [uploadingId, setUploadingId] = useState<Key | null>(null)
+  const [errors, setErrors] = useState<Partial<Record<Key, string>>>({})
 
-  const setError = (personId: number, message: string | null) =>
+  const setError = (personId: Key, message: string | null) =>
     setErrors((current) => {
       const next = { ...current }
       if (message) next[personId] = message
@@ -42,7 +43,7 @@ function usePhotoChange(
     })
 
   /** 올리기를 시작했으면 true(형식이 맞지 않으면 문구만 보여 주고 false) */
-  function change(personId: number, file: File, alt: string): boolean {
+  function change(personId: Key, file: File, alt: string): boolean {
     const problem = checkMediaFile(file)
     setError(personId, problem)
     if (problem) return false
@@ -62,8 +63,8 @@ function usePhotoChange(
   return {
     uploading,
     change,
-    isUploading: (personId: number) => uploading && uploadingId === personId,
-    errorOf: (personId: number) => errors[personId] ?? null,
+    isUploading: (personId: Key) => uploading && uploadingId === personId,
+    errorOf: (personId: Key) => errors[personId] ?? null,
   }
 }
 
@@ -175,7 +176,7 @@ function PhotoChangeCover({
   )
 }
 
-/** 숨긴 파일 칸을 여는 버튼의 공통 상태 */
+/** 숨긴 파일 칸을 여는 버튼의 공통 상태(내부시설 "+ 추가" 칸도 쓴다, content-facilities.tsx) */
 function useFilePicker(disabled: boolean, onPick: (file: File) => boolean) {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -245,4 +246,10 @@ function PickerStatus({
   )
 }
 
-export { PhotoChangeButton, PhotoChangeCover, usePhotoChange }
+export {
+  PhotoChangeButton,
+  PhotoChangeCover,
+  PickerStatus,
+  useFilePicker,
+  usePhotoChange,
+}

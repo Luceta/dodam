@@ -32,7 +32,7 @@ export async function PhotoWarmup() {
     })),
     { image: programs[0]?.image, sizes: PHOTO_SIZES.standard },
     {
-      image: firstFacilityPhoto(gallery.items),
+      image: firstFacilityPhoto(gallery.zones),
       sizes: PHOTO_SIZES.facilityMain,
     },
   ]

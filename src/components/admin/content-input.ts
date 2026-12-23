@@ -1,9 +1,10 @@
-import type { CareerCategory, FacilityZone } from "@/lib/content/types"
+import type { CareerCategory } from "@/lib/content/types"
 
 import {
   counselorCareerGroups,
   doctorCareerGroups,
-  facilityZoneLabels,
+  FACILITY_CAPTION_MAX,
+  FACILITY_NAME_MAX,
   workdays,
   type CounselorCareerCategory,
   type DoctorCareerCategory,
@@ -41,9 +42,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value != null && typeof value === "object" && !Array.isArray(value)
 }
 
-const zoneValues: readonly FacilityZone[] = facilityZoneLabels.map(
-  ({ zone }) => zone,
-)
 const scheduleStatuses = [
   "open",
   "morningOnly",
@@ -70,39 +68,79 @@ function duplicateId(ids: readonly number[]): number | undefined {
 }
 
 // ---------------------------------------------------------------------------
-// 내부시설: 사진 목록 통째로. 목록 순서가 공개 화면의 구역 안 순서다
+// 내부시설: 시설 목록 통째로. 시설 순서가 공개 화면의 탭 순서, 시설 안 사진 순서가 사진 순서다
+// (사용자 승인 2026-12-23: 시설 추가·삭제·이름 고치기. 순서 바꾸기는 없다)
 // ---------------------------------------------------------------------------
 
-export type FacilityItemInput = {
+export type FacilityPhotoInput = {
   mediaId: number
   caption: string
-  zone: FacilityZone
+}
+
+export type FacilityZoneInput = {
+  name: string
+  photos: FacilityPhotoInput[]
+}
+
+export const facilityNameRequiredMessage = "시설 이름을 입력해 주세요."
+export const facilityNameTooLongMessage = `시설 이름은 ${FACILITY_NAME_MAX}자까지 쓸 수 있습니다.`
+export const facilityCaptionTooLongMessage = `캡션은 ${FACILITY_CAPTION_MAX}자까지 쓸 수 있습니다.`
+export const facilityNameDuplicateMessage = "같은 이름의 시설이 이미 있습니다."
+
+/**
+ * 시설 이름 검사. 이름 목록(다듬기 전)을 받아 같은 자리에 문제 문구(없으면 undefined)를 돌려준다.
+ * 관리 화면(저장 전 칸 아래 오류)과 저장 Server Action 이 같이 쓴다.
+ * - 앞뒤 공백을 지운 값으로 본다. 비면 안 된다(Global 스키마에서 필수)
+ * - FACILITY_NAME_MAX 자까지(공개 화면 탭 한 줄)
+ * - 같은 이름은 두 번 둘 수 없다(공개 화면에 같은 탭이 둘 생겨 헷갈린다). 뒤에 나온 시설에 문구를 단다
+ */
+export function checkFacilityZoneNames(
+  names: readonly string[],
+): (string | undefined)[] {
+  const trimmedNames = names.map((name) => name.trim())
+  return trimmedNames.map((name, index) => {
+    if (!name) return facilityNameRequiredMessage
+    if (name.length > FACILITY_NAME_MAX) return facilityNameTooLongMessage
+    if (trimmedNames.indexOf(name) < index) return facilityNameDuplicateMessage
+    return undefined
+  })
 }
 
 /**
- * 캡션은 facility-gallery 스키마에서 필수라 비우면 거부한다(사진 추가 입력 창도 캡션을 필수로 받는다, Task 024-2).
- * 사진 장수 제한은 없다(사용자 확정 2026-11-14). 0장도 된다(그 구역은 공개 화면에서 숨겨진다)
+ * 시설 이름은 checkFacilityZoneNames 로 보고 다듬은 값을 저장한다. 시설 수 제한은 없고 0개도 된다(공개 화면이 갤러리를 그리지 않는다).
+ * 캡션은 필수가 아니다(사용자 승인 2026-12-23). 앞뒤 공백을 다듬고, FACILITY_CAPTION_MAX 자를 넘으면 거부한다(화면 칸은 그만큼만 받는다).
+ * 사진 장수 제한은 없다(사용자 확정 2026-11-14). 0장도 된다(그 시설은 공개 화면에서 숨겨진다)
  */
-export function parseFacilityItems(
+export function parseFacilityZones(
   input: unknown,
-): Parsed<FacilityItemInput[]> {
-  if (!Array.isArray(input)) return fail("사진 목록을 읽지 못했습니다.")
-  const items: FacilityItemInput[] = []
+): Parsed<FacilityZoneInput[]> {
+  if (!Array.isArray(input)) return fail("시설 목록을 읽지 못했습니다.")
+  const zones: FacilityZoneInput[] = []
   for (const [index, raw] of input.entries()) {
-    const at = `${index + 1}번째 사진`
+    const at = `${index + 1}번째 시설`
     if (!isRecord(raw)) return fail(`${at}을 읽지 못했습니다.`)
-    if (!isDocId(raw.mediaId)) return fail(`${at}: 사진을 다시 골라 주세요.`)
-    if (!includes(zoneValues, raw.zone))
-      return fail(`${at}: 구역을 알 수 없습니다.`)
-    const caption = trimmed(raw.caption)
-    if (!caption) return fail(`${at}: 캡션을 입력해 주세요.`)
-    items.push({
-      mediaId: raw.mediaId,
-      caption,
-      zone: raw.zone as FacilityZone,
-    })
+    if (typeof raw.name !== "string")
+      return fail(`${at}: ${facilityNameRequiredMessage}`)
+    if (!Array.isArray(raw.photos))
+      return fail(`${at}: 사진 목록을 읽지 못했습니다.`)
+    const photos: FacilityPhotoInput[] = []
+    for (const [photoIndex, photo] of raw.photos.entries()) {
+      const photoAt = `${at}의 ${photoIndex + 1}번째 사진`
+      if (!isRecord(photo)) return fail(`${photoAt}을 읽지 못했습니다.`)
+      if (!isDocId(photo.mediaId))
+        return fail(`${photoAt}: 사진을 다시 골라 주세요.`)
+      // 캡션은 비워도 된다. 글자가 아닌 값(없음 포함)도 빈 캡션으로 본다
+      const caption = trimmed(photo.caption) ?? ""
+      if (caption.length > FACILITY_CAPTION_MAX)
+        return fail(`${photoAt}: ${facilityCaptionTooLongMessage}`)
+      photos.push({ mediaId: photo.mediaId, caption })
+    }
+    zones.push({ name: raw.name.trim(), photos })
   }
-  return { ok: true, value: items }
+  const problems = checkFacilityZoneNames(zones.map(({ name }) => name))
+  const bad = problems.findIndex(Boolean)
+  if (bad !== -1) return fail(`${bad + 1}번째 시설: ${problems[bad]}`)
+  return { ok: true, value: zones }
 }
 
 // ---------------------------------------------------------------------------

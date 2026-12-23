@@ -4,7 +4,6 @@
 // 순수 타입·상수라 서버·클라이언트·테스트 어디서나 불러도 된다.
 import type {
   CareerCategory,
-  FacilityZone,
   StaticImage,
   Weekday,
   WeeklyScheduleStatus,
@@ -36,31 +35,31 @@ export const workdayLabels: readonly { day: Workday; label: string }[] = [
 // ---------------------------------------------------------------------------
 
 export type AdminFacilityPhoto = {
-  /** facility-gallery.items 의 줄 id. 화면 안에서 사진을 구분하는 값(저장할 때는 보내지 않는다) */
+  /** facility-gallery.zones.photos 의 줄 id. 화면 안에서 사진을 구분하는 값(저장할 때는 보내지 않는다) */
   id: string
   /** 사진(media) 문서 id. 저장할 때 이 값을 보낸다. 사진이 지워져 관계가 비면 null */
   mediaId: number | null
   photo: StaticImage
+  /** 캡션. 비워도 된다(빈 문자열). 입력 중인 값 그대로 들고 있다가 저장할 때 서버가 앞뒤 공백을 다듬는다 */
   caption: string
 }
 
+/** 시설 하나(공개 화면의 탭 하나). 이름·순서는 관리자가 정한다(사용자 승인 2026-12-23) */
 export type AdminFacilityZone = {
-  zone: FacilityZone
-  label: string
+  /** facility-gallery.zones 의 줄 id. 새로 추가해 아직 저장하지 않은 시설은 "new-zone-N" 임시 id(저장할 때는 보내지 않는다) */
+  id: string
+  /** 시설 이름. 입력 중인 값 그대로 들고 있다가 저장할 때 앞뒤 공백을 다듬는다 */
+  name: string
+  /** 아직 저장하지 않은 새 시설이면 true. × 로 지울 때 확인 없이 바로 뺀다 */
+  isNew: boolean
   photos: readonly AdminFacilityPhoto[]
 }
 
-// 구역 이름과 순서는 공개 내부시설 화면(facilities/_components/facility-gallery.tsx)과 같다
-export const facilityZoneLabels: readonly {
-  zone: FacilityZone
-  label: string
-}[] = [
-  { zone: "reception", label: "접수·대기실" },
-  { zone: "clinicRoom", label: "진료실" },
-  { zone: "testingRoom", label: "검사실" },
-  { zone: "therapyRoom", label: "치료실" },
-  { zone: "counselingRoom", label: "상담실" },
-]
+/** 시설 이름 글자 수 상한(잠정). 공개 화면 탭 한 개에 한 줄로 들어가는 길이로 잡았다 */
+export const FACILITY_NAME_MAX = 20
+
+/** 사진 캡션 글자 수 상한(잠정, 사용자 승인 2026-12-23 "넉넉히"). 캡션은 비워도 된다 */
+export const FACILITY_CAPTION_MAX = 60
 
 // ---------------------------------------------------------------------------
 // 의료진

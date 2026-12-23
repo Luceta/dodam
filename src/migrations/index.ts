@@ -11,6 +11,7 @@ import * as migration_20261116_083136_intake_delete from "./20261116_083136_inta
 import * as migration_20261215_095216_home_hero from "./20261215_095216_home_hero";
 import * as migration_20261215_135442_afternoon_only from "./20261215_135442_afternoon_only";
 import * as migration_20261222_150043_room_intake_closed from "./20261222_150043_room_intake_closed";
+import * as migration_20261223_095857_facility_zones from "./20261223_095857_facility_zones";
 
 export const migrations = [
   {
@@ -77,5 +78,10 @@ export const migrations = [
     up: migration_20261222_150043_room_intake_closed.up,
     down: migration_20261222_150043_room_intake_closed.down,
     name: "20261222_150043_room_intake_closed",
+  },
+  {
+    up: migration_20261223_095857_facility_zones.up,
+    down: migration_20261223_095857_facility_zones.down,
+    name: "20261223_095857_facility_zones",
   },
 ];

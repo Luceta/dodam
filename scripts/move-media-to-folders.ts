@@ -1,5 +1,5 @@
 // 기존 사진을 Supabase Storage bucket 의 화면별 폴더로 옮기는 일회용 스크립트(사용자 요청 2026-11-18).
-// 폴더 규칙은 src/lib/media-folder.ts 다. 예: 진료실 사진 → facilities/clinic-room/<파일 이름>.
+// 폴더 규칙은 src/lib/media-folder.ts 다. 예: 내부시설 사진 → facilities/<파일 이름>(2026-12-23 전에는 구역 폴더였다).
 // 실행: MEDIA_FOLDERS_STEP=<plan|copy|delete> pnpm media:folders (= pnpm payload run scripts/move-media-to-folders.ts)
 // 접속 DB 는 DATABASE_URL, 저장소는 S3_* 설정이다(payload.config.ts). 값이 운영이면 운영을 바꾼다.
 // 세 단계로 나눠 돌린다. 공개 화면은 사진 주소를 캐시(cacheLife max)에 들고 있으므로 옛 파일은 마지막에 지운다.
@@ -16,11 +16,7 @@ import config from "@payload-config";
 import { getPayload } from "payload";
 
 import { getMediaStorage } from "../src/lib/env";
-import {
-  facilityFolder,
-  mediaFolders,
-  staffFolder,
-} from "../src/lib/media-folder";
+import { mediaFolders, staffFolder } from "../src/lib/media-folder";
 import { mediaFileUrl } from "../src/lib/media-storage";
 
 type Step = "plan" | "copy" | "delete";
@@ -107,8 +103,9 @@ const gallery = await payload.findGlobal({
   depth: 0,
   context: context(),
 });
-for (const item of gallery.items ?? [])
-  addUsage(item.photo, facilityFolder(item.zone));
+for (const zone of gallery.zones ?? [])
+  for (const item of zone.photos ?? [])
+    addUsage(item.photo, mediaFolders.facilities);
 const programs = await payload.findGlobal({
   slug: "treatment-programs",
   depth: 0,
