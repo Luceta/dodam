@@ -6,19 +6,13 @@ import {
   scheduleWeekdays,
   WeeklyScheduleCell,
 } from "@/components/site/weekly-schedule-cell";
-import type { CareerCategory, StaffMember } from "@/lib/content/types";
+import type { StaffMember } from "@/lib/content/types";
 import { hoursSummaryLine } from "@/lib/content/hours";
 import { getBooks, getClinicHours, getDoctors } from "@/lib/content/queries";
 import { DoctorCard } from "./doctor-card";
+import { careerLabels, groupDoctorCareers } from "./doctor-careers";
 
 // 의료진 상세(F005, F006). 탭은 페이지가 그리고 여기서는 본문만 그린다.
-
-const careerLabels: Record<CareerCategory, string> = {
-  education: "학력·수련",
-  career: "경력",
-  affiliation: "학회·자격·연수",
-  award: "수상·논문",
-};
 
 function SectionTitle({ id, children }: { id: string; children: string }) {
   return (
@@ -38,12 +32,7 @@ export async function DoctorDetail({ doctor }: { doctor: StaffMember }) {
     book.translators.includes(doctor.id),
   );
   const others = doctors.filter((member) => member.id !== doctor.id);
-  const careerGroups = (Object.keys(careerLabels) as CareerCategory[])
-    .map((category) => ({
-      category,
-      items: doctor.careers.filter((career) => career.category === category),
-    }))
-    .filter((group) => group.items.length > 0);
+  const careerGroups = groupDoctorCareers(doctor.careers);
 
   return (
     <div className="mt-8 flex flex-col gap-14">
@@ -162,27 +151,33 @@ export async function DoctorDetail({ doctor }: { doctor: StaffMember }) {
         </section>
       ) : null}
 
-      {/* 약력 블록: PRD 7-2 원문 그대로 */}
-      <section aria-labelledby="doctor-careers" className="flex flex-col gap-4">
-        <SectionTitle id="doctor-careers">약력</SectionTitle>
-        <div className="flex flex-col gap-4">
-          {careerGroups.map((group) => (
-            <div
-              key={group.category}
-              className="rounded-lg border border-border bg-card p-5"
-            >
-              <h3 className="text-body font-semibold text-brand-accent-text">
-                {careerLabels[group.category]}
-              </h3>
-              <ul className="mt-2 flex flex-col gap-1 text-body text-foreground">
-                {group.items.map((item) => (
-                  <li key={item.content}>{item.content}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* 약력 블록: PRD 7-2 원문 그대로. 줄이 하나도 없으면 제목까지 숨긴다(사용자 승인 2026-12-23) */}
+      {careerGroups.length > 0 ? (
+        <section
+          aria-labelledby="doctor-careers"
+          className="flex flex-col gap-4"
+        >
+          <SectionTitle id="doctor-careers">약력</SectionTitle>
+          <div className="flex flex-col gap-4">
+            {careerGroups.map((group) => (
+              <div
+                key={group.category}
+                className="rounded-lg border border-border bg-card p-5"
+              >
+                <h3 className="text-body font-semibold text-brand-accent-text">
+                  {careerLabels[group.category]}
+                </h3>
+                <ul className="mt-2 flex flex-col gap-1 text-body text-foreground">
+                  {/* 관리자가 같은 줄을 두 번 적어도 key 가 겹치지 않게 자리 번호를 쓴다(고정 목록) */}
+                  {group.items.map((item, index) => (
+                    <li key={index}>{item.content}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {/* 다른 원장님 카드 2장 */}
       <section aria-labelledby="doctor-others" className="flex flex-col gap-4">

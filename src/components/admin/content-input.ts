@@ -2,9 +2,11 @@ import type { CareerCategory, FacilityZone } from "@/lib/content/types"
 
 import {
   counselorCareerGroups,
+  doctorCareerGroups,
   facilityZoneLabels,
   workdays,
   type CounselorCareerCategory,
+  type DoctorCareerCategory,
   type Workday,
 } from "./content-types"
 
@@ -51,6 +53,8 @@ const scheduleStatuses = [
 type ScheduleStatus = (typeof scheduleStatuses)[number]
 const counselorCategories: readonly CounselorCareerCategory[] =
   counselorCareerGroups.map(({ category }) => category)
+const doctorCategories: readonly DoctorCareerCategory[] =
+  doctorCareerGroups.map(({ category }) => category)
 
 const includes = <T extends string>(values: readonly T[], value: unknown) =>
   (values as readonly unknown[]).includes(value)
@@ -163,8 +167,13 @@ export function planStaffSave<T extends { id?: number }>(
 }
 
 // ---------------------------------------------------------------------------
-// 의료진: 원장별 이름·사진·진료 요일(월~토 하나씩). 새 원장은 진료실·한 줄 약력도
+// 의료진: 원장별 이름·한 줄 약력·사진·진료 요일(월~토 하나씩)·약력 세 칸. 새 원장은 진료실도
 // ---------------------------------------------------------------------------
+
+/** 약력 줄 한 줄의 최대 글자 수(잠정, 문서 근거 없음. 2026-12-23) */
+export const DOCTOR_CAREER_LINE_MAX = 200
+/** 약력 칸(구분) 하나의 최대 줄 수(잠정, 문서 근거 없음. 2026-12-23) */
+export const DOCTOR_CAREER_LINES_MAX = 30
 
 export type DoctorInput = {
   /** 기존 원장이면 문서 id. 새 원장이면 없다 */
@@ -172,15 +181,18 @@ export type DoctorInput = {
   name: string
   /** 새 원장만. 1 이상의 정수 */
   roomNumber?: number
-  /** 새 원장만 */
-  summary?: string
+  summary: string
   photoMediaId: number
   weeklySchedule: { day: Workday; status: ScheduleStatus }[]
+  /** 학력·수련 → 경력 → 학회·자격·연수 순서. 수상·논문은 받지 않는다(저장할 때 DB 값을 그대로 둔다) */
+  careers: { category: DoctorCareerCategory; content: string }[]
 }
 
 /**
  * 진료 요일은 월~토가 한 번씩 모두 있어야 한다. 저장은 월→토 순서로 한다.
  * 원장은 한 명 이상 남아야 한다(0명이면 의료진 화면·홈 의료진·희망 의사 선택이 모두 빈다).
+ * 한 줄 약력은 모든 원장이 필수다(스키마 필수, 기존 원장도 화면에서 고친다. 사용자 승인 2026-12-23).
+ * 약력 줄은 앞뒤 공백을 지우고 빈 줄은 뺀 뒤 구분 순서대로 모은다. 한 줄 글자 수·구분별 줄 수에 상한을 둔다.
  * 새 원장의 진료실은 1 이상의 정수다(원장 수는 정해 두지 않는다). 진료실이 겹치는지는 DB 의 기존 원장과 함께 checkDoctorRooms 가 본다
  */
 export function parseDoctors(input: unknown): Parsed<DoctorInput[]> {
@@ -194,15 +206,15 @@ export function parseDoctors(input: unknown): Parsed<DoctorInput[]> {
     if (id === null) return fail(`${at} 정보를 읽지 못했습니다.`)
     const name = trimmed(raw.name)
     if (!name) return fail(`${at}: 이름을 입력해 주세요.`)
-    let fields: Pick<DoctorInput, "roomNumber" | "summary"> = {}
+    let roomNumber: number | undefined
     if (id === undefined) {
       const room = raw.roomNumber
       if (typeof room !== "number" || !Number.isInteger(room) || room < 1)
         return fail(`${at}: 진료실을 골라 주세요.`)
-      const summary = trimmed(raw.summary)
-      if (!summary) return fail(`${at}: 한 줄 약력을 입력해 주세요.`)
-      fields = { roomNumber: room, summary }
+      roomNumber = room
     }
+    const summary = trimmed(raw.summary)
+    if (!summary) return fail(`${at}: 한 줄 약력을 입력해 주세요.`)
     if (!isDocId(raw.photoMediaId)) return fail(`${at}: 사진을 골라 주세요.`)
     if (!Array.isArray(raw.weeklySchedule))
       return fail(`${at}: 진료 요일을 읽지 못했습니다.`)
@@ -221,15 +233,19 @@ export function parseDoctors(input: unknown): Parsed<DoctorInput[]> {
     }
     if (statusByDay.size !== workdays.length)
       return fail(`${at}: 월~토 진료 요일을 모두 정해 주세요.`)
+    const careers = parseDoctorCareers(raw.careers, at)
+    if (!careers.ok) return careers
     doctors.push({
       ...(id === undefined ? {} : { id }),
       name,
-      ...fields,
+      ...(roomNumber === undefined ? {} : { roomNumber }),
+      summary,
       photoMediaId: raw.photoMediaId,
       weeklySchedule: workdays.map((day) => ({
         day,
         status: statusByDay.get(day)!,
       })),
+      careers: careers.value,
     })
   }
   const duplicate = duplicateId(
@@ -237,6 +253,72 @@ export function parseDoctors(input: unknown): Parsed<DoctorInput[]> {
   )
   if (duplicate !== undefined) return fail("같은 원장이 두 번 있습니다.")
   return { ok: true, value: doctors }
+}
+
+function parseDoctorCareers(
+  input: unknown,
+  at: string,
+): Parsed<DoctorInput["careers"]> {
+  if (!Array.isArray(input)) return fail(`${at}: 약력을 읽지 못했습니다.`)
+  const careers: DoctorInput["careers"] = []
+  for (const career of input) {
+    if (!isRecord(career) || !includes(doctorCategories, career.category))
+      return fail(`${at}: 약력 구분이 올바르지 않습니다.`)
+    const content = trimmed(career.content)
+    if (content === null) return fail(`${at}: 약력 줄을 읽지 못했습니다.`)
+    if (content === "") continue
+    careers.push({
+      category: career.category as DoctorCareerCategory,
+      content,
+    })
+  }
+  for (const { category, label } of doctorCareerGroups) {
+    const lines = careers.filter((career) => career.category === category)
+    if (lines.length > DOCTOR_CAREER_LINES_MAX)
+      return fail(
+        `${at}: ${label} 칸은 ${DOCTOR_CAREER_LINES_MAX}줄까지 적을 수 있습니다.`,
+      )
+    if (lines.some(({ content }) => content.length > DOCTOR_CAREER_LINE_MAX))
+      return fail(
+        `${at}: ${label} 칸은 한 줄에 ${DOCTOR_CAREER_LINE_MAX}자까지 적을 수 있습니다.`,
+      )
+  }
+  // 화면이 보낸 순서와 상관없이 구분 순서(학력·수련 → 경력 → 학회·자격·연수)로 모은다
+  return {
+    ok: true,
+    value: doctorCategories.flatMap((category) =>
+      careers.filter((career) => career.category === category),
+    ),
+  }
+}
+
+/**
+ * 저장할 원장 약력 목록. 화면의 세 칸(학력·수련, 경력, 학회·자격·연수)은 화면 값으로 바꾸고,
+ * 화면에 칸이 없는 수상·논문 줄은 DB 값 그대로 뒤에 둔다(지우지 않는다. 사용자 결정 2026-12-23)
+ */
+export function mergeDoctorCareers(
+  existing: readonly { category: CareerCategory; content: string }[],
+  edited: readonly { category: DoctorCareerCategory; content: string }[],
+): { category: CareerCategory; content: string }[] {
+  return mergeEditedCareers(doctorCategories, existing, edited)
+}
+
+/** 화면이 고치는 구분은 화면 값(구분 순서대로), 나머지 구분 줄은 원래 값 그대로 뒤에 둔다 */
+function mergeEditedCareers<T extends CareerCategory>(
+  categories: readonly T[],
+  existing: readonly { category: CareerCategory; content: string }[],
+  edited: readonly { category: T; content: string }[],
+): { category: CareerCategory; content: string }[] {
+  const ordered = categories.flatMap((category) =>
+    edited.filter((career) => career.category === category),
+  )
+  const kept = existing.filter(
+    (career) => !includes(categories, career.category),
+  )
+  return [
+    ...ordered.map(({ category, content }) => ({ category, content })),
+    ...kept.map(({ category, content }) => ({ category, content })),
+  ]
 }
 
 /**
@@ -255,7 +337,7 @@ export function keptDoctorRooms(
 
 /**
  * 저장 뒤 진료실이 겹치지 않는지. 기존 원장의 진료실은 DB 값(화면에서 바꾸지 않는다), 새 원장은 고른 값이다.
- * 진료실은 1·2·3 고정이라 한 진료실에 원장은 한 명이다(초진 접수 희망 의사가 진료실 번호로 저장된다)
+ * 한 진료실에 원장은 한 명이다(초진 접수 희망 의사가 진료실 번호로 저장된다)
  */
 export function checkDoctorRooms(
   keptRooms: readonly (number | null)[],
@@ -351,16 +433,7 @@ export function mergeCounselorCareers(
   existing: readonly { category: CareerCategory; content: string }[],
   edited: readonly { category: CounselorCareerCategory; content: string }[],
 ): { category: CareerCategory; content: string }[] {
-  const ordered = counselorCategories.flatMap((category) =>
-    edited.filter((career) => career.category === category),
-  )
-  const kept = existing.filter(
-    (career) => !includes(counselorCategories, career.category),
-  )
-  return [
-    ...ordered,
-    ...kept.map(({ category, content }) => ({ category, content })),
-  ]
+  return mergeEditedCareers(counselorCategories, existing, edited)
 }
 
 // ---------------------------------------------------------------------------
