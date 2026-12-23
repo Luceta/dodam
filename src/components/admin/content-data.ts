@@ -162,7 +162,8 @@ export async function loadAdminPrograms(
   // 값 검사는 공개 화면 변환에 맡기고(빈 칸이면 던진다), media id 는 원본 줄에서 꺼낸다
   const rawItems = (doc.items ?? []) as Doc[]
   return toTreatmentPrograms(doc).map((program, index) => ({
-    number: program.number,
+    id: `saved-${index}`,
+    isNew: false,
     photoMediaId: relationIdOrNull(rawItems[index]?.photo),
     photo: program.image,
     name: program.name,
