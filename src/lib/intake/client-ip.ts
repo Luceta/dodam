@@ -7,7 +7,7 @@ import { headers } from "next/headers"
 // Vercel 은 요청자가 보낸 X-Forwarded-For 를 덮어쓰지만(문서 Request headers), 다른 앞단에서도 위조되지 않도록
 // 요청자가 정할 수 있는 x-forwarded-for 는 개발에서만 쓴다. 값이 없으면 "unknown" 한 묶음이 되고,
 // 이때도 글 단위 한도(policy.ts POST_MAX_FAILURES)가 대입을 막는다.
-// Cloudflare 를 프록시로 앞에 두면 이 값이 Cloudflare IP 가 된다(docs/environment.md).
+// DNS 는 Vercel 네임서버라 앞단 프록시가 없다. Cloudflare 같은 프록시를 앞에 두면 이 값이 그 프록시 IP 가 된다(docs/environment.md).
 export async function clientIp(): Promise<string> {
   const list = await headers()
   const trusted =
