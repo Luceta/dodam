@@ -104,3 +104,6 @@ uploads/
 # Playwright MCP 가 남기는 스크린샷·콘솔 로그·페이지 스냅샷
 .playwright-mcp/
 .gstack/
+
+# 병원에 따로 전달하는 사용 안내서(사진 포함). 저장소에는 넣지 않는다
+docs/manual/
