@@ -18,7 +18,7 @@ import { formatKstDateTime } from "@/lib/kst"
 // 1차 어드민 초진접수 상세(PRD 11-2, screen-flow 7-1). 읽기 전용, 기본은 마스킹 상태.
 // Payload 커스텀 뷰(src/components/admin/views/intake-detail-view.tsx)가 그린다.
 // (payload) 레이아웃에는 globals.css 가 없어 Tailwind 클래스·디자인 토큰 적용 방법은 확인 필요 41번이다.
-// "원문 보기"는 서버가 복호화해 그 응답에만 담는다(raw, 캐시 금지). 전화번호는 원문일 때 눌러서 거는 tel: 링크다.
+// "원문 보기"는 서버가 복호화해 그 응답에만 담는다(raw, 캐시 금지). 전화번호는 링크 없이 글자로 보이고 복사 버튼으로 옮긴다(사용자 결정 2026-12-24. 그 전엔 tel: 링크).
 // 원문 보기는 접수 담당자가 바로 찾게 제목 아래 주 버튼으로 두고, 원문일 때는 이름·주민번호·전화번호 옆에 복사 버튼과
 // 다시 가리는 링크를 둔다(사용자 결정 2026-11-06). 접수 글 내용의 수정 버튼은 두지 않는다.
 // 원장·관리자에게는 "목록으로" 옆에 글 삭제를 둔다(사용자 요청 2026-11-16, intake-delete.tsx).
@@ -84,17 +84,7 @@ function AdminIntakeDetail({
     },
     {
       label: "전화번호",
-      value: raw ? (
-        <a
-          href={`tel:${raw.phone.replace(/\D/g, "")}`}
-          // 누르는 대상 44px(PRD 6-1). 옆의 복사 버튼이 이미 44px 라 줄 높이는 그대로다
-          className="inline-flex min-h-11 items-center underline underline-offset-4"
-        >
-          {raw.phone}
-        </a>
-      ) : (
-        detail.maskedPhone
-      ),
+      value: raw ? raw.phone : detail.maskedPhone,
       copy: raw?.phone,
     },
     {
