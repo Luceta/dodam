@@ -59,4 +59,4 @@
 ## 접속 IP (시도 제한·제출 제한)
 
 - `src/lib/intake/client-ip.ts`가 읽는다. production에서는 Vercel이 넣는 `x-real-ip`·`x-vercel-forwarded-for`만 믿고, 요청자가 정할 수 있는 `x-forwarded-for`는 개발에서만 쓴다. Vercel은 요청자가 보낸 `X-Forwarded-For`를 덮어쓴다(Vercel 문서 Request headers).
-- DNS는 Cloudflare DNS 전용(회색 구름)으로 둔다(사용자 결정 2026-11-13). 프록시(주황 구름)로 바꾸면 Vercel이 보는 IP가 Cloudflare 것이 되어 IP별 한도가 여러 사람에게 함께 걸리므로, 그때는 IP 처리를 다시 정한다. IP를 알 수 없을 때도 글 단위 한도(`POST_MAX_FAILURES`)가 대입을 막는다.
+- DNS는 Vercel 네임서버로 둔다(사용자 결정 2026-12-24, 매뉴얼 3-7. 그 전 결정은 Cloudflare DNS 전용). 도메인 `dodam-mind.com`은 호스팅케이알에 그대로 두고 네임서버만 바꾼다. Vercel 앞에 프록시가 없어 접속 IP는 지금 코드 그대로 읽힌다. 나중에 Cloudflare 프록시 같은 앞단을 두면 Vercel이 보는 IP가 그 앞단 것이 되어 IP별 한도가 여러 사람에게 함께 걸리므로, 그때는 IP 처리를 다시 정한다. IP를 알 수 없을 때도 글 단위 한도(`POST_MAX_FAILURES`)가 대입을 막는다.

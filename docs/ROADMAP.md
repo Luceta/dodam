@@ -18,7 +18,7 @@
 - **와이어프레임**: 기준은 PRD가 가리키는 마지막 안이다 — 홈 J안(`HomeJ`*), 하위 페이지 G안(*`…G`**), 진료 일정 팝업 E안(*`SchedulePopupE`**), 화면 목록(*`SiteMap`*). 2차 어드민은 확정 어드민 와이어프레임(버전 8, [어드민 와이어프레임 버전 8](https://claude.ai/artifact/QuDTLybzUr5uLAfU2zrHHP), 저장소에 없음)이 기준이고 이전 안* `AdminDashboard`*·*`AdminPopup`*은 기준이 아니다(PRD 1장 표기 규칙, 17장). 이전 안(HomeC~I, …E)은 기준이 아니다(PRD 2장). 원본은 Claude Design 아티팩트 [도담 홈페이지 리뉴얼 와이어프레임](https://claude.ai/artifact/KHiKDLkr1mWmdwvQy9aiAe)이고 저장소에는 없다.* `…Fix`* *수정본(HomeJFix, IntakeGFix, IntakeClosedGFix, IntakeViewGFix, SiteMapFix)이 PRD 21-2의 어긋남을 고친 최신본이다. 화면 Task의* `**디자인`* 줄에 해당 이름을 적는다.
 - **1차 콘텐츠 운영**: 공지·팝업·휴진·진료시간·의료진·홈 사진 등은 코드 데이터로 두고 바꿀 때 재배포한다. Payload 콘텐츠 컬렉션은 1차에 만들지 않는다 [PRD 확정 21].
 - **범위 제외**: 환자 회원 기능, 접수 글 삭제(1차·2차 모두), 정원 자동 마감, 오늘접수 기능, 개인정보처리방침 페이지, 문자·알림 발송, 다국어(PRD 8장).
-- **배포**: Vercel Hobby로 시작하고 Hobby 단계에서는 가짜 데이터만 쓴다. 실제 접수 전 Pro 전환 또는 이전, DNS는 Cloudflare 예정(PRD 5장, 21-1 R1).
+- **배포**: Vercel Hobby로 시작하고 Hobby 단계에서는 가짜 데이터만 쓴다. 실제 접수 전 Pro 전환 또는 이전, DNS는 Vercel 네임서버(PRD 5장, 21-1 R1).
 
 ## 개발 워크플로우
 
@@ -306,7 +306,7 @@
   - ✅ 운영 환경변수(비밀키 포함)를 설정하고 저장소·로그에 노출되지 않음을 확인한다.
   - ✅ Lighthouse 모바일로 홈·초진 접수·오시는 길을 재서 목표(LCP 1.5초 이내, CLS 0.05 이하, 성능 95점 이상)와 비교한다. 로컬 운영 빌드에서 쟀고 CLS 는 0, 점수와 LCP 는 미달이다(18-4). 개선은 dev 를 main 에 합쳐 배포한 뒤 배포 주소에서 다시 재고 따로 한다.
   - ✅ 첫 접속 지연을 줄인다: Vercel Fluid compute 를 켜 서버가 금방 꺼지지 않게 하고, DB 를 Vercel 함수와 같은 지역(서울 `icn1`)에 둔다. 배포 뒤 초진 접수·글쓰기 첫 요청 시간을 측정해 기록한다.
-  - ✅ DNS 방식을 정한다: Cloudflare 는 DNS 전용(회색 구름)으로 둔다. 접속 IP 처리는 지금 코드 그대로다([`docs/environment.md`](./environment.md)).
+  - ✅ DNS 방식을 정한다: Vercel 네임서버로 둔다(도메인은 호스팅케이알에 그대로, 매뉴얼 3-7). 접속 IP 처리는 지금 코드 그대로다([`docs/environment.md`](./environment.md)).
   - ✅ 개발용 `/theme-preview` 페이지를 지운다.
   - **테스트 체크리스트 (Playwright)**
     - ✅ Task 016-1 방문자·직원 여정 회귀 통과. 배포 주소는 운영 DB 에 테스트 글이 남아 로컬 운영 빌드에서 돌았다.
