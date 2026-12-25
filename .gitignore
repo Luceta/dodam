@@ -61,6 +61,11 @@ CLAUDE.local.md
 .mcp.json
 .cursor/mcp.json
 .aider*
+# npx skills add 로 받은 외부 스킬과 그 잠금 파일
+.claude/skills/
+skills-lock.json
+# shrimp 작업 관리 화면 주소(실행할 때마다 포트가 바뀜)
+shrimp_data/WebGUI.md
 
 # ─── Python / FastAPI 백엔드 ───
 .venv/
