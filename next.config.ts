@@ -3,6 +3,7 @@ import { withPayload } from "@payloadcms/next/withPayload";
 
 import { legacyRedirects } from "./src/lib/legacy-redirects";
 import { mediaRemotePattern } from "./src/lib/media-storage";
+import { securityHeaders } from "./src/lib/security-headers";
 
 // 사진 저장소의 공개 주소. 비어 있으면(로컬 디스크) 바깥 사진 주소를 하나도 허용하지 않는다.
 // 다른 저장소 값이 빠진 경우는 payload.config.ts 가 알린다. 여기서는 공개 주소만 본다
@@ -47,6 +48,15 @@ const nextConfig: NextConfig = {
       { key: "Critical-CH", value: "Sec-CH-Prefers-Color-Scheme" },
     ];
     return [
+      // 모든 응답의 보안 헤더(src/lib/security-headers.ts). 사진 주소는 빌드 때 읽는다
+      {
+        source: "/:path*",
+        headers: securityHeaders({
+          isDev: process.env.NODE_ENV === "development",
+          mediaPublicUrl,
+          mediaUploadUrl: process.env.S3_ENDPOINT,
+        }),
+      },
       // 공개 화면 웹 글꼴(public/fonts). 폴더 이름에 버전(v1)이 있어 바뀌지 않는 파일로 오래 저장하게 한다
       {
         source: "/fonts/:path*",
