@@ -9,21 +9,26 @@ import {
   getIntakeCopy,
   getPopups,
 } from "@/lib/content/queries"
+import { readOrHide } from "@/lib/content/read-or-hide"
 import { upcomingOpenAt } from "@/lib/intake/next-open"
 import { getIntakeIsOpen } from "@/lib/intake/settings"
 
 // 진료 일정 팝업 자리(PRD F004). 노출 기간과 접수 마감 여부를 요청 시점에 판단하므로
-// 부르는 쪽이 <Suspense> 로 감싼다. 노출 중인 팝업이 없으면 아무것도 그리지 않는다.
+// 부르는 쪽이 <Suspense> 로 감싼다. 노출 중인 팝업이 없거나 DB 를 못 읽으면 아무것도 그리지 않는다.
 export async function ScheduleSection({ mode }: { mode: "home" | "line" }) {
   await connection()
   const now = new Date()
-  const [popups, closures, doctors, intakeCopy, isOpen] = await Promise.all([
-    getPopups(),
-    getClosures(),
-    getDoctors(),
-    getIntakeCopy(),
-    getIntakeIsOpen(),
-  ])
+  const data = await readOrHide("진료 일정 팝업 읽기", () =>
+    Promise.all([
+      getPopups(),
+      getClosures(),
+      getDoctors(),
+      getIntakeCopy(),
+      getIntakeIsOpen(),
+    ]),
+  )
+  if (!data) return null
+  const [popups, closures, doctors, intakeCopy, isOpen] = data
   const popup = activePopup(popups, now)
   if (!popup) return null
 

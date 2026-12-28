@@ -1,4 +1,5 @@
 import { getClinicHours, getClinicInfo } from "@/lib/content/queries"
+import { readOrHide } from "@/lib/content/read-or-hide"
 import type { ClinicHoursDay } from "@/lib/content/types"
 import { getSiteUrl } from "@/lib/site"
 
@@ -53,11 +54,13 @@ function openingHoursSpecification(weekly: readonly ClinicHoursDay[]) {
 }
 
 export async function ClinicJsonLd() {
-  const [clinicInfo, clinicHours, siteUrl] = await Promise.all([
-    getClinicInfo(),
-    getClinicHours(),
-    getSiteUrl(),
-  ])
+  const siteUrl = await getSiteUrl()
+  // 못 읽으면(DB 정지 등) 구조화 데이터만 뺀다. 화면에는 보이지 않는 값이라 본문을 오류로 만들지 않는다
+  const data = await readOrHide("병원 구조화 데이터 읽기", () =>
+    Promise.all([getClinicInfo(), getClinicHours()]),
+  )
+  if (!data) return null
+  const [clinicInfo, clinicHours] = data
   const sameAs = [...clinicInfo.snsLinks, ...clinicInfo.kakaoChannels]
     .map((link) => link.url)
     .filter((url) => !EXCLUDED_SAME_AS.has(url))

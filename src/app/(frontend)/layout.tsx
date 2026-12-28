@@ -10,6 +10,7 @@ import {
   getClinicInfo,
   getHomeHero,
 } from "@/lib/content/queries";
+import { readOrHide } from "@/lib/content/read-or-hide";
 import { SITE_NAME, baseOpenGraph, clinicDescription } from "@/lib/metadata";
 import { getSiteUrl } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -19,16 +20,20 @@ import tokens from "../../../docs/design-system/tokens.json";
 // 페이지별 제목·설명·canonical 은 각 페이지가 pageMetadata() 로 정한다(PRD F015). 여기는 공통 기본값이다.
 // - metadataBase: 요청 Host 로 만든 사이트 주소(src/lib/site.ts). 도메인을 붙이면 다시 배포하지 않고 그 주소가 된다
 // - 소유 확인 코드: src/lib/content/data/search-verification.ts 의 값. 값이 있을 때만 나간다
+// - 설명: 병원 정보를 못 읽으면(DB 정지 등) 설명만 뺀다. 던지면 모든 화면의 본문이 오류 화면으로 바뀐다
 // headers() 를 읽어 요청 시점에 돌므로 body 에 DynamicMarker 를 둔다(Cache Components 규칙)
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = await getSiteUrl();
-  const [clinicInfo, clinicHours, homeHero] = await Promise.all([
-    getClinicInfo(),
-    getClinicHours(),
-    getHomeHero(),
-  ]);
+  const description = await readOrHide("공통 설명 읽기", async () =>
+    clinicDescription(
+      ...(await Promise.all([
+        getClinicInfo(),
+        getClinicHours(),
+        getHomeHero(),
+      ])),
+    ),
+  );
   const verification = searchVerification;
-  const description = clinicDescription(clinicInfo, clinicHours, homeHero);
   return {
     metadataBase: new URL(siteUrl),
     title: { default: SITE_NAME, template: `%s — ${SITE_NAME}` },

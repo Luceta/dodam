@@ -5,18 +5,20 @@ import { toKstDate } from "@/lib/kst";
 import { getBlogPosts } from "@/lib/content/blog";
 import { selectNewsItems } from "@/lib/content/news";
 import { getClinicInfo, getNotices } from "@/lib/content/queries";
+import { readOrHide } from "@/lib/content/read-or-hide";
 
 // 도담 소식(F016): 공지 1개(첫 칸 고정) + 블로그 새 글 2개. 고르는 규칙은 src/lib/content/news.ts. 달력·인스타그램 없음, 썸네일 없음(확인 필요 31번).
 // 배치는 PRD F016·와이어프레임 HomeJFix: 왼쪽 제목·설명, 오른쪽 3단 목록(분류·제목·날짜). 모바일은 한 열.
 // 날짜 표기는 공지사항 목록과 같은 "YYYY.MM.DD" 로 둔다(와이어프레임은 "YYYY-MM-DD").
-// 게시일 비교는 요청 시점이라 부르는 쪽이 <Suspense> 로 감싼다(PRD 13-4). 블로그를 못 읽으면 공지만, 둘 다 없으면 영역을 숨긴다.
+// 게시일 비교는 요청 시점이라 부르는 쪽이 <Suspense> 로 감싼다(PRD 13-4). 블로그를 못 읽으면 공지만, 둘 다 없거나 DB 를 못 읽으면 영역을 숨긴다.
 export async function NewsSection() {
   await connection();
   const now = new Date();
-  const [notices, clinicInfo] = await Promise.all([
-    getNotices(),
-    getClinicInfo(),
-  ]);
+  const data = await readOrHide("도담 소식 읽기", () =>
+    Promise.all([getNotices(), getClinicInfo()]),
+  );
+  if (!data) return null;
+  const [notices, clinicInfo] = data;
   const posts = await getBlogPosts(clinicInfo.blogRssUrl);
   const newsItems = selectNewsItems(notices, posts, now);
   if (newsItems.length === 0) return null;
