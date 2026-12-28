@@ -141,6 +141,8 @@ export default buildConfig({
   db: postgresAdapter({
     pool: {
       connectionString: databaseUrl,
+      // pg 기본값은 끝없이 기다린다. DB 가 멈춰 응답하지 않으면 5초 뒤 오류로 끝낸다
+      connectionTimeoutMillis: 5000,
     },
   }),
   sharp,
