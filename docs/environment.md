@@ -16,6 +16,9 @@
 
 | `S3_ENDPOINT`·`S3_REGION`·`S3_BUCKET`·`S3_ACCESS_KEY_ID`·`S3_SECRET_ACCESS_KEY`·`MEDIA_PUBLIC_URL` | 사진(media) 저장소 Supabase Storage bucket(S3 호환, `@payloadcms/storage-s3`, 사용자 결정 2026-11-17, 그 전에는 Vercel Blob). endpoint 는 `https://<ref>.storage.supabase.co/storage/v1/s3`, region 은 Supabase 프로젝트 지역, access key 는 Supabase 대시보드 Storage 설정의 S3 Connection 에서 만든다(모든 bucket 을 읽고 쓰며 RLS 를 거치지 않으므로 서버 전용). `MEDIA_PUBLIC_URL` 은 공개 bucket 주소 앞부분 `https://<ref>.supabase.co/storage/v1/object/public/<bucket>`. 브라우저는 서버가 내준 10분짜리 업로드 허가 주소로 bucket 에 바로 올린다 | `src/payload.config.ts` 로드 시(`getMediaStorage()`, 규칙은 `src/lib/media-storage.ts`). 여섯 값이 모두 비면 플러그인이 꺼지고 로컬 디스크 `media/`(git 제외)에 저장. 일부만 있으면 빠진 이름을 담아 멈춘다. `MEDIA_PUBLIC_URL` 은 `next.config.ts` 의 사진 주소 허용 목록에도 쓰여 빌드 때 값이 들어간다 | 선택(운영·미리보기 배포에는 여섯 값 모두 필요) |
 
+- `CRON_SECRET`: Vercel Cron(`vercel.json`)이 `/api/keep-alive`를 부를 때 Authorization 헤더에 넣는 비밀값. Vercel Production 에만 넣고, 넣거나 바꾼 뒤에는 다시 배포한다. 비면 자동 조회만 401 로 거절되고 화면은 정상이다.
+  - 하루 네 번(UTC 0·6·12·18시) 접수 열림·마감 값만 읽어 Supabase 무료 플랜의 정지(7일간 낮은 사용량) 가능성을 줄인다. 정지되지 않는다고 보장하지는 않는다.
+  - Vercel 무료 플랜은 한 일정이 하루 한 번을 넘으면 배포가 실패한다. 그래서 `*/6` 한 줄 대신 네 줄로 적었다.
 - 비밀키 4종은 접수 기능(Task 012·014)에서 처음 쓰이므로 지금은 `payload.config.ts`가 검사하지 않는다.
 - `INTAKE_*` 4종은 base64 로 인코딩한 32바이트다(`openssl rand -base64 32`). 암호화 키와 `phoneHash` 키는 서로 달라야 한다. 보관 위치는 정해지지 않았다(확인 필요 10번).
 - 교체: 저장 형식(`v1.<iv>.<tag>.<암호문>`)에 키 번호가 없어 옛 키와 새 키를 함께 쓰지 못한다. 키를 바꾸면 그 전에 저장한 암호문(`name`·`residentIdFront7`·`phone`·`memo`·`previousContent`)은 풀리지 않고, `phoneHash` 키를 바꾸면 그 전 글을 번호·생년월일로 찾지 못한다. 그래서 접수를 마감하고 전체 삭제(`deleteAllIntakeRequests`, 글과 수정 이력을 실제로 지움)한 직후에만 4종을 바꾼다. 코드 변경 없이 운영 절차로 한다(사용자 결정 2026-12-22). 절차는 사용자 매뉴얼 4-6.
