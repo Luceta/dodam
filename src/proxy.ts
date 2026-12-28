@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { logActionError } from "@/lib/action-log";
 import { isNoticeVisible } from "@/lib/content/notices";
 import { getContentPayload } from "@/lib/content/payload-client";
 import { readPublishedNoticeById } from "@/lib/content/payload-source";
@@ -30,9 +31,17 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const notice = isValidNoticeId(id)
-    ? await readPublishedNoticeById(await getContentPayload(), Number(id))
-    : undefined;
+  let notice;
+  try {
+    notice = isValidNoticeId(id)
+      ? await readPublishedNoticeById(await getContentPayload(), Number(id))
+      : undefined;
+  } catch (error) {
+    // DB 를 못 읽은 것은 없는 공지가 아니므로 404 로 보내지 않는다. 오류 화면을 500 으로 보내는
+    // 자리로 rewrite 한다. 공지 페이지로 넘기면 정적 셸이 먼저 나가 200 이 된다(unavailable/[target]/page.tsx)
+    logActionError(undefined, "공지 주소 확인", error);
+    return NextResponse.rewrite(new URL("/unavailable/notice", request.url));
+  }
   if (notice && isNoticeVisible(notice, new Date())) return NextResponse.next();
   return NextResponse.rewrite(new URL("/_notice-not-found", request.url));
 }
